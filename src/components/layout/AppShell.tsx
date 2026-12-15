@@ -27,6 +27,9 @@ export function AppShell() {
     document.title = `${pageLabel} · Hashee Lab`;
   }, [pageLabel]);
   useEffect(() => {
+    if (window.matchMedia('(max-width: 720px)').matches) setCollapsed(false);
+  }, [location.pathname]);
+  useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     try { localStorage.setItem('hashee.theme', dark ? 'dark' : 'light'); } catch { /* Storage can be disabled. */ }
     for (const key of ['provenance', 'compact']) {
@@ -35,7 +38,8 @@ export function AppShell() {
   }, [dark]);
   return (
     <div className={`app-shell ${collapsed ? 'is-collapsed' : ''}`}>
-      <aside className="sidebar">
+      {collapsed && <button className="mobile-nav-backdrop" onClick={() => setCollapsed(false)} aria-label="Close navigation" tabIndex={-1} />}
+      <aside className="sidebar" aria-label="Main sidebar navigation">
         <button className="mobile-close" onClick={() => setCollapsed(false)} aria-label="Close navigation"><X size={17} /></button>
         <div className="brand-lockup">
           <img className="brand-logo" src="/hashee-favicon.svg?v=2" alt="Hashee Lab" />
