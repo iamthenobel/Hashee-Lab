@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Activity, BarChart3, FileUp, FlaskConical, Info, Upload, X } from 'lucide-react';
+import { Activity, BarChart3, FileUp, FlaskConical, Info, Upload, X, ZoomIn, ZoomOut, RotateCcw, ChevronLeft, ChevronRight } from 'lucide-react';
 import { PageHeader } from '../components/layout/AppShell';
 
 type Technique = 'FTIR' | 'UV-Vis' | '¹H NMR' | '¹³C NMR' | 'Mass spectrometry';
@@ -12,6 +12,60 @@ function parseSpectrum(text: string): Point[] {
     const x = Number(cells[0]); const y = Number(cells[1]);
     return Number.isFinite(x) && Number.isFinite(y) ? [{ x, y }] : [];
   }).sort((a, b) => a.x - b.x);
+}
+function SpectrumPlot({ points, xUnit }: { points: Point[]; xUnit: string }) {
+  const [windowSize, setWindowSize] = useState(points.length);
+  const [start, setStart] = useState(0);
+  const [hover, setHover] = useState<{ index: number; px: number; py: number } | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const visible = useMemo(() => {
+    const count = Math.max(2, Math.min(points.length, windowSize));
+    const offset = Math.max(0, Math.min(points.length - count, start));
+    const slice = points.slice(offset, offset + count);
+    const stride = Math.max(1, Math.ceil(slice.length / 1800));
+    return slice.filter((_, i) => i % stride === 0 || i === slice.length - 1);
+  }, [points, windowSize, start]);
+  const width = 900, height = 330, left = 64, right = 22, top = 22, bottom = 48;
+  const ys = visible.map(p => p.y);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  const ySpan = maxY - minY || 1;
+  const x0 = visible[0]?.x ?? 0, x1 = visible[visible.length - 1]?.x ?? 1;
+  const xSpan = x1 - x0 || 1;
+  const px = (x: number) => left + ((x - x0) / xSpan) * (width - left - right);
+  const py = (y: number) => top + (1 - (y - minY) / ySpan) * (height - top - bottom);
+  const path = visible.map((p, i) => `${i ? 'L' : 'M'}${px(p.x).toFixed(2)},${py(p.y).toFixed(2)}`).join(' ');
+  function inspect(event: React.PointerEvent<SVGSVGElement>) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const localX = ((event.clientX - rect.left) / rect.width) * width;
+    const targetX = x0 + ((localX - left) / (width - left - right)) * xSpan;
+    let best = 0;
+    for (let i = 1; i < visible.length; i++) if (Math.abs(visible[i].x - targetX) < Math.abs(visible[best].x - targetX)) best = i;
+    setHover({ index: best, px: px(visible[best].x), py: py(visible[best].y) });
+  }
+  const active = hover ? visible[hover.index] : null;
+  const canZoom = windowSize > 12;
+  return <div className="spectroscopy-plot">
+    <div className="spectroscopy-plot-toolbar">
+      <span><i/> SPECTRUM · {points.length.toLocaleString()} POINTS</span>
+      <div>
+        <button title="Zoom out" aria-label="Zoom out" disabled={!canZoom} onClick={() => { const next = Math.min(points.length, Math.ceil(windowSize * 1.5)); setWindowSize(next); setStart(Math.min(start, points.length - next)); }}><ZoomOut size={15}/></button>
+        <button title="Zoom in" aria-label="Zoom in" disabled={windowSize <= 12} onClick={() => { const next = Math.max(12, Math.floor(windowSize / 1.5)); setWindowSize(next); }}><ZoomIn size={15}/></button>
+        <button title="Pan left" aria-label="Pan left" disabled={start <= 0} onClick={() => setStart(Math.max(0, start - Math.max(1, Math.floor(windowSize * .2))))}><ChevronLeft size={15}/></button>
+        <button title="Pan right" aria-label="Pan right" disabled={start + windowSize >= points.length} onClick={() => setStart(Math.min(points.length - windowSize, start + Math.max(1, Math.floor(windowSize * .2))))}><ChevronRight size={15}/></button>
+        <button title="Reset view" aria-label="Reset view" onClick={() => { setWindowSize(points.length); setStart(0); setHover(null); }}><RotateCcw size={14}/></button>
+      </div>
+    </div>
+    <svg ref={svgRef} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Interactive spectrum plot with X axis in ${xUnit} and Y axis intensity`} onPointerMove={inspect} onPointerLeave={() => setHover(null)}>
+      {[0, .25, .5, .75, 1].map(t => { const y = top + t * (height - top - bottom); const value = maxY - t * ySpan; return <g key={t}><line x1={left} x2={width-right} y1={y} y2={y} className="spectroscopy-gridline"/><text x={left-10} y={y+4} textAnchor="end" className="spectroscopy-axis-text">{Number(value.toPrecision(4))}</text></g>; })}
+      <line x1={left} x2={width-right} y1={height-bottom} y2={height-bottom} className="spectroscopy-axis"/>
+      <path d={path} className="spectroscopy-spectrum-line"/>
+      {active && hover && <g><line x1={hover.px} x2={hover.px} y1={top} y2={height-bottom} className="spectroscopy-crosshair"/><circle cx={hover.px} cy={hover.py} r="4.5" className="spectroscopy-point"/><rect x={Math.min(width-154,Math.max(left,hover.px-70))} y={Math.max(top,hover.py-48)} width="144" height="37" rx="5" className="spectroscopy-tooltip-bg"/><text x={Math.min(width-144,Math.max(left+10,hover.px-60))} y={Math.max(top+15,hover.py-32)} className="spectroscopy-tooltip-text">X: {active.x.toPrecision(6)} {xUnit}</text><text x={Math.min(width-144,Math.max(left+10,hover.px-60))} y={Math.max(top+29,hover.py-17)} className="spectroscopy-tooltip-text">Y: {active.y.toPrecision(6)}</text></g>}
+      <text x={left} y={height-17} className="spectroscopy-axis-text">{x0.toPrecision(5)}</text><text x={width-right} y={height-17} textAnchor="end" className="spectroscopy-axis-text">{x1.toPrecision(5)}</text>
+      <text x={(left+width-right)/2} y={height-3} textAnchor="middle" className="spectroscopy-axis-label">{xUnit}</text>
+      <text x="15" y={height/2} textAnchor="middle" transform={`rotate(-90 15 ${height/2})`} className="spectroscopy-axis-label">Intensity</text>
+    </svg>
+    <p className="spectroscopy-plot-hint">Hover over the trace to inspect coordinates. Use the controls to zoom and pan.</p>
+  </div>;
 }
 export function SpectroscopyStudio() {
   const [technique, setTechnique] = useState<Technique>('FTIR');
@@ -31,7 +85,7 @@ export function SpectroscopyStudio() {
   }
   function clear() { setRaw(''); setFileName(''); setError(''); if (fileRef.current) fileRef.current.value = ''; }
   return <div className="spectroscopy-page">
-    <PageHeader eyebrow="ANALYTICAL WORKSPACE" title="Spectroscopy Studio" description="Import experimental spectra, inspect numerical data and prepare it for analysis." action={<span className="spectroscopy-status"><i/> PHASE 1 · DATA INTAKE</span>} />
+    <PageHeader eyebrow="ANALYTICAL WORKSPACE" title="Spectroscopy Studio" description="Import experimental spectra, inspect numerical data and prepare it for analysis." action={<span className="spectroscopy-status"><i/> PHASE 2 · VISUALIZATION</span>} />
     <div className="spectroscopy-techniques" role="tablist" aria-label="Spectroscopy technique">{techniques.map(t => <button key={t} role="tab" aria-selected={technique === t} className={technique === t ? 'active' : ''} onClick={() => setTechnique(t)}>{t}</button>)}</div>
     <div className="spectroscopy-intro card"><Activity size={20}/><div><strong>{technique} workspace</strong><p>{technique === 'FTIR' ? 'Infrared wavenumber and signal intensity.' : technique === 'UV-Vis' ? 'Absorbance or transmittance against wavelength.' : technique.includes('NMR') ? 'Chemical-shift data for NMR analysis.' : 'Mass-to-charge ratio against ion intensity.'}</p></div></div>
     <div className="spectroscopy-grid">
@@ -48,11 +102,11 @@ export function SpectroscopyStudio() {
         <textarea id="spectrum-data" rows={7} value={raw} onChange={e => { setRaw(e.target.value); setFileName('Pasted spectrum data'); setError(''); }} placeholder={'Wavenumber,Transmittance\n4000,98.2\n3990,97.8\n3980,96.5'}/>
         <div className="spectroscopy-actions"><button className="secondary-button" onClick={clear} disabled={!raw}>Clear data</button><span>{points.length.toLocaleString()} valid points</span></div>
       </section>
-      <section className="card spectroscopy-panel">
-        <div className="spectroscopy-heading"><div><span className="section-eyebrow">02 / VALIDATION</span><h2>Data preview</h2></div><BarChart3 size={18}/></div>
-        {points.length ? <><div className="spectroscopy-metrics"><div><span>DATA POINTS</span><strong>{points.length.toLocaleString()}</strong></div><div><span>X RANGE ({xUnit})</span><strong>{points[0].x} – {points.at(-1)?.x}</strong></div><div><span>Y RANGE</span><strong>{Math.min(...points.map(p => p.y)).toPrecision(4)} – {Math.max(...points.map(p => p.y)).toPrecision(4)}</strong></div></div><div className="spectroscopy-table-wrap"><table><thead><tr><th>#</th><th>X ({xUnit})</th><th>Y</th></tr></thead><tbody>{points.slice(0, 10).map((p, i) => <tr key={i}><td>{i + 1}</td><td>{p.x}</td><td>{p.y}</td></tr>)}</tbody></table></div><p className="spectroscopy-success"><FlaskConical size={15}/> Data parsed. Interactive plotting is the next segment.</p></> : <div className="spectroscopy-empty"><BarChart3 size={28}/><strong>No spectrum loaded</strong><span>Upload a file or paste X/Y values to preview the data.</span></div>}
+      <section className="card spectroscopy-panel spectroscopy-visual-panel">
+        <div className="spectroscopy-heading"><div><span className="section-eyebrow">02 / VISUALIZE</span><h2>Interactive spectrum</h2></div><BarChart3 size={18}/></div>
+        {points.length >= 3 ? <><div className="spectroscopy-metrics"><div><span>DATA POINTS</span><strong>{points.length.toLocaleString()}</strong></div><div><span>X RANGE ({xUnit})</span><strong>{points[0].x} – {points[points.length-1].x}</strong></div><div><span>Y RANGE</span><strong>{points.reduce((a,p)=>Math.min(a,p.y),Infinity).toPrecision(4)} – {points.reduce((a,p)=>Math.max(a,p.y),-Infinity).toPrecision(4)}</strong></div></div><SpectrumPlot points={points} xUnit={xUnit}/><div className="spectroscopy-table-wrap spectroscopy-data-table"><table><thead><tr><th>#</th><th>X ({xUnit})</th><th>Y</th></tr></thead><tbody>{points.slice(0, 8).map((p, i) => <tr key={i}><td>{i + 1}</td><td>{p.x}</td><td>{p.y}</td></tr>)}</tbody></table></div><p className="spectroscopy-success"><FlaskConical size={15}/> Parsed data plotted. Raw values remain unchanged.</p></> : <div className="spectroscopy-empty"><BarChart3 size={28}/><strong>No spectrum loaded</strong><span>Upload a file or paste at least three X/Y pairs to render the spectrum.</span></div>}
       </section>
     </div>
-    <section className="card spectroscopy-roadmap"><span className="section-eyebrow">IMPLEMENTATION ROADMAP</span><h2>Development progress</h2><div className="spectroscopy-progress"><div><span style={{width:'12.5%'}}/></div><strong>1 / 8 segments · 12.5%</strong></div><ol><li className="done">Workspace and data intake</li><li>Interactive spectrum visualization</li><li>Peak detection and annotations</li><li>Signal processing tools</li><li>FTIR and UV-Vis interpretation</li><li>NMR analysis</li><li>Reference matching and AI assistant</li><li>Reports, persistence and QA</li></ol></section>
+    <section className="card spectroscopy-roadmap"><span className="section-eyebrow">IMPLEMENTATION ROADMAP</span><h2>Development progress</h2><div className="spectroscopy-progress"><div><span style={{width:'25%'}}/></div><strong>2 / 8 segments · 25%</strong></div><ol><li className="done">Workspace and data intake</li><li className="done">Interactive spectrum visualization</li><li>Peak detection and annotations</li><li>Signal processing tools</li><li>FTIR and UV-Vis interpretation</li><li>NMR analysis</li><li>Reference matching and AI assistant</li><li>Reports, persistence and QA</li></ol></section>
   </div>;
 }
