@@ -43,14 +43,14 @@ export function AppShell() {
         <button className="mobile-close" onClick={() => setCollapsed(false)} aria-label="Close navigation"><X size={17} /></button>
         <div className="brand-lockup">
           <img className="brand-logo" src="/hashee-favicon.svg?v=2" alt="Hashee Lab" />
-          {!collapsed && <div><div className="brand-name">Hashee <em>Lab</em></div><div className="brand-subtitle">CHEMISTRY WORKBENCH</div></div>}
+          <div className="brand-copy"><div className="brand-name">Hashee <em>Lab</em></div><div className="brand-subtitle">CHEMISTRY WORKBENCH</div></div>
         </div>
-        <div className="rail-label">{collapsed ? 'TOOLS' : 'INSTRUMENTS'}</div>
+        <div className="rail-label"><><span className="rail-label-full">INSTRUMENTS</span><span className="rail-label-short">TOOLS</span></></div>
         <nav className="nav-list" aria-label="Primary navigation">
           {navItems.map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end} className="nav-item" aria-label={collapsed ? label : undefined}><Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span></NavLink>)}
         </nav>
         <div className="rail-spacer" />
-        <div className="rail-label">{collapsed ? 'SYS' : 'SYSTEM'}</div>
+        <div className="rail-label"><><span className="rail-label-full">SYSTEM</span><span className="rail-label-short">SYS</span></></div>
         <nav className="nav-list" aria-label="System navigation">
           {utilityItems.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} className="nav-item" aria-label={collapsed ? label : undefined}><Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span></NavLink>)}
         </nav>
