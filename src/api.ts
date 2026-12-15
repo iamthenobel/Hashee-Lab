@@ -1,3 +1,4 @@
+import type { ElementRecord } from './data/elements';
 export type Compound = {
   cid?: number;
   name: string;
@@ -60,4 +61,10 @@ export async function analyzeReaction(reactants: string, conditions: string): Pr
 export async function fetchHealth() {
   const response = await fetch('/api/health');
   return response.json() as Promise<{ status: string; pubchem: string; cacheEntries: number }>;
+}
+
+export async function fetchElements(): Promise<ElementRecord[]> {
+  const response = await fetch('/api/elements');
+  if (!response.ok) throw new Error('Element reference data could not be loaded.');
+  return response.json() as Promise<ElementRecord[]>;
 }
