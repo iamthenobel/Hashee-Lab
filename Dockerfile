@@ -1,10 +1,26 @@
+
 FROM node:22-alpine
+
 WORKDIR /app
-COPY package.json package-lock.json* pnpm-lock.yaml* ./
-RUN corepack enable && (pnpm install --frozen-lockfile || npm install)
+
+# Enable Corepack and pnpm
+RUN corepack enable
+
+# Copy dependency manifests, including pnpm configuration
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+
+# Install using the repository's pinned pnpm version
+RUN pnpm install --frozen-lockfile
+
+# Copy application source
 COPY . .
-RUN npm run build
+
+# Build React frontend
+RUN pnpm run build
+
 ENV NODE_ENV=production
-ENV PORT=3000
+
 EXPOSE 3000
-CMD ["npm", "run", "start"]
+
+# Start Express production server
+CMD ["pnpm", "start"]
