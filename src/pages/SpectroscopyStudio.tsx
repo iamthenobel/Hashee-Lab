@@ -97,7 +97,9 @@ export function SpectroscopyStudio() {
   const [technique, setTechnique] = useState<Technique>('FTIR');
   const [raw, setRaw] = useState(''); const [fileName, setFileName] = useState('');
   const [error, setError] = useState(''); const [dragging, setDragging] = useState(false);
-  const [peakKind, setPeakKind] = useState<'maximum' | 'minimum'>('maximum');\n  const [threshold, setThreshold] = useState(8);\n  const [assignments, setAssignments] = useState<Record<number, string>>({});
+  const [peakKind, setPeakKind] = useState<'maximum' | 'minimum'>('maximum');
+  const [threshold, setThreshold] = useState(8);
+  const [assignments, setAssignments] = useState<Record<number, string>>({});
   const fileRef = useRef<HTMLInputElement>(null);
   const points = useMemo(() => parseSpectrum(raw), [raw]);
   const peaks = useMemo(() => detectPeaks(points, peakKind, threshold), [points, peakKind, threshold]);
