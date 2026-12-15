@@ -83,7 +83,8 @@ function SpectrumPlot({ points, xUnit, peaks }: { points: Point[]; xUnit: string
     <svg ref={svgRef} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Interactive spectrum plot with X axis in ${xUnit} and Y axis intensity`} onPointerMove={inspect} onPointerLeave={() => setHover(null)}>
       {[0, .25, .5, .75, 1].map(t => { const y = top + t * (height - top - bottom); const value = maxY - t * ySpan; return <g key={t}><line x1={left} x2={width-right} y1={y} y2={y} className="spectroscopy-gridline"/><text x={left-10} y={y+4} textAnchor="end" className="spectroscopy-axis-text">{Number(value.toPrecision(4))}</text></g>; })}
       <line x1={left} x2={width-right} y1={height-bottom} y2={height-bottom} className="spectroscopy-axis"/>
-      <path d={path} className="spectroscopy-spectrum-line"/>\n      {peaks.filter(p => p.x >= Math.min(x0,x1) && p.x <= Math.max(x0,x1)).map((peak, i) => <g key={peak.index}><circle cx={px(peak.x)} cy={py(peak.y)} r="4" className="spectroscopy-peak-marker"/><text x={px(peak.x)} y={Math.max(top+11,py(peak.y)-8)} textAnchor="middle" className="spectroscopy-peak-label">{i+1}</text></g>)}
+      <path d={path} className="spectroscopy-spectrum-line"/>
+      {peaks.filter(p => p.x >= Math.min(x0,x1) && p.x <= Math.max(x0,x1)).map((peak, i) => <g key={peak.index}><circle cx={px(peak.x)} cy={py(peak.y)} r="4" className="spectroscopy-peak-marker"/><text x={px(peak.x)} y={Math.max(top+11,py(peak.y)-8)} textAnchor="middle" className="spectroscopy-peak-label">{i+1}</text></g>)}
       {active && hover && <g><line x1={hover.px} x2={hover.px} y1={top} y2={height-bottom} className="spectroscopy-crosshair"/><circle cx={hover.px} cy={hover.py} r="4.5" className="spectroscopy-point"/><rect x={Math.min(width-154,Math.max(left,hover.px-70))} y={Math.max(top,hover.py-48)} width="144" height="37" rx="5" className="spectroscopy-tooltip-bg"/><text x={Math.min(width-144,Math.max(left+10,hover.px-60))} y={Math.max(top+15,hover.py-32)} className="spectroscopy-tooltip-text">X: {active.x.toPrecision(6)} {xUnit}</text><text x={Math.min(width-144,Math.max(left+10,hover.px-60))} y={Math.max(top+29,hover.py-17)} className="spectroscopy-tooltip-text">Y: {active.y.toPrecision(6)}</text></g>}
       <text x={left} y={height-17} className="spectroscopy-axis-text">{x0.toPrecision(5)}</text><text x={width-right} y={height-17} textAnchor="end" className="spectroscopy-axis-text">{x1.toPrecision(5)}</text>
       <text x={(left+width-right)/2} y={height-3} textAnchor="middle" className="spectroscopy-axis-label">{xUnit}</text>
@@ -95,9 +96,11 @@ function SpectrumPlot({ points, xUnit, peaks }: { points: Point[]; xUnit: string
 export function SpectroscopyStudio() {
   const [technique, setTechnique] = useState<Technique>('FTIR');
   const [raw, setRaw] = useState(''); const [fileName, setFileName] = useState('');
-  const [error, setError] = useState(''); const [dragging, setDragging] = useState(false);\n  const [peakKind, setPeakKind] = useState<'maximum' | 'minimum'>('maximum');\n  const [threshold, setThreshold] = useState(8);\n  const [assignments, setAssignments] = useState<Record<number, string>>({});
+  const [error, setError] = useState(''); const [dragging, setDragging] = useState(false);
+  const [peakKind, setPeakKind] = useState<'maximum' | 'minimum'>('maximum');\n  const [threshold, setThreshold] = useState(8);\n  const [assignments, setAssignments] = useState<Record<number, string>>({});
   const fileRef = useRef<HTMLInputElement>(null);
-  const points = useMemo(() => parseSpectrum(raw), [raw]);\n  const peaks = useMemo(() => detectPeaks(points, peakKind, threshold), [points, peakKind, threshold]);
+  const points = useMemo(() => parseSpectrum(raw), [raw]);
+  const peaks = useMemo(() => detectPeaks(points, peakKind, threshold), [points, peakKind, threshold]);
   const xUnit = technique === 'FTIR' ? 'cm⁻¹' : technique.includes('NMR') ? 'ppm' : technique === 'UV-Vis' ? 'nm' : 'm/z';
   async function importFile(file?: File) {
     if (!file) return;
