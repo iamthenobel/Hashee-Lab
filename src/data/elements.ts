@@ -25,6 +25,12 @@ export type ElementRecord = {
   boilingPoint?: string;
   density?: string;
   discovery?: string;
+  atomicRadius?: string;
+  ionizationEnergy?: string;
+  electronAffinity?: string;
+  standardState?: string;
+  yearDiscovered?: string;
+  source?: 'PubChem' | 'local reference';
 };
 
 const names = [
