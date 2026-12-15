@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer as createViteServer } from 'vite';
-import { elements, elementByAtomicNumber, elementMatches } from '../../src/data/elements';
+import { elements, elementMatches } from '../../src/data/elements';
 import { parseFormula } from '../../src/chemistry/formula';
 import { balanceReaction } from '../../src/chemistry/balance';
 import { analyzeReaction } from './reaction-ai';
@@ -88,10 +88,87 @@ function setCached(key: string, value: unknown) {
 }
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', pubchem: pubchemStatus, cacheEntries: cache.size }));
-app.get('/api/elements', (_req, res) => res.json(elements));
-app.get('/api/elements/:atomicNumber', (req, res) => {
-  const element = elementByAtomicNumber[Number(req.params.atomicNumber)];
-  if (!element) return res.status(404).json({ message: 'Element not found.' });
+
+let elementReferenceCache: { expiresAt: number; value: typeof elements } | undefined;
+let elementReferenceRequest: Promise<typeof elements> | undefined;
+
+function parseCsvRow(line: string): string[] {
+  const values: string[] = [];
+  let value = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
+    if (char === '"') {
+      if (quoted && line[i + 1] === '"') { value += '"'; i++; }
+      else quoted = !quoted;
+    } else if (char === ',' && !quoted) {
+      values.push(value.trim()); value = '';
+    } else value += char;
+  }
+  values.push(value.trim());
+  return values;
+}
+
+function propertyText(value: string | undefined, unit = ''): string | undefined {
+  if (!value || /^(?:nan|null|n\/a|not available|unknown|-)$/i.test(value.trim())) return undefined;
+  return unit ? `${value.trim()} ${unit}` : value.trim();
+}
+
+async function loadPubChemElementReference(): Promise<typeof elements> {
+  if (elementReferenceCache && elementReferenceCache.expiresAt > Date.now()) return elementReferenceCache.value;
+  if (elementReferenceRequest) return elementReferenceRequest;
+  elementReferenceRequest = (async () => {
+    const response = await fetch(`${pubchemBase}/periodictable/CSV`, { signal: AbortSignal.timeout(12000) });
+    if (!response.ok) throw new Error(`PubChem periodic table returned HTTP ${response.status}`);
+    const lines = (await response.text()).trim().split(/\r?\n/);
+    if (lines.length < 2) throw new Error('PubChem returned an empty periodic table.');
+    const headers = parseCsvRow(lines[0]).map((header) => header.toLowerCase().replace(/[^a-z0-9]/g, ''));
+    const rows = new Map<number, Record<string, string>>();
+    for (const line of lines.slice(1)) {
+      const values = parseCsvRow(line);
+      const row = Object.fromEntries(headers.map((header, index) => [header, values[index] ?? '']));
+      const atomicNumber = Number(row.atomicnumber);
+      if (atomicNumber >= 1 && atomicNumber <= 118) rows.set(atomicNumber, row);
+    }
+    if (rows.size < 100) throw new Error('PubChem periodic table response was incomplete.');
+    const enriched = elements.map((element) => {
+      const row = rows.get(element.atomicNumber);
+      if (!row) return { ...element, source: 'local reference' as const };
+      return {
+        ...element,
+        atomicMass: propertyText(row.atomicmass) ?? element.atomicMass,
+        electronConfiguration: propertyText(row.electronconfiguration) ?? element.electronConfiguration,
+        electronegativity: propertyText(row.electronegativity) ?? element.electronegativity,
+        oxidationStates: propertyText(row.oxidationstates) ?? element.oxidationStates,
+        meltingPoint: propertyText(row.meltingpoint, 'K') ?? element.meltingPoint,
+        boilingPoint: propertyText(row.boilingpoint, 'K') ?? element.boilingPoint,
+        density: propertyText(row.density, 'g/cm³') ?? element.density,
+        atomicRadius: propertyText(row.atomicradius, 'pm'),
+        ionizationEnergy: propertyText(row.ionizationenergy, 'eV'),
+        electronAffinity: propertyText(row.electronaffinity, 'eV'),
+        standardState: propertyText(row.standardstate),
+        yearDiscovered: propertyText(row.yeardiscovered),
+        source: 'PubChem' as const
+      };
+    });
+    pubchemStatus = 'available';
+    elementReferenceCache = { value: enriched, expiresAt: Date.now() + 24 * 60 * 60 * 1000 };
+    return enriched;
+  })().catch((error) => {
+    console.warn('PubChem periodic-table enrichment unavailable; using local reference:', error);
+    pubchemStatus = 'unavailable';
+    const fallback = elements.map((element) => ({ ...element, source: 'local reference' as const }));
+    elementReferenceCache = { value: fallback, expiresAt: Date.now() + 10 * 60 * 1000 };
+    return fallback;
+  }).finally(() => { elementReferenceRequest = undefined; });
+  return elementReferenceRequest;
+}
+
+app.get('/api/elements', async (_req, res) => res.json(await loadPubChemElementReference()));
+app.get('/api/elements/:atomicNumber', async (req, res) => {
+  const atomicNumber = Number(req.params.atomicNumber);
+  const element = (await loadPubChemElementReference())[atomicNumber - 1];
+  if (!element || element.atomicNumber !== atomicNumber) return res.status(404).json({ message: 'Element not found.' });
   return res.json(element);
 });
 app.get('/api/formula', (req, res) => {
