@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer as createViteServer } from 'vite';
-import { elements, elementByAtomicNumber, elementMatches } from '../../src/data/elements';
+import { elements, elementMatches } from '../../src/data/elements';
 import { parseFormula } from '../../src/chemistry/formula';
 import { balanceReaction } from '../../src/chemistry/balance';
 import { analyzeReaction } from './reaction-ai';
@@ -163,9 +163,10 @@ async function loadPubChemElementReference(): Promise<typeof elements> {
 }
 
 app.get('/api/elements', async (_req, res) => res.json(await loadPubChemElementReference()));
-app.get('/api/elements/:atomicNumber', (req, res) => {
-  const element = elementByAtomicNumber[Number(req.params.atomicNumber)];
-  if (!element) return res.status(404).json({ message: 'Element not found.' });
+app.get('/api/elements/:atomicNumber', async (req, res) => {
+  const atomicNumber = Number(req.params.atomicNumber);
+  const element = (await loadPubChemElementReference())[atomicNumber - 1];
+  if (!element || element.atomicNumber !== atomicNumber) return res.status(404).json({ message: 'Element not found.' });
   return res.json(element);
 });
 app.get('/api/formula', (req, res) => {
