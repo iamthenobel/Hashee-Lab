@@ -157,7 +157,9 @@ async function loadPubChemElementReference(): Promise<typeof elements> {
   })().catch((error) => {
     console.warn('PubChem periodic-table enrichment unavailable; using local reference:', error);
     pubchemStatus = 'unavailable';
-    return elements.map((element) => ({ ...element, source: 'local reference' as const }));
+    const fallback = elements.map((element) => ({ ...element, source: 'local reference' as const }));
+    elementReferenceCache = { value: fallback, expiresAt: Date.now() + 10 * 60 * 1000 };
+    return fallback;
   }).finally(() => { elementReferenceRequest = undefined; });
   return elementReferenceRequest;
 }
