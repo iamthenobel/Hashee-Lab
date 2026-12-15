@@ -1,0 +1,19 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { AppShell } from './components/layout/AppShell';
+import { Dashboard } from './pages/Dashboard';
+import { PeriodicTable } from './pages/PeriodicTable';
+import { CompoundExplorer } from './pages/CompoundExplorer';
+import { MolecularVisualizer } from './pages/MolecularVisualizer';
+import { FormulaCalculator } from './pages/FormulaCalculator';
+import { ReactionLaboratory } from './pages/ReactionLaboratory';
+import { Documentation } from './pages/Documentation';
+import { Settings } from './pages/Settings';
+import { AnalyticalCalculator } from './pages/AnalyticalCalculator';
+import { SymmetryCalculator } from './pages/SymmetryCalculator';
+
+const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000, retry: 1 } } });
+
+export function App() {
+  return <QueryClientProvider client={queryClient}><BrowserRouter><Routes><Route element={<AppShell />}><Route path="/" element={<Dashboard />} /><Route path="/periodic-table" element={<PeriodicTable />} /><Route path="/compounds" element={<CompoundExplorer />} /><Route path="/visualizer" element={<MolecularVisualizer />} /><Route path="/formula" element={<FormulaCalculator />} /><Route path="/analytical-calculator" element={<AnalyticalCalculator />} /><Route path="/symmetry" element={<SymmetryCalculator />} /><Route path="/reactions" element={<ReactionLaboratory />} /><Route path="/documentation" element={<Documentation />} /><Route path="/settings" element={<Settings />} /></Route></Routes></BrowserRouter></QueryClientProvider>;
+}

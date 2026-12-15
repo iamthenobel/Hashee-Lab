@@ -1,0 +1,218 @@
+import express from 'express';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createServer as createViteServer } from 'vite';
+import { elements, elementByAtomicNumber, elementMatches } from '../../src/data/elements';
+import { parseFormula } from '../../src/chemistry/formula';
+import { balanceReaction } from '../../src/chemistry/balance';
+import { analyzeReaction } from './reaction-ai';
+import { classifyCompoundQuery, localCompoundReference } from './compound-search';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(__dirname, '../..');
+const isProduction = process.env.NODE_ENV === 'production' || process.argv.includes('--production');
+
+async function loadEnvironmentFile() {
+  let contents: string;
+  try { contents = await fs.readFile(path.join(root, '.env'), 'utf8'); } catch { return; }
+  for (const line of contents.split(/\r?\n/)) {
+    const match = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+    if (!match || process.env[match[1]] !== undefined) continue;
+    let value = match[2].trim();
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
+    else value = value.replace(/\s+#.*$/, '').trim();
+    process.env[match[1]] = value;
+  }
+}
+
+await loadEnvironmentFile();
+const port = Number(process.env.PORT ?? 3000);
+const pubchemBase = process.env.PUBCHEM_BASE_URL ?? 'https://pubchem.ncbi.nlm.nih.gov/rest/pug';
+const cache = new Map<string, { expires: number; value: unknown }>();
+const cacheTtl = 5 * 60 * 1000;
+const maxCacheEntries = 500;
+const aiRequestWindows = new Map<string, { count: number; expiresAt: number }>();
+let pubchemStatus: 'not checked' | 'available' | 'unavailable' = 'not checked';
+
+const app = express();
+app.disable('x-powered-by');
+app.set('env', isProduction ? 'production' : 'development');
+if (process.env.TRUST_PROXY === 'true') app.set('trust proxy', 1);
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  if (isProduction) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://unpkg.com 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https://pubchem.ncbi.nlm.nih.gov; connect-src 'self' https://unpkg.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
+  }
+  next();
+});
+app.use(express.json({ limit: '32kb' }));
+
+function limitReactionAnalysis(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const now = Date.now();
+  const key = req.ip || req.socket.remoteAddress || 'unknown';
+  const current = aiRequestWindows.get(key);
+  if (!current || current.expiresAt <= now) {
+    aiRequestWindows.set(key, { count: 1, expiresAt: now + 60_000 });
+  } else if (current.count >= 10) {
+    res.setHeader('Retry-After', String(Math.max(1, Math.ceil((current.expiresAt - now) / 1000))));
+    return res.status(429).json({ message: 'Too many reaction-analysis requests. Wait a minute and try again.' });
+  } else {
+    current.count++;
+  }
+  if (aiRequestWindows.size > 10_000) {
+    for (const [ip, window] of aiRequestWindows) if (window.expiresAt <= now) aiRequestWindows.delete(ip);
+    while (aiRequestWindows.size > 10_000) {
+      const oldestIp = aiRequestWindows.keys().next().value;
+      if (!oldestIp) break;
+      aiRequestWindows.delete(oldestIp);
+    }
+  }
+  return next();
+}
+
+function cached<T>(key: string): T | undefined {
+  const entry = cache.get(key);
+  if (!entry || entry.expires < Date.now()) { cache.delete(key); return undefined; }
+  return entry.value as T;
+}
+function setCached(key: string, value: unknown) {
+  if (cache.size >= maxCacheEntries && !cache.has(key)) cache.delete(cache.keys().next().value!);
+  cache.set(key, { expires: Date.now() + cacheTtl, value });
+}
+
+app.get('/api/health', (_req, res) => res.json({ status: 'ok', pubchem: pubchemStatus, cacheEntries: cache.size }));
+app.get('/api/elements', (_req, res) => res.json(elements));
+app.get('/api/elements/:atomicNumber', (req, res) => {
+  const element = elementByAtomicNumber[Number(req.params.atomicNumber)];
+  if (!element) return res.status(404).json({ message: 'Element not found.' });
+  return res.json(element);
+});
+app.get('/api/formula', (req, res) => {
+  const value = String(req.query.q ?? '').trim();
+  if (!value) return res.status(400).json({ message: 'Formula is required.' });
+  try { return res.json(parseFormula(value)); } catch (error) { return res.status(400).json({ message: error instanceof Error ? error.message : 'Formula could not be parsed.' }); }
+});
+app.post('/api/reactions/balance', (req, res) => {
+  const equation = String(req.body?.equation ?? '').trim();
+  if (!equation) return res.status(400).json({ message: 'Equation is required.' });
+  try { return res.json(balanceReaction(equation)); } catch (error) { return res.status(400).json({ message: error instanceof Error ? error.message : 'Reaction could not be balanced.' }); }
+});
+app.post('/api/reactions/analyze', limitReactionAnalysis, async (req, res) => {
+  const reactants = String(req.body?.reactants ?? '').trim();
+  const conditions = String(req.body?.conditions ?? '').trim();
+  if (!reactants) return res.status(400).json({ message: 'Enter at least one reactant or reaction context.' });
+  if (reactants.length > 1000 || conditions.length > 1000) return res.status(413).json({ message: 'Reaction context is too long.' });
+  try { return res.json(await analyzeReaction(reactants, conditions)); } catch (error) { return res.status(502).json({ message: error instanceof Error ? error.message : 'Reaction analysis failed.' }); }
+});
+
+app.get('/api/compounds/search', async (req, res) => {
+  const query = String(req.query.q ?? '').trim();
+  if (!query) return res.status(400).json({ message: 'Search for a name, formula, CID, SMILES, or InChI.' });
+  if (query.length > 300) return res.status(400).json({ message: 'Search query is too long (maximum 300 characters).' });
+  const key = `compound:${query.toLowerCase()}`;
+  const hit = cached(key);
+  if (hit) return res.json(hit);
+  const encoded = encodeURIComponent(query);
+  const propertyNames = 'MolecularFormula,MolecularWeight,ConnectivitySMILES,SMILES,InChI,InChIKey,IUPACName';
+  try {
+    const kind = classifyCompoundQuery(query);
+    const lookup = kind === 'cid' ? `cid/${encoded}` : `${kind}/${encoded}`;
+    const cidResponse = await fetch(`${pubchemBase}/compound/${lookup}/cids/JSON`, { signal: AbortSignal.timeout(7000) });
+    if (!cidResponse.ok) throw new Error('No PubChem record matched that query.');
+    const cidPayload = await cidResponse.json() as { IdentifierList?: { CID?: number[] } };
+    const cid = cidPayload.IdentifierList?.CID?.[0];
+    if (!cid) throw new Error('No PubChem CID was returned for that query.');
+    pubchemStatus = 'available';
+    const propertiesResponse = await fetch(`${pubchemBase}/compound/cid/${cid}/property/${propertyNames}/JSON`, { signal: AbortSignal.timeout(7000) });
+    if (!propertiesResponse.ok) throw new Error('PubChem properties were unavailable.');
+    const propertyPayload = await propertiesResponse.json() as { PropertyTable?: { Properties?: Array<Record<string, string | number>> } };
+    const properties = propertyPayload.PropertyTable?.Properties?.[0] ?? {};
+    let sdf = '';
+    try {
+      const sdfResponse = await fetch(`${pubchemBase}/compound/cid/${cid}/record/SDF?record_type=3d`, { signal: AbortSignal.timeout(7000) });
+      if (sdfResponse.ok) sdf = await sdfResponse.text();
+    } catch { /* A missing conformer is a valid unavailable state. */ }
+    const compound = {
+      cid,
+      name: query,
+      iupacName: String(properties.IUPACName ?? ''),
+      formula: String(properties.MolecularFormula ?? ''),
+      molecularWeight: String(properties.MolecularWeight ?? ''),
+      canonicalSmiles: String(properties.ConnectivitySMILES ?? properties.CanonicalSMILES ?? ''),
+      isomericSmiles: String(properties.SMILES ?? properties.IsomericSMILES ?? ''),
+      inchi: String(properties.InChI ?? ''),
+      inchikey: String(properties.InChIKey ?? ''),
+      imageUrl: `${pubchemBase}/compound/cid/${cid}/PNG?image_size=large`,
+      sdf: sdf || undefined,
+      source: 'PubChem',
+      coordinates: sdf ? 'PubChem conformer' : 'not available'
+    };
+    setCached(key, compound);
+    return res.json(compound);
+  } catch (error) {
+    pubchemStatus = 'unavailable';
+    const fallback = localCompoundReference(query);
+    setCached(key, fallback);
+    return res.json(fallback);
+  }
+});
+
+app.get('/api/elements/search', (req, res) => res.json(elements.filter((element) => elementMatches(element, String(req.query.q ?? '')))));
+
+if (isProduction) {
+  app.use(express.static(path.join(root, 'dist')));
+  app.get('*', (_req, res) => res.sendFile(path.join(root, 'dist', 'index.html')));
+  app.listen(port, '0.0.0.0', () => console.log(`Hashee Lab server listening on ${port}`));
+} else {
+  // Managed Preview proxies HTTP but does not expose Vite's internal HMR websocket.
+  // Disable HMR here so the browser does not attempt a websocket connection that will close.
+  const vite = await createViteServer({ root, server: { middlewareMode: true, hmr: false }, appType: 'spa' });
+  app.use(async (req, res, next) => {
+    if (req.method !== 'GET' || req.path !== '/src/styles.css') return next();
+    try {
+      const transformed = await vite.transformRequest(req.path);
+      if (!transformed) return next();
+      const cssModule = transformed.code
+        .replace(/import \{ createHotContext[\s\S]*?;import\.meta\.hot = .*?;/, '')
+        .replace(/import \{ updateStyle[\s\S]*?from "\/\@vite\/client"\n?/, '')
+        .replace(/\n__vite__updateStyle[\s\S]*$/, '\nconst style = document.createElement("style"); style.textContent = __vite__css; document.head.appendChild(style);');
+      return res.type('js').send(cssModule);
+    } catch (error) {
+      return next(error);
+    }
+  });
+  app.use(async (req, res, next) => {
+    if (req.method !== 'GET' || !req.path.startsWith('/node_modules/.vite/deps/') || !req.path.endsWith('.js')) return next();
+    try {
+      const transformed = await vite.transformRequest(req.originalUrl);
+      if (!transformed) return next();
+      const dependencyModule = transformed.code
+        .replace(/import \{ injectQuery as __vite__injectQuery \} from "\/\@vite\/client";/g, 'const __vite__injectQuery = (url) => url;')
+        .replace(/import \{ createHotContext as __vite__createHotContext \} from "\/\@vite\/client";/g, '')
+        .replace(/import\.meta\.hot = __vite__createHotContext\("[^"]+"\);/g, '');
+      return res.type('js').send(dependencyModule);
+    } catch (error) {
+      return next(error);
+    }
+  });
+  app.use(async (req, res, next) => {
+    const isViteInternalRequest = ['/@vite/', '/@id/', '/@fs/', '/@react-refresh'].some((prefix) => req.path.startsWith(prefix));
+    if (req.method !== 'GET' || req.path.startsWith('/api') || isViteInternalRequest || path.extname(req.path)) return next();
+    try {
+      const source = await fs.readFile(path.join(root, 'index.html'), 'utf8');
+      const html = await vite.transformIndexHtml(req.originalUrl, source);
+      res.type('html').send(html.replace(/<script type="module" src="\/@vite\/client"><\/script>\s*/g, ''));
+    } catch (error) {
+      next(error);
+    }
+  });
+  app.use(vite.middlewares);
+  app.listen(port, '0.0.0.0', () => console.log(`Hashee Lab dev server listening on ${port}`));
+}

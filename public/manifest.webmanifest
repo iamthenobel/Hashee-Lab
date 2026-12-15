@@ -1,0 +1,12 @@
+{
+  "name": "Hashee Lab · Chemistry Workbench",
+  "short_name": "Hashee Lab",
+  "description": "Chemistry calculators, compound references, molecular visualization, and symmetry tools.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#111411",
+  "theme_color": "#111411",
+  "icons": [
+    { "src": "/hashee-favicon.svg?v=2", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

@@ -1,0 +1,1 @@
+ChemTools source project supplied at C:\Users\DELL\Downloads\chemlab\chemlab-main. Its calculator formulas and definitions have been adapted for the Hashee Lab interface. The source project designates Apache License 2.0; see LICENSE.

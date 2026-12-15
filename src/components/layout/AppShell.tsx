@@ -1,0 +1,75 @@
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Atom, Beaker, BookOpen, Calculator, FlaskConical, LayoutDashboard, Moon, Settings, Sun, Table2, Workflow, PanelLeftClose, PanelLeftOpen, X, ChartNoAxesCombined, Sigma } from 'lucide-react';
+
+const navItems = [
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/periodic-table', label: 'Periodic Table', icon: Table2 },
+  { to: '/compounds', label: 'Compound Explorer', icon: Beaker },
+  { to: '/visualizer', label: 'Molecular Visualizer', icon: Atom },
+  { to: '/formula', label: 'Formula Calculator', icon: Calculator },
+  { to: '/analytical-calculator', label: 'Analytical Calculator', icon: ChartNoAxesCombined },
+  { to: '/symmetry', label: 'Symmetry Calculator', icon: Sigma },
+  { to: '/reactions', label: 'Reaction Laboratory', icon: Workflow }
+];
+
+const utilityItems = [
+  { to: '/documentation', label: 'Documentation', icon: BookOpen },
+  { to: '/settings', label: 'Settings', icon: Settings }
+];
+
+export function AppShell() {
+  const [collapsed, setCollapsed] = useState(false);
+  const [dark, setDark] = useState(() => { try { return localStorage.getItem('hashee.theme') !== 'light'; } catch { return true; } });
+  const location = useLocation();
+  const pageLabel = [...navItems, ...utilityItems].find((item) => item.to === location.pathname)?.label ?? 'Workbench';
+  useEffect(() => {
+    document.title = `${pageLabel} · Hashee Lab`;
+  }, [pageLabel]);
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    try { localStorage.setItem('hashee.theme', dark ? 'dark' : 'light'); } catch { /* Storage can be disabled. */ }
+    for (const key of ['provenance', 'compact']) {
+      try { document.documentElement.dataset[key] = localStorage.getItem(`hashee.${key}`) === 'false' ? 'off' : localStorage.getItem(`hashee.${key}`) === 'true' ? 'on' : (key === 'provenance' ? 'on' : 'off'); } catch { /* Keep the default. */ }
+    }
+  }, [dark]);
+  return (
+    <div className={`app-shell ${collapsed ? 'is-collapsed' : ''}`}>
+      <aside className="sidebar">
+        <button className="mobile-close" onClick={() => setCollapsed(false)} aria-label="Close navigation"><X size={17} /></button>
+        <div className="brand-lockup">
+          <img className="brand-logo" src="/hashee-favicon.svg?v=2" alt="Hashee Lab" />
+          {!collapsed && <div><div className="brand-name">Hashee <em>Lab</em></div><div className="brand-subtitle">CHEMISTRY WORKBENCH</div></div>}
+        </div>
+        <div className="rail-label">{collapsed ? 'TOOLS' : 'INSTRUMENTS'}</div>
+        <nav className="nav-list" aria-label="Primary navigation">
+          {navItems.map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end} className="nav-item" aria-label={collapsed ? label : undefined}><Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span></NavLink>)}
+        </nav>
+        <div className="rail-spacer" />
+        <div className="rail-label">{collapsed ? 'SYS' : 'SYSTEM'}</div>
+        <nav className="nav-list" aria-label="System navigation">
+          {utilityItems.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} className="nav-item" aria-label={collapsed ? label : undefined}><Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span></NavLink>)}
+        </nav>
+      </aside>
+      <main className="main-canvas" id="main-content" tabIndex={-1}>
+        <header className="topbar">
+          <button className="icon-button mobile-toggle" onClick={() => setCollapsed((value) => !value)} aria-label="Toggle navigation"><PanelLeftOpen size={17} /></button>
+          <div className="breadcrumb"><span>HASHEE LAB</span><i>/</i><strong>{pageLabel.toUpperCase()}</strong></div>
+          <div className="topbar-actions">
+            <button className="icon-button" onClick={() => setDark((value) => !value)} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}>{dark ? <Sun size={16} /> : <Moon size={16} />}</button>
+            <button className="icon-button desktop-toggle" onClick={() => setCollapsed((value) => !value)} aria-label="Collapse sidebar">{collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}</button>
+          </div>
+        </header>
+        <div className="page-content"><Outlet /></div>
+      </main>
+    </div>
+  );
+}
+
+export function SectionEyebrow({ children }: { children: React.ReactNode }) { return <div className="section-eyebrow"><span className="eyebrow-rule" />{children}</div>; }
+export function PageHeader({ eyebrow, title, description, action }: { eyebrow: string; title: string; description: string; action?: React.ReactNode }) {
+  return <div className="page-header"><div><SectionEyebrow>{eyebrow}</SectionEyebrow><h1>{title}</h1><p>{description}</p></div>{action && <div className="page-header-action">{action}</div>}</div>;
+}
+export function MetricCard({ label, value, note, tone = 'default' }: { label: string; value: string; note?: string; tone?: 'default' | 'accent' | 'amber' }) {
+  return <div className={`metric-card tone-${tone}`}><div className="metric-label">{label}</div><div className="metric-value">{value}</div>{note && <div className="metric-note">{note}</div>}</div>;
+}

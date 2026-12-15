@@ -1,0 +1,28 @@
+import { ArrowRight, Atom, Beaker, Calculator, FlaskConical, Table2, Workflow, ChartNoAxesCombined, Sigma } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { elements } from '../data/elements';
+import { MetricCard, PageHeader } from '../components/layout/AppShell';
+import { Provenance } from '../components/shared/ScientificUI';
+
+const quickTools = [
+  { to:'/formula', icon:Calculator, title:'Formula calculator', note:'Composition · molar mass' },
+  { to:'/analytical-calculator', icon:ChartNoAxesCombined, title:'Analytical calculator', note:'Chemistry · statistics · plots' },
+  { to:'/symmetry', icon:Sigma, title:'Symmetry calculator', note:'Point groups · representations · 3D' },
+  { to:'/reactions', icon:Workflow, title:'Balance a reaction', note:'Conservation · coefficients' },
+  { to:'/visualizer', icon:Atom, title:'View a molecule', note:'2D · 3D structure stage' },
+  { to:'/compounds', icon:Beaker, title:'Search PubChem', note:'Properties · identifiers' }
+];
+export function Dashboard() {
+  return <>
+    <PageHeader eyebrow="CHEMISTRY WORKBENCH" title="Explore chemistry." description="Look up compounds, calculate formulas, and study reactions." />
+    <div className="metric-grid"><MetricCard label="ELEMENTS" value="118" note="Local reference" tone="accent" /><MetricCard label="COMPOUNDS" value="PUBCHEM" note="Search on demand" /><MetricCard label="TOOLS" value="04" note="Formula · reactions · structures" tone="accent" /><MetricCard label="SOURCES" value="SHOWN" note="Missing values stay marked" tone="amber" /></div>
+    <div className="grid-hero">
+      <section className="card hero-panel"><div className="section-eyebrow">START HERE</div><h2 className="hero-title">What would you like to explore?</h2><p className="hero-description">Choose a tool or search a compound.</p><div className="hero-actions"><Link className="btn btn-primary" to="/formula">Formula calculator <ArrowRight size={14} /></Link></div></section>
+      <section className="card quick-panel"><div className="card-title-row"><div><div className="card-kicker">SHORTCUTS</div><div className="card-title">Scientific tools</div></div><FlaskConical size={18} color="var(--accent)" /></div><div className="quick-list">{quickTools.map(({ to, icon: Icon, title, note }) => <Link to={to} className="quick-link" key={to}><div className="quick-icon"><Icon size={15} /></div><div><strong>{title}</strong><span>{note}</span></div><ArrowRight size={14} color="var(--faint)" style={{ marginLeft:'auto' }} /></Link>)}</div></section>
+    </div>
+    <div className="grid-two" style={{ marginTop:20 }}>
+      <section className="card periodic-card"><div className="card-title-row"><div><div className="card-kicker">ATOMIC INDEX / 118</div><div className="card-title">Periodic table preview</div></div><Link className="text-link" to="/periodic-table">Open table <ArrowRight size={13} /></Link></div><div className="periodic-preview">{elements.map((element) => <Link to="/periodic-table" className={`element-tile cat-${element.category.replaceAll(' ','-')}`} key={element.symbol} title={`${element.name} · ${element.atomicNumber}`}><span className="atomic">{element.atomicNumber}</span><span className="symbol">{element.symbol}</span><span className="tile-name">{element.name}</span></Link>)}</div><div className="legend" style={{ marginTop:15 }}><span className="legend-item"><i className="legend-dot" style={{ background:'#c7f36b' }} />transition metal</span><span className="legend-item"><i className="legend-dot" style={{ background:'#e5bf65' }} />alkali / earth</span><span className="legend-item"><i className="legend-dot" style={{ background:'#ca99ff' }} />noble gas</span></div></section>
+      <section className="card card-pad"><div className="card-title-row"><div><div className="card-kicker">TRY AN EXAMPLE</div><div className="card-title">A familiar reaction</div></div><Table2 size={17} color="var(--accent)" /></div><div className="data-list"><div className="data-field"><div className="data-label">Formula</div><div className="data-value mono">Ca(OH)₂</div></div><div className="data-field"><div className="data-label">Reaction</div><div className="data-value mono">CH₄ + Cl₂ → CH₃Cl + HCl</div></div></div></section>
+    </div>
+  </>;
+}
