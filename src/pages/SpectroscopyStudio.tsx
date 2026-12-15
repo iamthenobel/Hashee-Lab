@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import type { PointerEvent } from 'react';
 import { Activity, BarChart3, FileUp, FlaskConical, Info, Upload, X, ZoomIn, ZoomOut, RotateCcw, ChevronLeft, ChevronRight } from 'lucide-react';
 import { PageHeader } from '../components/layout/AppShell';
 
@@ -34,7 +35,7 @@ function SpectrumPlot({ points, xUnit }: { points: Point[]; xUnit: string }) {
   const px = (x: number) => left + ((x - x0) / xSpan) * (width - left - right);
   const py = (y: number) => top + (1 - (y - minY) / ySpan) * (height - top - bottom);
   const path = visible.map((p, i) => `${i ? 'L' : 'M'}${px(p.x).toFixed(2)},${py(p.y).toFixed(2)}`).join(' ');
-  function inspect(event: React.PointerEvent<SVGSVGElement>) {
+  function inspect(event: PointerEvent<SVGSVGElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
     const localX = ((event.clientX - rect.left) / rect.width) * width;
     const targetX = x0 + ((localX - left) / (width - left - right)) * xSpan;
