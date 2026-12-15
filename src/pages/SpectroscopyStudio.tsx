@@ -5,6 +5,30 @@ import { PageHeader } from '../components/layout/AppShell';
 
 type Technique = 'FTIR' | 'UV-Vis' | '¹H NMR' | '¹³C NMR' | 'Mass spectrometry';
 type Point = { x: number; y: number };
+type Peak = Point & { index: number; kind: 'maximum' | 'minimum' };
+function detectPeaks(points: Point[], kind: 'maximum' | 'minimum', threshold: number): Peak[] {
+  if (points.length < 3) return [];
+  const values = points.map(p => p.y);
+  const low = Math.min(...values), high = Math.max(...values);
+  const cutoff = (high - low) * threshold / 100;
+  const candidates: Peak[] = [];
+  for (let i = 1; i < points.length - 1; i++) {
+    const current = points[i].y, before = points[i - 1].y, after = points[i + 1].y;
+    const isExtreme = kind === 'maximum' ? current >= before && current > after : current <= before && current < after;
+    const prominence = kind === 'maximum' ? current - low : high - current;
+    if (isExtreme && prominence >= cutoff) candidates.push({ ...points[i], index: i, kind });
+  }
+  const selected: Peak[] = [];
+  for (const peak of candidates) {
+    const last = selected[selected.length - 1];
+    if (!last || peak.index - last.index >= 3) selected.push(peak);
+    else {
+      const stronger = kind === 'maximum' ? peak.y > last.y : peak.y < last.y;
+      if (stronger) selected[selected.length - 1] = peak;
+    }
+  }
+  return selected;
+}
 const techniques: Technique[] = ['FTIR', 'UV-Vis', '¹H NMR', '¹³C NMR', 'Mass spectrometry'];
 function parseSpectrum(text: string): Point[] {
   return text.replace(/^\uFEFF/, '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).flatMap(line => {
@@ -14,7 +38,7 @@ function parseSpectrum(text: string): Point[] {
     return Number.isFinite(x) && Number.isFinite(y) ? [{ x, y }] : [];
   }).sort((a, b) => a.x - b.x);
 }
-function SpectrumPlot({ points, xUnit }: { points: Point[]; xUnit: string }) {
+function SpectrumPlot({ points, xUnit, peaks }: { points: Point[]; xUnit: string; peaks: Peak[] }) {
   const [windowSize, setWindowSize] = useState(points.length);
   const [start, setStart] = useState(0);
   const [hover, setHover] = useState<{ index: number; px: number; py: number } | null>(null);
@@ -60,6 +84,7 @@ function SpectrumPlot({ points, xUnit }: { points: Point[]; xUnit: string }) {
       {[0, .25, .5, .75, 1].map(t => { const y = top + t * (height - top - bottom); const value = maxY - t * ySpan; return <g key={t}><line x1={left} x2={width-right} y1={y} y2={y} className="spectroscopy-gridline"/><text x={left-10} y={y+4} textAnchor="end" className="spectroscopy-axis-text">{Number(value.toPrecision(4))}</text></g>; })}
       <line x1={left} x2={width-right} y1={height-bottom} y2={height-bottom} className="spectroscopy-axis"/>
       <path d={path} className="spectroscopy-spectrum-line"/>
+      {peaks.filter(p => p.x >= Math.min(x0,x1) && p.x <= Math.max(x0,x1)).map((peak, i) => <g key={peak.index}><circle cx={px(peak.x)} cy={py(peak.y)} r="4" className="spectroscopy-peak-marker"/><text x={px(peak.x)} y={Math.max(top+11,py(peak.y)-8)} textAnchor="middle" className="spectroscopy-peak-label">{i+1}</text></g>)}
       {active && hover && <g><line x1={hover.px} x2={hover.px} y1={top} y2={height-bottom} className="spectroscopy-crosshair"/><circle cx={hover.px} cy={hover.py} r="4.5" className="spectroscopy-point"/><rect x={Math.min(width-154,Math.max(left,hover.px-70))} y={Math.max(top,hover.py-48)} width="144" height="37" rx="5" className="spectroscopy-tooltip-bg"/><text x={Math.min(width-144,Math.max(left+10,hover.px-60))} y={Math.max(top+15,hover.py-32)} className="spectroscopy-tooltip-text">X: {active.x.toPrecision(6)} {xUnit}</text><text x={Math.min(width-144,Math.max(left+10,hover.px-60))} y={Math.max(top+29,hover.py-17)} className="spectroscopy-tooltip-text">Y: {active.y.toPrecision(6)}</text></g>}
       <text x={left} y={height-17} className="spectroscopy-axis-text">{x0.toPrecision(5)}</text><text x={width-right} y={height-17} textAnchor="end" className="spectroscopy-axis-text">{x1.toPrecision(5)}</text>
       <text x={(left+width-right)/2} y={height-3} textAnchor="middle" className="spectroscopy-axis-label">{xUnit}</text>
@@ -72,8 +97,12 @@ export function SpectroscopyStudio() {
   const [technique, setTechnique] = useState<Technique>('FTIR');
   const [raw, setRaw] = useState(''); const [fileName, setFileName] = useState('');
   const [error, setError] = useState(''); const [dragging, setDragging] = useState(false);
+  const [peakKind, setPeakKind] = useState<'maximum' | 'minimum'>('maximum');
+  const [threshold, setThreshold] = useState(8);
+  const [assignments, setAssignments] = useState<Record<number, string>>({});
   const fileRef = useRef<HTMLInputElement>(null);
   const points = useMemo(() => parseSpectrum(raw), [raw]);
+  const peaks = useMemo(() => detectPeaks(points, peakKind, threshold), [points, peakKind, threshold]);
   const xUnit = technique === 'FTIR' ? 'cm⁻¹' : technique.includes('NMR') ? 'ppm' : technique === 'UV-Vis' ? 'nm' : 'm/z';
   async function importFile(file?: File) {
     if (!file) return;
@@ -86,7 +115,7 @@ export function SpectroscopyStudio() {
   }
   function clear() { setRaw(''); setFileName(''); setError(''); if (fileRef.current) fileRef.current.value = ''; }
   return <div className="spectroscopy-page">
-    <PageHeader eyebrow="ANALYTICAL WORKSPACE" title="Spectroscopy Studio" description="Import experimental spectra, inspect numerical data and prepare it for analysis." action={<span className="spectroscopy-status"><i/> PHASE 2 · VISUALIZATION</span>} />
+    <PageHeader eyebrow="ANALYTICAL WORKSPACE" title="Spectroscopy Studio" description="Import experimental spectra, inspect numerical data and prepare it for analysis." action={<span className="spectroscopy-status"><i/> PHASE 3 · PEAK ANALYSIS</span>} />
     <div className="spectroscopy-techniques" role="tablist" aria-label="Spectroscopy technique">{techniques.map(t => <button key={t} role="tab" aria-selected={technique === t} className={technique === t ? 'active' : ''} onClick={() => setTechnique(t)}>{t}</button>)}</div>
     <div className="spectroscopy-intro card"><Activity size={20}/><div><strong>{technique} workspace</strong><p>{technique === 'FTIR' ? 'Infrared wavenumber and signal intensity.' : technique === 'UV-Vis' ? 'Absorbance or transmittance against wavelength.' : technique.includes('NMR') ? 'Chemical-shift data for NMR analysis.' : 'Mass-to-charge ratio against ion intensity.'}</p></div></div>
     <div className="spectroscopy-grid">
@@ -105,9 +134,20 @@ export function SpectroscopyStudio() {
       </section>
       <section className="card spectroscopy-panel spectroscopy-visual-panel">
         <div className="spectroscopy-heading"><div><span className="section-eyebrow">02 / VISUALIZE</span><h2>Interactive spectrum</h2></div><BarChart3 size={18}/></div>
-        {points.length >= 3 ? <><div className="spectroscopy-metrics"><div><span>DATA POINTS</span><strong>{points.length.toLocaleString()}</strong></div><div><span>X RANGE ({xUnit})</span><strong>{points[0].x} – {points[points.length-1].x}</strong></div><div><span>Y RANGE</span><strong>{points.reduce((a,p)=>Math.min(a,p.y),Infinity).toPrecision(4)} – {points.reduce((a,p)=>Math.max(a,p.y),-Infinity).toPrecision(4)}</strong></div></div><SpectrumPlot points={points} xUnit={xUnit}/><div className="spectroscopy-table-wrap spectroscopy-data-table"><table><thead><tr><th>#</th><th>X ({xUnit})</th><th>Y</th></tr></thead><tbody>{points.slice(0, 8).map((p, i) => <tr key={i}><td>{i + 1}</td><td>{p.x}</td><td>{p.y}</td></tr>)}</tbody></table></div><p className="spectroscopy-success"><FlaskConical size={15}/> Parsed data plotted. Raw values remain unchanged.</p></> : <div className="spectroscopy-empty"><BarChart3 size={28}/><strong>No spectrum loaded</strong><span>Upload a file or paste at least three X/Y pairs to render the spectrum.</span></div>}
+        {points.length >= 3 ? <><div className="spectroscopy-metrics"><div><span>DATA POINTS</span><strong>{points.length.toLocaleString()}</strong></div><div><span>X RANGE ({xUnit})</span><strong>{points[0].x} – {points[points.length-1].x}</strong></div><div><span>Y RANGE</span><strong>{points.reduce((a,p)=>Math.min(a,p.y),Infinity).toPrecision(4)} – {points.reduce((a,p)=>Math.max(a,p.y),-Infinity).toPrecision(4)}</strong></div></div><SpectrumPlot points={points} xUnit={xUnit} peaks={peaks}/><div className="spectroscopy-table-wrap spectroscopy-data-table"><table><thead><tr><th>#</th><th>X ({xUnit})</th><th>Y</th></tr></thead><tbody>{points.slice(0, 8).map((p, i) => <tr key={i}><td>{i + 1}</td><td>{p.x}</td><td>{p.y}</td></tr>)}</tbody></table></div><p className="spectroscopy-success"><FlaskConical size={15}/> Parsed data plotted. Raw values remain unchanged.</p></> : <div className="spectroscopy-empty"><BarChart3 size={28}/><strong>No spectrum loaded</strong><span>Upload a file or paste at least three X/Y pairs to render the spectrum.</span></div>}
       </section>
     </div>
-    <section className="card spectroscopy-roadmap"><span className="section-eyebrow">IMPLEMENTATION ROADMAP</span><h2>Development progress</h2><div className="spectroscopy-progress"><div><span style={{width:'25%'}}/></div><strong>2 / 8 segments · 25%</strong></div><ol><li className="done">Workspace and data intake</li><li className="done">Interactive spectrum visualization</li><li>Peak detection and annotations</li><li>Signal processing tools</li><li>FTIR and UV-Vis interpretation</li><li>NMR analysis</li><li>Reference matching and AI assistant</li><li>Reports, persistence and QA</li></ol></section>
+    {points.length >= 3 && <section className="card spectroscopy-panel spectroscopy-peak-panel">
+      <div className="spectroscopy-heading"><div><span className="section-eyebrow">03 / PEAK ANALYSIS</span><h2>Peak detection and assignments</h2></div><Activity size={18}/></div>
+      <div className="spectroscopy-peak-controls">
+        <label>Feature type<select value={peakKind} onChange={e => setPeakKind(e.target.value as 'maximum' | 'minimum')}><option value="maximum">Local maxima (peaks)</option><option value="minimum">Local minima (valleys)</option></select></label>
+        <label>Relative threshold <strong>{threshold}%</strong><input type="range" min="1" max="40" value={threshold} onChange={e => setThreshold(Number(e.target.value))}/></label>
+        <span className="spectroscopy-peak-count">{peaks.length} detected</span>
+      </div>
+      <p className="spectroscopy-note">Detection uses local-neighbour comparisons and a relative intensity threshold. Adjust the feature type for inverted spectra (for example, FTIR transmittance bands may appear as minima). These are candidate features, not compound identifications.</p>
+      {peaks.length ? <div className="spectroscopy-peak-list">{peaks.slice(0,50).map((peak,i) => <div className="spectroscopy-peak-row" key={peak.index}><span className="spectroscopy-peak-number">{i+1}</span><span className="spectroscopy-peak-coordinate">{peak.x.toPrecision(6)} {xUnit}<small>Y {peak.y.toPrecision(5)}</small></span><input aria-label={`Assignment for feature ${i+1}`} value={assignments[peak.index] ?? ''} onChange={e => setAssignments(current => ({...current,[peak.index]:e.target.value}))} placeholder="Add assignment / note"/></div>)}</div> : <div className="spectroscopy-empty spectroscopy-peak-empty"><strong>No features detected at this threshold</strong><span>Try lowering the threshold or switching between maxima and minima.</span></div>}
+      {peaks.length > 50 && <p className="spectroscopy-plot-hint">Showing the first 50 of {peaks.length} detected features.</p>}
+    </section>}
+    <section className="card spectroscopy-roadmap"><span className="section-eyebrow">IMPLEMENTATION ROADMAP</span><h2>Development progress</h2><div className="spectroscopy-progress"><div><span style={{width:'37.5%'}}/></div><strong>3 / 8 segments · 37.5%</strong></div><ol><li className="done">Workspace and data intake</li><li className="done">Interactive spectrum visualization</li><li className="done">Peak detection and annotations</li><li>Signal processing tools</li><li>FTIR and UV-Vis interpretation</li><li>NMR analysis</li><li>Reference matching and AI assistant</li><li>Reports, persistence and QA</li></ol></section>
   </div>;
 }
