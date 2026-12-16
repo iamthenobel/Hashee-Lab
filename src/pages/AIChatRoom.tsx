@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bot, Check, Copy, FileText, Paperclip, Send, Share2, Trash2, User, X } from 'lucide-react';
 import { AIResponse } from '../components/AIResponse';
 
-type ChatMessage = { role: 'user' | 'assistant'; content: string };
+type ChatMessage = { role: 'user' | 'assistant'; content: string; attachments?: { name: string; size: number }[] };
 type DocumentContext = { name: string; text: string };
 type ChatAttachment = { file: File; data?: string };
 const allowedExtensions = /\.(pdf|docx|txt|md|csv|tsv|json|xml)$/i;
@@ -89,8 +89,11 @@ export function AIChatRoom() {
   const send = async (text = draft) => {
     const content = text.trim() || (attachments.length ? 'Please analyze the attached document(s).' : '');
     if ((!content && !attachments.length) || loading || preparingFiles || attachments.some(item => !item.data)) return;
-    const next = [...messages, { role: 'user' as const, content }];
+    const sentAttachments = attachments;
+    const messageAttachments = sentAttachments.map(({ file }) => ({ name: file.name, size: file.size }));
+    const next = [...messages, { role: 'user' as const, content, attachments: messageAttachments }];
     setMessages(next);
+    setAttachments([]);
     setDraft('');
     setError('');
     setFeedback('');
@@ -102,7 +105,7 @@ export function AIChatRoom() {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           messages: next.slice(-20),
-          documents: attachments.map(({ file, data }) => ({ name: file.name, mimeType: file.type || 'application/octet-stream', data: data! })),
+          documents: sentAttachments.map(({ file, data }) => ({ name: file.name, mimeType: file.type || 'application/octet-stream', data: data! })),
           documentContext
         })
       });
@@ -122,6 +125,7 @@ export function AIChatRoom() {
       setAttachments([]);
       setProvider(payload.provider ?? '');
     } catch (e) {
+      if (sentAttachments.length) setAttachments(current => current.length ? current : sentAttachments);
       setError(e instanceof Error ? e.message : 'Unable to send your message.');
     } finally {
       setLoading(false);
@@ -139,7 +143,7 @@ export function AIChatRoom() {
         {messages.map((message, index) => <article className={`ai-chat-message ${message.role}`} key={index}>
           <div className="ai-chat-avatar">{message.role === 'assistant' ? <Bot size={17}/> : <User size={17}/>}</div>
           <div className="ai-chat-message-body">
-            <div className="ai-chat-bubble"><span>{message.role === 'assistant' ? 'HASHEE AI' : 'YOU'}</span>{message.role === 'assistant' ? <AIResponse content={message.content}/> : <p className="ai-user-text">{message.content}</p>}</div>
+            <div className="ai-chat-bubble"><span>{message.role === 'assistant' ? 'HASHEE AI' : 'YOU'}</span>{message.role === 'assistant' ? <AIResponse content={message.content}/> : <><p className="ai-user-text">{message.content}</p>{message.attachments?.length ? <div className="ai-chat-sent-attachments" aria-label="Attached files sent with this message">{message.attachments.map((attachment, attachmentIndex) => <div className="ai-chat-sent-attachment" key={attachment.name + attachmentIndex}><FileText size={14}/><span>{attachment.name}<small>{(attachment.size / 1024).toFixed(0)} KB · Sent</small></span></div>)}</div> : null}</>}</div>
             {message.role === 'assistant' && <footer className="ai-response-actions">
               <button type="button" onClick={() => void copyResponse(message.content,index)} aria-label="Copy AI response" title="Copy response">{copiedIndex === index ? <Check size={14}/> : <Copy size={14}/>}<span>{copiedIndex === index ? 'Copied' : 'Copy'}</span></button>
               <button type="button" onClick={() => void shareResponse(message.content,index)} aria-label="Share AI response" title="Share response"><Share2 size={14}/><span>Share</span></button>
