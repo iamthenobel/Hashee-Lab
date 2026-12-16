@@ -362,3 +362,4 @@ function KineticsPanel() {
   </section>}
  </div>;
 }
+

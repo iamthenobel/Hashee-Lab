@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Atom, Beaker, BookOpen, Calculator, FlaskConical, LayoutDashboard, Moon, Settings, Sun, Table2, Workflow, PanelLeftClose, PanelLeftOpen, X, ChartNoAxesCombined, Sigma, Activity, Thermometer } from 'lucide-react';
+import { Atom, Beaker, BookOpen, Calculator, FlaskConical, LayoutDashboard, Moon, Settings, Sun, Table2, Workflow, PanelLeftClose, PanelLeftOpen, X, ChartNoAxesCombined, Sigma, Activity, Thermometer, MessageCircle } from 'lucide-react';
 
 const navItems = [
+  { to: '/ai-chat', label: 'AI Chat Room', icon: MessageCircle },
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/periodic-table', label: 'Periodic Table', icon: Table2 },
   { to: '/compounds', label: 'Compound Explorer', icon: Beaker },
