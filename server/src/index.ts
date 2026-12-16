@@ -277,7 +277,7 @@ app.post('/api/chat', limitAiRequests, async (req, res) => {
       }
       uploadedBytes += bytes.length;
       if (uploadedBytes > 8 * 1024 * 1024) return res.status(413).json({ message: 'Combined document uploads must be no larger than 8 MB.' });
-      documentContext.push(extractDocument(item.name, item.mimeType, bytes));
+      documentContext.push(await extractDocument(item.name, item.mimeType, bytes));
     }
   } catch (error) {
     return res.status(400).json({ message: error instanceof Error ? error.message : 'Document extraction failed.' });
