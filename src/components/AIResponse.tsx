@@ -10,7 +10,7 @@ function mathHtml(source: string, display: boolean) {
 }
 
 function Inline({ text }: { text: string }) {
-  const pattern = /(\$\$[\s\S]+?\$\$|\\\([\s\S]+?\\\)|\$[^$\n]+\$|`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|\*[^*\n]+\*|_[^_\n]+_|\[[^\]]+\]\([^)]+\))/g;
+  const pattern = /(\$\$[\s\S]+?\$\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\]|\$[^$\n]+\$|<sub>[^<]*<\/sub>|<sup>[^<]*<\/sup>|`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|\*[^*\n]+\*|_[^_\n]+_|\[[^\]]+\]\([^)]+\))/g;
   const nodes: ReactNode[] = [];
   let last = 0;
   for (const match of text.matchAll(pattern)) {
@@ -20,6 +20,9 @@ function Inline({ text }: { text: string }) {
     if (value.startsWith('$$')) nodes.push(<span className="ai-math-inline" key={index} dangerouslySetInnerHTML={{ __html: mathHtml(value.slice(2, -2), true) }} />);
     else if (value.startsWith('\\(') && value.endsWith('\\)')) nodes.push(<span className="ai-math-inline" key={index} dangerouslySetInnerHTML={{ __html: mathHtml(value.slice(2, -2), false) }} />);
     else if (value.startsWith('$')) nodes.push(<span className="ai-math-inline" key={index} dangerouslySetInnerHTML={{ __html: mathHtml(value.slice(1, -1), false) }} />);
+    else if (value.startsWith('\\[') && value.endsWith('\\]')) nodes.push(<span className="ai-math-inline" key={index} dangerouslySetInnerHTML={{ __html: mathHtml(value.slice(2, -2), true) }} />);
+    else if (value.startsWith('<sub>')) nodes.push(<sub key={index}>{value.slice(5, -6)}</sub>);
+    else if (value.startsWith('<sup>')) nodes.push(<sup key={index}>{value.slice(5, -6)}</sup>);
     else if (value.startsWith('`')) nodes.push(<code className="ai-inline-code" key={index}>{value.slice(1, -1)}</code>);
     else if (value.startsWith('**') || value.startsWith('__')) nodes.push(<strong key={index}>{value.slice(2, -2)}</strong>);
     else if (value.startsWith('~~')) nodes.push(<del key={index}>{value.slice(2, -2)}</del>);
