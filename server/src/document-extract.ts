@@ -1,4 +1,5 @@
-import { inflateRawSync, inflateSync } from 'node:zlib';
+import { inflateRawSync } from 'node:zlib';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 export type ExtractedDocument = { name: string; text: string };
 
@@ -56,67 +57,48 @@ function extractDocx(buffer: Buffer): string {
   return cleanText(decodeEntities(text));
 }
 
-function decodePdfLiteral(raw: string): string {
-  let out = '';
-  for (let i = 0; i < raw.length; i++) {
-    if (raw[i] !== '\\') { out += raw[i]; continue; }
-    const next = raw[++i];
-    if (next === 'n') out += '\n';
-    else if (next === 'r') out += '\r';
-    else if (next === 't') out += '\t';
-    else if (next === 'b') out += '\b';
-    else if (next === 'f') out += '\f';
-    else if (next === '\n') continue;
-    else if (next === '\r') { if (raw[i + 1] === '\n') i++; }
-    else if (/[0-7]/.test(next ?? '')) {
-      let octal = next;
-      for (let j = 0; j < 2 && /[0-7]/.test(raw[i + 1] ?? ''); j++) octal += raw[++i];
-      out += String.fromCharCode(parseInt(octal, 8));
-    } else out += next ?? '';
-  }
-  return out;
-}
-
-function pdfString(raw: string, hex = false): string {
-  if (!hex) return decodePdfLiteral(raw);
-  const bytes = Buffer.from(raw.replace(/\s/g, '').padEnd(Math.ceil(raw.replace(/\s/g, '').length / 2) * 2, '0'), 'hex');
-  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
-    let value = '';
-    for (let i = 2; i + 1 < bytes.length; i += 2) value += String.fromCharCode(bytes.readUInt16BE(i));
-    return value;
-  }
-  return bytes.toString('latin1');
-}
-
-function extractPdf(buffer: Buffer): string {
-  const source = buffer.toString('latin1');
-  const chunks: string[] = [];
-  const streamPattern = /((?:<<[\s\S]*?>>)\s*stream\r?\n)([\s\S]*?)\r?\nendstream/g;
-  let match: RegExpExecArray | null;
-  while ((match = streamPattern.exec(source)) !== null) {
-    let stream = Buffer.from(match[2], 'latin1');
-    if (/\/FlateDecode\b/.test(match[1])) {
-      try { stream = inflateSync(stream, { maxOutputLength: 8 * 1024 * 1024 }); } catch { continue; }
-    }
-    const content = stream.toString('latin1');
-    const textOps = /\(((?:\\.|[^\\)])*)\)\s*Tj|<([\da-f\s]+)>\s*Tj|\[((?:[\s\S]*?))\]\s*TJ/g;
-    let op: RegExpExecArray | null;
-    while ((op = textOps.exec(content)) !== null) {
-      if (op[1] !== undefined) chunks.push(pdfString(op[1]));
-      else if (op[2] !== undefined) chunks.push(pdfString(op[2], true));
-      else if (op[3] !== undefined) {
-        const parts = /\(((?:\\.|[^\\)])*)\)|<([\da-f\s]+)>/g;
-        let part: RegExpExecArray | null;
-        while ((part = parts.exec(op[3])) !== null) chunks.push(part[1] !== undefined ? pdfString(part[1]) : pdfString(part[2], true));
+async function extractPdf(buffer: Buffer): Promise<string> {
+  const loadingTask = getDocument({
+    data: new Uint8Array(buffer),
+    useSystemFonts: true,
+    cMapUrl: new URL('../../node_modules/pdfjs-dist/cmaps/', import.meta.url).href,
+    cMapPacked: true,
+    standardFontDataUrl: new URL('../../node_modules/pdfjs-dist/standard_fonts/', import.meta.url).href,
+    isEvalSupported: false,
+    stopAtErrors: false
+  });
+  const pdf = await loadingTask.promise;
+  try {
+    if (pdf.numPages > 300) throw new Error('This PDF has too many pages to analyze (maximum 300).');
+    const pages: string[] = [];
+    let remaining = MAX_EXTRACTED_CHARS;
+    for (let pageNumber = 1; pageNumber <= pdf.numPages && remaining > 0; pageNumber++) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const pageText = content.items
+        .map(item => {
+          if (!('str' in item) || typeof item.str !== 'string') return '';
+          return item.str + (item.hasEOL ? '\n' : ' ');
+        })
+        .join('')
+        .trim();
+      if (pageText) {
+        const section = `========== PAGE ${pageNumber} ==========\n\n${pageText}`;
+        const clipped = section.slice(0, remaining);
+        pages.push(clipped);
+        remaining -= clipped.length;
       }
+      page.cleanup();
     }
+    const text = cleanText(pages.join('\n\n'));
+    if (text.length < 20) throw new Error('No selectable text was found. This PDF may be scanned or image-only; OCR is not supported yet.');
+    return text;
+  } finally {
+    await pdf.destroy();
   }
-  const text = cleanText(chunks.join(' '));
-  if (text.length < 20) throw new Error('No selectable text was found. This PDF may be scanned or image-only; OCR is not supported yet.');
-  return text;
 }
 
-export function extractDocument(name: string, mimeType: string, buffer: Buffer): ExtractedDocument {
+export async function extractDocument(name: string, mimeType: string, buffer: Buffer): Promise<ExtractedDocument> {
   const extension = name.toLowerCase().split('.').pop() ?? '';
   let text: string;
   if (['txt', 'md', 'csv', 'tsv', 'json', 'xml'].includes(extension) || mimeType.startsWith('text/')) {
@@ -127,7 +109,7 @@ export function extractDocument(name: string, mimeType: string, buffer: Buffer):
       catch { throw new Error('The JSON document is not valid.'); }
     }
   } else if (extension === 'docx') text = extractDocx(buffer);
-  else if (extension === 'pdf' || mimeType === 'application/pdf') text = extractPdf(buffer);
+  else if (extension === 'pdf' || mimeType === 'application/pdf') text = await extractPdf(buffer);
   else throw new Error('Unsupported document type. Upload PDF, DOCX, TXT, MD, CSV, TSV, JSON or XML.');
   if (!text) throw new Error('No readable text was extracted from this document.');
   return { name: name.slice(0, 160), text };

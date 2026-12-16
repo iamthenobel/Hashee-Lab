@@ -539,3 +539,9 @@
 .ai-chat-attachment button:hover{background:var(--surface);color:var(--text)}
 .ai-chat-document-context{margin:0;padding:5px clamp(12px,3vw,34px);background:var(--surface);color:var(--muted);font-size:10px}
 @media(max-width:600px){.ai-chat-attach-button{min-height:44px;padding:0 9px}.ai-chat-attach-button span{display:none}.ai-chat-attachments{padding:7px 10px}}
+
+
+.ai-chat-sent-attachments{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.ai-chat-sent-attachment{display:flex;align-items:center;gap:8px;max-width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--text);font-size:11px}
+.ai-chat-sent-attachment>span{display:grid;min-width:0;overflow-wrap:anywhere}
+.ai-chat-sent-attachment small{color:var(--muted);font-size:9px}
