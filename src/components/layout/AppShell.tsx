@@ -25,8 +25,10 @@ export function AppShell() {
   const location = useLocation();
   const pageLabel = [...navItems, ...utilityItems].find((item) => item.to === location.pathname)?.label ?? 'Workbench';
   useEffect(() => {
-    document.title = `${pageLabel} · Hashee Lab`;
-  }, [pageLabel]);
+    document.title = location.pathname === '/'
+      ? 'Hashee Lab · Interactive Chemistry Tools & Calculators'
+      : `${pageLabel} · Hashee Lab`;
+  }, [location.pathname, pageLabel]);
   useEffect(() => {
     if (window.matchMedia('(max-width: 720px)').matches) setCollapsed(false);
   }, [location.pathname]);
