@@ -50,8 +50,8 @@ function normalize(value: any, provider: string): SpectroscopyAdvice {
   };
   if (!result.limitations.some((item) => /hypothes|not.*identification|not.*proof/i.test(item))) {
     result.limitations.push('AI suggestions are hypotheses, not a confirmed compound identification or proof of structure.');
-  result.limitations.push('Confidence labels are qualitative model estimates, not calibrated probabilities.');
   }
+  result.limitations.push('Confidence labels are qualitative model estimates, not calibrated probabilities.');
   return result;
 }
 
