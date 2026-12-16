@@ -205,3 +205,23 @@
 
 /* Spectroscopy Studio — phase 4 non-destructive signal processing */
 .spectroscopy-processing-panel{min-width:0}.spectroscopy-processing-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end}.spectroscopy-processing-controls label{display:grid;gap:7px;margin:0;min-width:0}.spectroscopy-processing-controls select{width:100%;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);color:var(--text);font:11px Inter,sans-serif}.spectroscopy-processing-controls .secondary-button{min-height:36px;grid-column:1/-1;justify-self:start}.spectroscopy-processing-status{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);font-size:10px}.spectroscopy-processing-status span{color:var(--muted)}.spectroscopy-processing-status strong{color:var(--accent);font:10px 'IBM Plex Mono',monospace;text-align:right}@media(max-width:650px){.spectroscopy-processing-controls{grid-template-columns:1fr}.spectroscopy-processing-controls .secondary-button{grid-column:auto}.spectroscopy-processing-status{align-items:flex-start;flex-direction:column}.spectroscopy-processing-status strong{text-align:left}}
+
+
+/* Spectroscopy Studio — phase 5 FTIR and UV-Vis interpretation */
+.spectroscopy-interpretation-panel{min-width:0}
+.spectroscopy-band-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
+.spectroscopy-band-row{padding:11px 12px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);min-width:0}
+.spectroscopy-band-row strong,.spectroscopy-band-row span,.spectroscopy-band-row small{display:block}
+.spectroscopy-band-row strong{font-size:12px;color:var(--text)}
+.spectroscopy-band-row span{margin-top:5px;color:var(--accent);font:10px 'IBM Plex Mono',monospace}
+.spectroscopy-band-row small{margin-top:6px;color:var(--muted);font-size:10px;line-height:1.45}
+.spectroscopy-uv-mode{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
+.spectroscopy-uv-mode button{padding:8px 11px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);color:var(--muted);font-size:11px;cursor:pointer}
+.spectroscopy-uv-mode button.active{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
+.spectroscopy-uv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.spectroscopy-uv-grid label{display:grid;gap:7px;min-width:0;font-size:11px;font-weight:600}
+.spectroscopy-uv-grid input{width:100%;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);color:var(--text);font:12px 'IBM Plex Mono',monospace}
+.spectroscopy-uv-result{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:13px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2)}
+.spectroscopy-uv-result span{color:var(--muted);font:11px 'IBM Plex Mono',monospace}
+.spectroscopy-uv-result strong{color:var(--accent);font:600 14px 'IBM Plex Mono',monospace;text-align:right;overflow-wrap:anywhere}
+@media(max-width:650px){.spectroscopy-band-list,.spectroscopy-uv-grid{grid-template-columns:1fr}.spectroscopy-uv-result{align-items:flex-start;flex-direction:column}.spectroscopy-uv-result strong{text-align:left}}
