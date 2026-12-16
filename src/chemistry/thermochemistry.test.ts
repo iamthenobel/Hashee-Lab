@@ -3,7 +3,7 @@ import { calculateCalorimeterHeat, calculateFormationEnthalpy, calculateHeat, ca
 
 describe('thermochemistry calculations', () => {
   it('calculates sensible heat with q = mcΔT', () => {
-    expect(calculateHeat(100, 4.184, 20, 25)).toEqual({ deltaTemperatureK: 5, heatJ: 2092, heatKJ: 2.092 });
+    const result = calculateHeat(100, 4.184, 20, 25);\n    expect(result.deltaTemperatureK).toBe(5);\n    expect(result.heatJ).toBeCloseTo(2092, 8);\n    expect(result.heatKJ).toBeCloseTo(2.092, 8);
   });
   it('supports cooling and validates physical inputs', () => {
     expect(calculateHeat(10, 2, 30, 20).heatJ).toBe(-200);
@@ -14,7 +14,7 @@ describe('thermochemistry calculations', () => {
     expect(calculateCalorimeterHeat(500, 20, 22).heatJ).toBe(1000);
   });
   it('uses the reaction-surroundings sign convention and converts to molar enthalpy', () => {
-    expect(reactionEnthalpyFromCalorimetry(4184, 0.1)).toEqual({ reactionHeatJ: -4184, reactionEnthalpyKJPerMol: -41.84 });
+    const result = reactionEnthalpyFromCalorimetry(4184, 0.1);\n    expect(result.reactionHeatJ).toBe(-4184);\n    expect(result.reactionEnthalpyKJPerMol).toBeCloseTo(-41.84, 10);
   });
   it('calculates reaction enthalpy from standard formation enthalpies', () => {
     const result = calculateFormationEnthalpy([{ coefficient: 1, enthalpyKJPerMol: -393.5 }], [{ coefficient: 1, enthalpyKJPerMol: -241.8 }, { coefficient: 1, enthalpyKJPerMol: -285.8 }]);
