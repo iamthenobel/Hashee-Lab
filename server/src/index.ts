@@ -8,6 +8,7 @@ import { parseFormula } from '../../src/chemistry/formula';
 import { balanceReaction } from '../../src/chemistry/balance';
 import { analyzeReaction } from './reaction-ai';
 import { analyzeSpectrum, type SpectroscopyEvidence } from './spectroscopy-ai';
+import { analyzeThermodynamics, type ThermodynamicsEvidence } from './thermodynamics-ai';
 import { classifyCompoundQuery, localCompoundReference } from './compound-search';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -243,6 +244,43 @@ app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, async (req, res
   };
   try { return res.json(await analyzeSpectrum(evidence)); }
   catch (error) { return res.status(502).json({ message: error instanceof Error ? error.message : 'Spectroscopy AI analysis failed.' }); }
+});
+
+
+const thermodynamicsRequestWindows = new Map<string, { count: number; expiresAt: number }>();
+function limitThermodynamicsAnalysis(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const now = Date.now();
+  const key = req.ip || req.socket.remoteAddress || 'unknown';
+  const current = thermodynamicsRequestWindows.get(key);
+  if (!current || current.expiresAt <= now) thermodynamicsRequestWindows.set(key, { count: 1, expiresAt: now + 60_000 });
+  else if (current.count >= 5) {
+    res.setHeader('Retry-After', String(Math.max(1, Math.ceil((current.expiresAt - now) / 1000))));
+    return res.status(429).json({ message: 'Too many physical-chemistry AI requests. Wait a minute and try again.' });
+  } else current.count++;
+  if (thermodynamicsRequestWindows.size > 10_000) {
+    for (const [ip, window] of thermodynamicsRequestWindows) if (window.expiresAt <= now) thermodynamicsRequestWindows.delete(ip);
+  }
+  return next();
+}
+
+app.post('/api/thermodynamics/analyze', limitThermodynamicsAnalysis, async (req, res) => {
+  const body = req.body ?? {};
+  const domains = ['thermochemistry', 'thermodynamics', 'equilibrium', 'kinetics'];
+  if (!domains.includes(body.domain)) return res.status(400).json({ message: 'Select a supported physical-chemistry domain.' });
+  if (typeof body.question !== 'string' || body.question.length > 1200) return res.status(400).json({ message: 'Question must be text up to 1,200 characters.' });
+  if (!body.inputs || typeof body.inputs !== 'object' || Array.isArray(body.inputs) || !body.result || typeof body.result !== 'object' || Array.isArray(body.result)) return res.status(400).json({ message: 'Provide calculation inputs and a deterministic result record.' });
+  if (!Array.isArray(body.assumptions) || body.assumptions.length > 20 || body.assumptions.some((item: unknown) => typeof item !== 'string' || item.length > 350)) return res.status(400).json({ message: 'Assumptions must be an array of up to 20 short text items.' });
+  const evidence: ThermodynamicsEvidence = {
+    domain: body.domain,
+    question: body.question.trim(),
+    inputs: body.inputs,
+    result: body.result,
+    assumptions: body.assumptions,
+    method: typeof body.method === 'string' ? body.method.slice(0, 160) : undefined
+  };
+  if (JSON.stringify(evidence).length > 12_000) return res.status(413).json({ message: 'Calculation evidence is too large (maximum 12 KB).' });
+  try { return res.json(await analyzeThermodynamics(evidence)); }
+  catch (error) { return res.status(502).json({ message: error instanceof Error ? error.message : 'Physical-chemistry AI analysis failed.' }); }
 });
 
 app.post('/api/reactions/analyze', limitReactionAnalysis, async (req, res) => {
