@@ -293,6 +293,7 @@ app.post('/api/chat', limitAiRequests, async (req, res) => {
 
   const uploaded = req.body?.documents;
   if (uploaded !== undefined && (!Array.isArray(uploaded) || uploaded.length > 3)) return res.status(400).json({ message: 'Attach no more than 3 documents at a time.' });
+  if ((uploaded?.length ?? 0) + images.length > 3) return res.status(400).json({ message: 'Attach no more than 3 files in total.' });
   const documentContext: ExtractedDocument[] = [];
   for (const item of uploaded ?? []) {
     if (!item || typeof item.name !== 'string' || typeof item.text !== 'string' || !item.text.trim() || item.name.length > 160 || item.text.length > 100_000) return res.status(400).json({ message: 'An extracted document is invalid. Remove it and attach it again.' });
