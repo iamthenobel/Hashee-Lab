@@ -525,3 +525,17 @@
   .ai-chat-heading p{max-width:270px}
   .ai-response-content .katex{font-size:.92em}
 }
+
+/* AI Chat Room document attachments */
+.ai-chat-file-input{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;clip-path:inset(50%)}
+.ai-chat-attach-button{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:0 11px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--muted);font-size:11px;cursor:pointer}
+.ai-chat-attach-button:hover{border-color:var(--accent);color:var(--text)}
+.ai-chat-file-input:focus-visible+.ai-chat-attach-button{outline:2px solid var(--accent);outline-offset:2px}
+.ai-chat-attachments{display:flex;flex-wrap:wrap;gap:8px;padding:8px clamp(12px,3vw,34px);background:var(--surface)}
+.ai-chat-attachment{display:flex;align-items:center;gap:8px;max-width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--text);font-size:11px}
+.ai-chat-attachment>span{display:grid;min-width:0;overflow-wrap:anywhere}
+.ai-chat-attachment small{color:var(--muted);font-size:9px}
+.ai-chat-attachment button{display:grid;place-items:center;width:25px;height:25px;border:0;border-radius:5px;background:transparent;color:var(--muted);cursor:pointer}
+.ai-chat-attachment button:hover{background:var(--surface);color:var(--text)}
+.ai-chat-document-context{margin:0;padding:5px clamp(12px,3vw,34px);background:var(--surface);color:var(--muted);font-size:10px}
+@media(max-width:600px){.ai-chat-attach-button{min-height:44px;padding:0 9px}.ai-chat-attach-button span{display:none}.ai-chat-attachments{padding:7px 10px}}
