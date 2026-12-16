@@ -24,7 +24,7 @@ function createPdf(content: string): Buffer {
 
 describe('AI chat document extraction', () => {
   it('extracts plain text and trims control characters', async () => {
-    expect((await extractDocument('notes.txt', 'text/plain', Buffer.from('Acid-base chemistry\n\n  pH and pKa\\0'))).text).toContain('pH and pKa');
+    expect((await extractDocument('notes.txt', 'text/plain', Buffer.from('Acid-base chemistry\n\n  pH and pKa\0'))).text).toContain('pH and pKa');
   });
 
   it('validates and formats JSON documents', async () => {
