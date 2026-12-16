@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bot, Check, Copy, Send, Share2, Trash2, User } from 'lucide-react';
+import { Bot, Check, Copy, FileText, Paperclip, Send, Share2, Trash2, User, X } from 'lucide-react';
 import { AIResponse } from '../components/AIResponse';
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string };
+type DocumentContext = { name: string; text: string };
+const allowedExtensions = /\.(pdf|docx|txt|md|csv|tsv|json|xml)$/i;
+const maxFileBytes = 5 * 1024 * 1024;
+const maxCombinedBytes = 8 * 1024 * 1024;
 const starters = [
   'Explain a chemistry concept in simple terms.',
   'Help me interpret an experimental result.',
@@ -18,6 +22,9 @@ export function AIChatRoom() {
   const [provider, setProvider] = useState('');
   const [feedback, setFeedback] = useState('');
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const [attachments, setAttachments] = useState<File[]>([]);
+  const [documentContext, setDocumentContext] = useState<DocumentContext[]>([]);
+  const [uploadError, setUploadError] = useState('');
   const transcriptRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -47,20 +54,43 @@ export function AIChatRoom() {
     }
   };
 
+  const encodeFile = async (file: File) => {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let binary = '';
+    for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+    return btoa(binary);
+  };
+
+  const addFiles = (selected: FileList | null) => {
+    if (!selected) return;
+    setUploadError('');
+    const incoming = Array.from(selected);
+    const combined = [...attachments, ...incoming];
+    if (combined.length > 3) { setUploadError('Attach up to 3 documents at a time.'); return; }
+    if (incoming.some(file => !allowedExtensions.test(file.name))) { setUploadError('Supported files: PDF, DOCX, TXT, MD, CSV, TSV, JSON and XML.'); return; }
+    if (incoming.some(file => file.size > maxFileBytes) || combined.reduce((sum, file) => sum + file.size, 0) > maxCombinedBytes) { setUploadError('Each file must be 5 MB or smaller; combined uploads must not exceed 8 MB.'); return; }
+    setAttachments(combined);
+  };
+
   const send = async (text = draft) => {
-    const content = text.trim();
-    if (!content || loading) return;
+    const content = text.trim() || (attachments.length ? 'Please analyze the attached document(s).' : '');
+    if ((!content && !attachments.length) || loading) return;
     const next = [...messages, { role: 'user' as const, content }];
     setMessages(next);
     setDraft('');
     setError('');
     setFeedback('');
+    setUploadError('');
     setLoading(true);
     try {
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ messages: next.slice(-20) })
+        body: JSON.stringify({
+          messages: next.slice(-20),
+          documents: await Promise.all(attachments.map(async file => ({ name: file.name, mimeType: file.type || 'application/octet-stream', data: await encodeFile(file) }))),
+          documentContext
+        })
       });
       const type = response.headers.get('content-type') ?? '';
       if (!type.includes('application/json')) {
@@ -74,6 +104,8 @@ export function AIChatRoom() {
       if (!response.ok) throw new Error(payload?.message ?? 'The AI assistant could not respond.');
       if (typeof payload.reply !== 'string' || !payload.reply.trim()) throw new Error('The AI service returned an empty reply.');
       setMessages(current => [...current, { role: 'assistant', content: payload.reply }]);
+      if (Array.isArray(payload.documentContext)) setDocumentContext(payload.documentContext);
+      setAttachments([]);
       setProvider(payload.provider ?? '');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to send your message.');
@@ -86,7 +118,7 @@ export function AIChatRoom() {
     <div className="ai-chat-shell card">
       <header className="ai-chat-heading">
         <div className="ai-chat-heading-copy"><span className="card-kicker">HASHEE LAB INTELLIGENCE</span><h1>AI Chat Room</h1><p>Ask about chemistry, experiments, calculations and the tools across Hashee Lab.</p></div>
-        <button type="button" className="icon-button" onClick={() => { setMessages([]); setError(''); setProvider(''); setFeedback(''); }} disabled={!messages.length || loading} aria-label="Clear conversation" title="Clear conversation"><Trash2 size={16}/></button>
+        <button type="button" className="icon-button" onClick={() => { setMessages([]); setError(''); setProvider(''); setFeedback(''); setAttachments([]); setDocumentContext([]); setUploadError(''); }} disabled={!messages.length || loading} aria-label="Clear conversation" title="Clear conversation"><Trash2 size={16}/></button>
       </header>
       <div className="ai-chat-transcript" ref={transcriptRef} aria-live="polite" aria-label="Conversation">
         {!messages.length && <div className="ai-chat-welcome"><div className="ai-chat-avatar"><Bot size={22}/></div><h2>How can I help?</h2><p>Explore chemistry, understand results, troubleshoot calculations or ask how to use Hashee Lab.</p><div className="ai-chat-starters">{starters.map(item => <button key={item} type="button" onClick={() => void send(item)} disabled={loading}>{item}</button>)}</div></div>}
@@ -104,9 +136,14 @@ export function AIChatRoom() {
       </div>
       {error && <p className="thermo-error ai-chat-error" role="alert">{error}</p>}
       {feedback && <p className="ai-chat-feedback" role="status">{feedback}</p>}
+      {uploadError && <p className="thermo-error ai-chat-error" role="alert">{uploadError}</p>}
+      {attachments.length > 0 && <div className="ai-chat-attachments" aria-label="Selected documents">{attachments.map((file, index) => <div className="ai-chat-attachment" key={file.name + index}><FileText size={15}/><span>{file.name}<small>{(file.size / 1024).toFixed(0)} KB</small></span><button type="button" onClick={() => setAttachments(current => current.filter((_, i) => i !== index))} aria-label={'Remove ' + file.name}><X size={14}/></button></div>)}</div>}
+      {documentContext.length > 0 && <p className="ai-chat-document-context" role="status">Document context retained: {documentContext.map(item => item.name).join(', ')}. Clear the conversation to remove it.</p>}
       <form className="ai-chat-composer" onSubmit={event => { event.preventDefault(); void send(); }}>
-        <textarea value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(); } }} placeholder="Message Hashee AI…" rows={2} maxLength={4000} aria-label="Message Hashee AI" />
-        <button type="submit" className="btn btn-primary" disabled={loading || !draft.trim()} aria-label="Send message"><Send size={16}/><span>{loading ? 'Sending…' : 'Send'}</span></button>
+        <input type="file" id="ai-chat-file-input" className="ai-chat-file-input" accept=".pdf,.docx,.txt,.md,.csv,.tsv,.json,.xml" multiple onChange={event => { addFiles(event.target.files); event.currentTarget.value = ''; }} aria-label="Attach documents" />
+        <label htmlFor="ai-chat-file-input" className="ai-chat-attach-button" title="Attach documents"><Paperclip size={17}/><span>Attach</span></label>
+        <textarea value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(); } }} placeholder="Message Hashee AI…" rows={2} maxLength={8000} aria-label="Message Hashee AI" />
+        <button type="submit" className="btn btn-primary" disabled={loading || (!draft.trim() && !attachments.length)} aria-label="Send message"><Send size={16}/><span>{loading ? 'Sending…' : 'Send'}</span></button>
       </form>
       <footer className="ai-chat-footnote">{provider ? `Powered by ${provider} · ` : ''}AI responses can contain errors. Verify important scientific claims and calculations.</footer>
     </div>

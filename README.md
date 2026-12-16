@@ -64,3 +64,8 @@ The staged implementation plan and scientific conventions are tracked in [THERMO
 ### Project-wide AI Chat Room
 
 The `/ai-chat` workspace provides a natural-language chemistry assistant for concepts, compounds, calculations, reactions, spectroscopy, thermodynamics, equilibrium and kinetics. It uses the configured server-side AI provider chain, keeps credentials off the client, and maintains conversation context during the active chat session. Verify important scientific claims and calculations.
+
+
+### AI Chat Room document analysis
+
+The `/ai-chat` workspace accepts up to three PDF, DOCX, TXT, Markdown, CSV, TSV, JSON or XML files per message (5 MB each, 8 MB combined). Text is extracted server-side and retained as bounded context for follow-up questions in the active conversation. Scanned/image-only PDFs are not OCR-processed; image attachments are not supported yet. Uploaded files are processed in memory for the AI request and are not persisted as a file library.
