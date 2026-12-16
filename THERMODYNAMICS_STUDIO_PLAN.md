@@ -26,11 +26,13 @@ A dedicated physical-chemistry workspace. Deterministic TypeScript calculation m
 - Positive-Kelvin validation, display-only significant-figure rounding, derivation steps and regression tests.
 - Temperature calculations assume constant ΔrH° and ΔrS°; actual mixture direction requires ΔrG = ΔrG° + RT ln Q and is deferred to Phase 4.
 
-### Phase 4 — Chemical equilibrium
-- Kc, Kp, Q, Kp/Kc conversion and reaction-quotient direction checks.
-- ICE tables for supported stoichiometries and ideal-gas equilibria.
-- Numerically stable root solving with residual and convergence reporting.
-- Reject unsupported, underdetermined, or physically invalid input sets.
+### Phase 4 — Chemical equilibrium (implemented)
+- Dimensionless concentration reaction quotient Qc and Q-versus-K direction assessment, including ΔrG = RT ln(Q/K).
+- Dimensionless Kc/Kp conversion for ideal gases using c° = 1 mol L⁻¹ and p° = 100 kPa.
+- General one-reaction ICE solver with arbitrary positive stoichiometric coefficients, reaction extent and non-negative concentration constraints.
+- Bisection solver with logarithmic quotient residual, iteration count and explicit convergence status.
+- Input/domain validation and regression tests for quotient, conversion, direction and ICE calculations.
+- Scope is one independent reaction at constant volume with ideal concentration activities; coupled reactions, non-ideal activities and gas-mixture fugacities remain out of scope.
 
 ### Phase 5 — Advanced equilibrium
 - Le Chatelier perturbation explorer and equilibrium response plots.
