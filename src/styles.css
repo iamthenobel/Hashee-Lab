@@ -559,3 +559,14 @@
 .ai-chat-file-input:disabled+.ai-chat-attach-button{opacity:.45;cursor:not-allowed;pointer-events:none}
 .ai-chat-sent-attachment img{display:block;width:auto;max-width:min(220px,45vw);max-height:150px;object-fit:contain;border-radius:6px;background:var(--surface)}
 @media(max-width:600px){.ai-chat-images{padding:7px 10px}.ai-chat-image-attachment{max-width:100%}.ai-chat-sent-attachment img{max-width:180px;max-height:120px}}
+
+
+/* AI Chat Room generated assets */
+.ai-chat-generated-results{display:grid;gap:9px;max-height:260px;overflow:auto;padding:10px clamp(12px,3vw,34px);border-top:1px solid var(--line);background:var(--surface)}
+.ai-chat-generated-item{display:flex;align-items:center;gap:12px;min-width:0;padding:9px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2)}
+.ai-chat-generated-item>img{width:88px;height:76px;object-fit:cover;border-radius:6px;background:var(--surface)}
+.ai-chat-generated-item>div{display:grid;gap:4px;min-width:0;font-size:11px}
+.ai-chat-generated-item small,.ai-chat-generated-document small{color:var(--muted);font-size:9px}
+.ai-chat-generated-item a,.ai-chat-generated-document a{color:var(--accent);font-size:10px;text-decoration:none}
+.ai-chat-generated-document{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);font-size:11px}
+.ai-chat-generated-document>span{display:grid;flex:1;min-width:0;overflow-wrap:anywhere}
