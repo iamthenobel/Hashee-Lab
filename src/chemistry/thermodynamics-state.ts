@@ -29,7 +29,7 @@ export function calculateGibbsEnergy(enthalpyKJPerMol: number, entropyJPerMolK: 
   return {
     entropyTermKJPerMol,
     gibbsKJPerMol,
-    spontaneity: gibbsKJPerMol < 0 ? 'spontaneous' as const : gibbsKJPerMol > 0 ? 'non-spontaneous' as const : 'at-equilibrium' as const
+    spontaneity: gibbsKJPerMol < 0 ? 'standard-state-forward-favoured' as const : gibbsKJPerMol > 0 ? 'standard-state-reverse-favoured' as const : 'standard-state-zero' as const
   };
 }
 
