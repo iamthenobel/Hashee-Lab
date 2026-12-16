@@ -382,3 +382,24 @@
 .thermo-fit-inputs{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:12px;align-items:end}
 .thermo-time-unit{min-width:0}
 @media(max-width:520px){.thermo-fit-inputs{grid-template-columns:1fr}}
+
+/* Thermodynamics Phase 7 — evidence-grounded AI assistant */
+.thermo-ai-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,.9fr);gap:16px;align-items:start}
+.thermo-ai-layout .thermo-main-panel{min-width:0}
+.thermo-ai-question,.thermo-ai-json{display:block;width:100%;min-width:0;margin-top:6px;padding:10px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);color:var(--text);font:11px/1.6 'IBM Plex Mono',monospace;resize:vertical}
+.thermo-ai-json-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.thermo-ai-provider-note{color:var(--muted);font-size:10px}
+.thermo-ai-explanation{color:var(--text);font-size:13px;line-height:1.7}
+.thermo-ai-findings,.thermo-ai-list{display:grid;gap:10px;margin-top:18px}
+.thermo-ai-findings>strong,.thermo-ai-list>strong{font-size:12px}
+.thermo-ai-findings article{padding:11px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2)}
+.thermo-ai-findings article>div{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.thermo-ai-findings article b{font-size:12px}
+.thermo-ai-findings article p{margin:8px 0;color:var(--text);font-size:11px;line-height:1.6}
+.thermo-ai-findings article small{color:var(--muted);font-size:10px;line-height:1.5}
+.thermo-ai-severity{padding:3px 6px;border:1px solid var(--line);border-radius:4px;color:var(--muted);font:9px 'IBM Plex Mono',monospace;text-transform:uppercase}
+.thermo-ai-severity.severity-warning{color:var(--red)}
+.thermo-ai-severity.severity-caution{color:var(--accent)}
+.thermo-ai-list ul{margin:0;padding-left:18px;color:var(--muted);font-size:11px;line-height:1.7}
+@media(max-width:1050px){.thermo-ai-layout{grid-template-columns:1fr}}
+@media(max-width:650px){.thermo-ai-json-grid{grid-template-columns:1fr}.thermo-ai-findings article>div{align-items:flex-start;flex-direction:column}}
