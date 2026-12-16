@@ -19,7 +19,7 @@ export function calculateReactionEntropy(reactants: EntropyTerm[], products: Ent
   return { reactantSum, productSum, reactionEntropyJPerMolK: productSum - reactantSum };
 }
 
-/** ΔG = ΔH − TΔS. Inputs: kJ mol−1, J mol−1 K−1, K. */
+/** ΔrG° = ΔrH° − TΔrS°. Inputs: kJ mol−1, J mol−1 K−1, K. */
 export function calculateGibbsEnergy(enthalpyKJPerMol: number, entropyJPerMolK: number, temperatureK: number) {
   requireFinite(enthalpyKJPerMol, 'Enthalpy');
   requireFinite(entropyJPerMolK, 'Entropy');
@@ -33,7 +33,7 @@ export function calculateGibbsEnergy(enthalpyKJPerMol: number, entropyJPerMolK: 
   };
 }
 
-/** Temperature at which ΔG = 0. Returns null when ΔS = 0 (no finite crossover). */
+/** Temperature at which ΔrG° = 0. Returns null when ΔS = 0 (no finite crossover). */
 export function calculateCrossoverTemperature(enthalpyKJPerMol: number, entropyJPerMolK: number): number | null {
   requireFinite(enthalpyKJPerMol, 'Enthalpy');
   requireFinite(entropyJPerMolK, 'Entropy');
@@ -42,7 +42,7 @@ export function calculateCrossoverTemperature(enthalpyKJPerMol: number, entropyJ
   return temperatureK > 0 && Number.isFinite(temperatureK) ? temperatureK : null;
 }
 
-/** Samples ΔG across positive absolute temperatures; values remain unrounded. */
+/** Samples ΔrG° across positive absolute temperatures; values remain unrounded. */
 export function calculateGibbsTemperatureSeries(enthalpyKJPerMol: number, entropyJPerMolK: number, temperaturesK: number[]) {
   requireFinite(enthalpyKJPerMol, 'Enthalpy');
   requireFinite(entropyJPerMolK, 'Entropy');
