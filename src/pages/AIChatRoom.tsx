@@ -73,7 +73,7 @@ export function AIChatRoom() {
   };
 
   const send = async (text = draft) => {
-    const content = text.trim();
+    const content = text.trim() || (attachments.length ? 'Please analyze the attached document(s).' : '');
     if ((!content && !attachments.length) || loading) return;
     const next = [...messages, { role: 'user' as const, content }];
     setMessages(next);
