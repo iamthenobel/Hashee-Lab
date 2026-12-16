@@ -370,10 +370,10 @@ export function SpectroscopyStudio() {
       {currentAiAdvice && <div className="spectroscopy-ai-result">
         <div className="spectroscopy-ai-summary"><span className="section-eyebrow">AI SUMMARY · {currentAiAdvice.provider}</span><p>{currentAiAdvice.summary}</p></div>
         <div className="spectroscopy-ai-observations"><strong>Evidence-linked observations</strong>
-          {currentAiAdvice.observations.length ? aiAdvice.observations.map((item,index) => <article key={index}><div><strong>{item.claim}</strong><span className={`spectroscopy-confidence confidence-${item.confidence}`}>{item.confidence} confidence</span></div><p>{item.evidence}</p></article>) : <p>No supported observations were returned.</p>}
+          {currentAiAdvice.observations.length ? currentAiAdvice.observations.map((item,index) => <article key={index}><div><strong>{item.claim}</strong><span className={`spectroscopy-confidence confidence-${item.confidence}`}>{item.confidence} confidence</span></div><p>{item.evidence}</p></article>) : <p>No supported observations were returned.</p>}
         </div>
-        {currentAiAdvice.nextSteps.length > 0 && <div className="spectroscopy-ai-list"><strong>Recommended next steps</strong><ul>{aiAdvice.nextSteps.map((item,index) => <li key={index}>{item}</li>)}</ul></div>}
-        {currentAiAdvice.limitations.length > 0 && <div className="spectroscopy-ai-list"><strong>Limitations</strong><ul>{aiAdvice.limitations.map((item,index) => <li key={index}>{item}</li>)}</ul></div>}
+        {currentAiAdvice.nextSteps.length > 0 && <div className="spectroscopy-ai-list"><strong>Recommended next steps</strong><ul>{currentAiAdvice.nextSteps.map((item,index) => <li key={index}>{item}</li>)}</ul></div>}
+        {currentAiAdvice.limitations.length > 0 && <div className="spectroscopy-ai-list"><strong>Limitations</strong><ul>{currentAiAdvice.limitations.map((item,index) => <li key={index}>{item}</li>)}</ul></div>}
       </div>}
     </section>}
     <section className="card spectroscopy-roadmap"><span className="section-eyebrow">IMPLEMENTATION ROADMAP</span><h2>Development progress</h2><div className="spectroscopy-progress"><div><span style={{width:'87.5%'}}/></div><strong>7 / 8 segments · 87.5%</strong></div><ol><li className="done">Workspace and data intake</li><li className="done">Interactive spectrum visualization</li><li className="done">Peak detection and annotations</li><li className="done">Signal processing tools</li><li className="done">FTIR and UV-Vis interpretation</li><li className="done">NMR analysis</li><li className="done">Reference matching and AI assistant</li><li>Reports, persistence and QA</li></ol></section>
