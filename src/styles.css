@@ -403,12 +403,3 @@
 .thermo-ai-list ul{margin:0;padding-left:18px;color:var(--muted);font-size:11px;line-height:1.7}
 @media(max-width:1050px){.thermo-ai-layout{grid-template-columns:1fr}}
 @media(max-width:650px){.thermo-ai-json-grid{grid-template-columns:1fr}.thermo-ai-findings article>div{align-items:flex-start;flex-direction:column}}
-
-/* Phase 7 assistant — plain-language data entry */
-.thermo-ai-entry-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
-.thermo-ai-entry-grid>label{display:grid;gap:8px;min-width:0}
-.thermo-ai-entry-grid input,.thermo-ai-question textarea{width:100%;min-width:0}
-.thermo-ai-value-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(72px,.55fr);gap:8px}
-.thermo-ai-question{display:grid;gap:7px}
-.thermo-ai-question textarea{font:inherit;font-size:12px;line-height:1.6;resize:vertical}
-@media(max-width:650px){.thermo-ai-entry-grid{grid-template-columns:1fr}}
