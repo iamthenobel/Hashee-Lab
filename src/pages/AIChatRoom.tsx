@@ -71,7 +71,19 @@ export function AIChatRoom() {
     if (combined.length > 3) { setUploadError('Attach up to 3 documents at a time.'); return; }
     if (incoming.some(file => !allowedExtensions.test(file.name))) { setUploadError('Supported files: PDF, DOCX, TXT, MD, CSV, TSV, JSON and XML.'); return; }
     if (incoming.some(file => file.size > maxFileBytes) || combined.reduce((sum, item) => sum + item.file.size, 0) > maxCombinedBytes) { setUploadError('Each file must be 5 MB or smaller; combined uploads must not exceed 8 MB.'); return; }
+    setPreparingFiles(true);
     setAttachments(combined);
+    try {
+      const prepared = await Promise.all(incoming.map(async file => ({ file, data: await encodeFile(file) })));
+      setAttachments(current => current.map(item => {
+        const ready = prepared.find(candidate => candidate.file === item.file);
+        return ready ? { ...item, data: ready.data } : item;
+      }));
+    } catch {
+      setUploadError('A document could not be prepared. Remove it and try attaching it again.');
+    } finally {
+      setPreparingFiles(false);
+    }
   };
 
   const send = async (text = draft) => {
@@ -142,7 +154,7 @@ export function AIChatRoom() {
       {attachments.length > 0 && <div className="ai-chat-attachments" aria-label="Selected documents">{attachments.map((item, index) => <div className="ai-chat-attachment" key={item.file.name + item.file.lastModified + index}><FileText size={15}/><span>{item.file.name}<small>{!item.data ? 'Preparing…' : `${(item.file.size / 1024).toFixed(0)} KB · Ready`}</small></span><button type="button" onClick={() => setAttachments(current => current.filter((_, i) => i !== index))} aria-label={'Remove ' + item.file.name} disabled={loading}><X size={14}/></button></div>)}</div>}
       {preparingFiles && <p className="ai-chat-document-context" role="status">Preparing documents for upload… Send will be enabled when all files are ready.</p>}\n      {documentContext.length > 0 && <p className="ai-chat-document-context" role="status">Document context retained: {documentContext.map(item => item.name).join(', ')}. Clear the conversation to remove it.</p>}
       <form className="ai-chat-composer" onSubmit={event => { event.preventDefault(); void send(); }}>
-        <input type="file" id="ai-chat-file-input" className="ai-chat-file-input" accept=".pdf,.docx,.txt,.md,.csv,.tsv,.json,.xml" multiple onChange={event => { void addFiles(event.target.files); event.currentTarget.value = ''; }} aria-label="Attach documents" />
+        <input type="file" id="ai-chat-file-input" disabled={preparingFiles || loading} className="ai-chat-file-input" accept=".pdf,.docx,.txt,.md,.csv,.tsv,.json,.xml" multiple onChange={event => { void addFiles(event.target.files); event.currentTarget.value = ''; }} aria-label="Attach documents" />
         <label htmlFor="ai-chat-file-input" className="ai-chat-attach-button" title="Attach documents"><Paperclip size={17}/><span>Attach</span></label>
         <textarea value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(); } }} placeholder="Message Hashee AI…" rows={2} maxLength={8000} aria-label="Message Hashee AI" />
         <button type="submit" className="btn btn-primary" disabled={loading || preparingFiles || attachments.some(item => !item.data) || (!draft.trim() && !attachments.length)} aria-label="Send message"><Send size={16}/><span>{preparingFiles ? 'Preparing…' : loading ? 'Sending…' : 'Send'}</span></button>
