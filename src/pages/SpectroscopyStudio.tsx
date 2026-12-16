@@ -283,7 +283,7 @@ export function SpectroscopyStudio() {
   function clear() { setRaw(''); setFileName(''); setError(''); if (fileRef.current) fileRef.current.value = ''; }
   return <div className="spectroscopy-page">
     <PageHeader eyebrow="ANALYTICAL WORKSPACE" title="Spectroscopy Studio" description="Import experimental spectra, inspect numerical data and prepare it for analysis." action={<span className="spectroscopy-status"><i/> PHASE 7 · REFERENCE + AI</span>} />
-    <div className="spectroscopy-techniques" role="tablist" aria-label="Spectroscopy technique">{techniques.map(t => <button key={t} role="tab" aria-selected={technique === t} className={technique === t ? 'active' : ''} onClick={() => setTechnique(t)}>{t}</button>)}</div>
+    <div className="spectroscopy-techniques" role="tablist" aria-label="Spectroscopy technique">{techniques.map(t => <button key={t} role="tab" aria-selected={technique === t} className={technique === t ? 'active' : ''} onClick={() => { setTechnique(t); setReferenceTolerance(t === 'FTIR' ? '10' : t.includes('NMR') ? '0.1' : t === 'UV-Vis' ? '5' : '0.2'); }}>{t}</button>)}</div>
     <div className="spectroscopy-intro card"><Activity size={20}/><div><strong>{technique} workspace</strong><p>{technique === 'FTIR' ? 'Infrared wavenumber and signal intensity.' : technique === 'UV-Vis' ? 'Absorbance or transmittance against wavelength.' : technique.includes('NMR') ? 'Chemical-shift data for NMR analysis.' : 'Mass-to-charge ratio against ion intensity.'}</p></div></div>
     <div className="spectroscopy-grid">
       <section className="card spectroscopy-panel">
