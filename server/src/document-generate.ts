@@ -114,7 +114,7 @@ function makePdf(markdown:string):Buffer {
   y-=lineHeight;return line+1;
  };
  const paragraph=(value:string,opts:{size?:number;font?:string;x?:number;maxChars?:number;leading?:number;gap?:number}={})=>{
-  text(value,opts.size??10,opts.font??'F1',opts.x??50,opts.maxChars??92,opts.leading??15);y-=opts.gap??5;
+  text(value,opts.size??10,opts.font??'F1',opts.x??50,opts.maxChars??Math.floor(92*10/(opts.size??10)),opts.leading??15);y-=opts.gap??5;
  };
  for(const block of parseBlocks(markdown)){
   if(block.kind==='rule'){pageBreak(18);stream+='0.6 w 50 '+y+' m 562 '+y+' l S\n';y-=18;continue;}
