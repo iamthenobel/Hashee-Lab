@@ -2,7 +2,9 @@ import { Fragment, type ReactNode } from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 
-function escapeHtml(value: string) { return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;').replace(/'/g, '&#39;'); }\n\nfunction mathHtml(source: string, display: boolean) {
+function escapeHtml(value: string) { return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;').replace(/'/g, '&#39;'); }
+
+function mathHtml(source: string, display: boolean) {
   try { return katex.renderToString(source, { displayMode: display, throwOnError: false, trust: false, output: 'htmlAndMathml' }); }
   catch { return escapeHtml(source); }
 }
