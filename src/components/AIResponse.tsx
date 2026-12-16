@@ -1,4 +1,5 @@
-import { Fragment, useState, type ReactNode } from 'react';\nimport { Check, Copy, Eye, EyeOff } from 'lucide-react';
+import { Fragment, useState, type ReactNode } from 'react';
+import { Check, Copy, Eye, EyeOff } from 'lucide-react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 
