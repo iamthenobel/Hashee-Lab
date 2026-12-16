@@ -61,6 +61,9 @@ async function extractPdf(buffer: Buffer): Promise<string> {
   const loadingTask = getDocument({
     data: new Uint8Array(buffer),
     useSystemFonts: true,
+    cMapUrl: new URL('../../node_modules/pdfjs-dist/cmaps/', import.meta.url).href,
+    cMapPacked: true,
+    standardFontDataUrl: new URL('../../node_modules/pdfjs-dist/standard_fonts/', import.meta.url).href,
     isEvalSupported: false,
     stopAtErrors: false
   });
