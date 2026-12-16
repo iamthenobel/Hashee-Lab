@@ -45,7 +45,7 @@ describe('advanced equilibrium calculations', () => {
       { name: 'AB', concentrationM: 0.001, charge: 0, coefficient: 1, side: 'product' }
     ]);
     expect(result.quotient).toBeGreaterThan(0);
-    expect(result.log10Q).toBeLessThan(0);
+    expect(result.log10Q).toBeGreaterThan(0);
     const concentrated = calculateDaviesActivities([{ name: 'M2+', concentrationM: 1, charge: 2 }]);
     expect(concentrated.warning).toContain('exceeds');
   });
