@@ -57,7 +57,7 @@ export function solveWeakAcidEquilibrium(totalConcentrationM: number, ka: number
   };
 }
 
-/** Davies approximation at 25 °C; most defensible for aqueous ionic strengths up to about 0.5 mol L−1. */
+/** Davies approximation at 25 °C; activities are dimensionless with c° = 1 mol L−1. */
 export function calculateDaviesActivities(species: Array<Pick<ChargedSpecies, 'name' | 'concentrationM' | 'charge'>>) {
   const seen = new Set<string>();
   let ionicStrengthM = 0;
@@ -76,7 +76,7 @@ export function calculateDaviesActivities(species: Array<Pick<ChargedSpecies, 'n
   const results = species.map(item => {
     const log10Gamma = -A * item.charge ** 2 * (rootI / (1 + rootI) - 0.3 * ionicStrengthM);
     const activityCoefficient = 10 ** log10Gamma;
-    const activity = activityCoefficient * item.concentrationM;
+    const activity = activityCoefficient * (item.concentrationM / 1); // c° = 1 mol L−1
     requireFinite(activityCoefficient, item.name + ' activity coefficient');
     requireFinite(activity, item.name + ' activity');
     return { ...item, log10Gamma, activityCoefficient, activity };
