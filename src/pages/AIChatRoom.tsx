@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bot, Check, Copy, FileDown, FileText, ImagePlus, Paperclip, Send, Share2, Sparkles, Trash2, User, X } from 'lucide-react';
+import { Bot, Check, Copy, FileDown, FileText, ImagePlus, Paperclip, Send, Share2, Trash2, User, X } from 'lucide-react';
 import { AIResponse } from '../components/AIResponse';
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string; attachments?: { name: string; size: number; kind: 'document' | 'image'; preview?: string }[] };
@@ -162,8 +162,8 @@ export function AIChatRoom() {
     const defaultPrompt = attachments.length && images.length ? 'Please analyze the attached documents and images.' : attachments.length ? 'Please analyze the attached document(s).' : 'Please analyze the attached image(s).';
     const content = text.trim() || (hasAttachments ? defaultPrompt : '');
     if ((!content && !hasAttachments) || loading || generationLoading || preparingFiles || preparingImages || attachments.some(item => !item.extracted) || images.some(item => !item.data)) return;
-    const imageRequest = !hasAttachments && /\\b(generate|create|draw|design|make)\\b[\\s\\S]{0,100}\\b(image|picture|illustration|artwork|logo|graphic)\\b/i.test(content);
-    const documentRequest = !hasAttachments && /\\b(generate|create|prepare|write|draft|make)\\b[\\s\\S]{0,120}\\b(document|report|essay|letter|proposal|resume|cv|pdf|docx|markdown|text file)\\b/i.test(content);
+    const imageRequest = !hasAttachments && /\b(generate|create|draw|design|make)\b[\s\S]{0,100}\b(image|picture|illustration|artwork|logo|graphic)\b/i.test(content);
+    const documentRequest = !hasAttachments && /\b(generate|create|prepare|write|draft|make)\b[\s\S]{0,120}\b(document|report|essay|letter|proposal|resume|cv|pdf|docx|markdown|text file)\b/i.test(content);
     if (imageRequest || documentRequest) {
       setMessages(current => [...current, { role: 'user' as const, content }]);
       setDraft('');
