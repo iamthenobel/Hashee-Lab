@@ -6,7 +6,7 @@ import { PHYSICAL_CONSTANTS, formatSignificant } from '../chemistry/thermodynami
 import { calculateCalorimeterHeat, calculateFormationEnthalpy, calculateHeat, calculateHessEnthalpy, reactionEnthalpyFromCalorimetry } from '../chemistry/thermochemistry';
 import { calculateCrossoverTemperature, calculateGibbsEnergy, calculateReactionEntropy } from '../chemistry/thermodynamics-state';
 import { calculateReactionGibbsEnergyFromQuotient, calculateReactionQuotient, convertKcToKp, convertKpToKc, solveEquilibriumExtent, type EquilibriumSpecies } from '../chemistry/equilibrium';
-import { analyzeEquilibriumSensitivity, calculateActivityReactionQuotient, calculateDaviesActivities, calculateVanTHoffConstant, simulateEquilibriumPerturbation, solveWeakAcidEquilibrium, type ChargedSpecies } from '../chemistry/equilibrium-advanced';
+import { analyzeEquilibriumSensitivity, calculateActivityReactionQuotient, simulateEquilibriumPerturbation, solveWeakAcidEquilibrium, type ChargedSpecies } from '../chemistry/equilibrium-advanced';
 
 type Topic = 'overview' | 'thermochemistry' | 'thermodynamics' | 'equilibrium' | 'kinetics';
 type Mode = 'sample' | 'calorimeter' | 'formation' | 'hess';
@@ -208,7 +208,7 @@ function LeChatelierPanel() {
  return <div className="thermo-equilibrium-layout">
   <section className="card thermo-main-panel">
    <div className="card-kicker">LE CHATELIER RESPONSE</div><h2>Equilibrium perturbation explorer</h2>
-   <p className="thermo-module-note">Define one balanced reaction. Apply a concentration, volume or temperature perturbation, then recalculate the equilibrium composition with the numerical ICE solver.</p>
+   <p className="thermo-module-note">Define one balanced reaction. Apply a concentration, volume or temperature perturbation, then recalculate the equilibrium composition with the numerical ICE solver. Volume changes uniformly scale the entered dissolved-species concentrations.</p>
    <label className="form-label calc-field">Equilibrium constant, Kc<span className="thermo-unit">dimensionless</span><input className="data-input" type="number" min="0" step="any" value={kc} onChange={e=>setKc(e.target.value)}/></label>
    <div className="thermo-species-table"><div className="thermo-species-header"><strong>Species</strong><strong>Side</strong><strong>ν</strong><strong>Initial · mol L⁻¹</strong><span/></div>
     {species.map((item,index)=><div className="thermo-species-row" key={index}>
@@ -255,7 +255,7 @@ const activityDefaults:ChargedSpecies[]=[
 function ActivitySensitivityPanel() {
  const [species,setSpecies]=useState<ChargedSpecies[]>(activityDefaults),[result,setResult]=useState<any>(null),[error,setError]=useState('');
  const [sensitivity,setSensitivity]=useState<any>(null),[kc,setKc]=useState('4'),[figures,setFigures]=useState(4);
- const calculate=()=>{try{const x=calculateActivityReactionQuotient(species);const s=analyzeEquilibriumSensitivity(equilibriumDefaults,Number(kc));setResult(x);setSensitivity(s);setError('');}catch(e){setResult(null);setSensitivity(null);setError(e instanceof Error?e.message:'Unable to calculate.');}};
+ const calculate=()=>{try{const x=calculateActivityReactionQuotient(species);const k=Number(kc);if(!Number.isFinite(k)||k<=0)throw new RangeError('Sensitivity reference Kc must be finite and positive.');const s=analyzeEquilibriumSensitivity(equilibriumDefaults,k);setResult(x);setSensitivity(s);setError('');}catch(e){setResult(null);setSensitivity(null);setError(e instanceof Error?e.message:'Unable to calculate.');}};
  const update=(i:number,key:keyof ChargedSpecies,value:string)=>setSpecies(old=>old.map((x,j)=>j!==i?x:{...x,[key]:key==='name'||key==='side'?value:Number(value)}));
  return <div className="thermo-equilibrium-layout">
   <section className="card thermo-main-panel"><div className="card-kicker">NON-IDEAL SOLUTION CORRECTIONS</div><h2>Activities and sensitivity</h2><p className="thermo-module-note">Estimate aqueous activity coefficients with the Davies equation at 25 °C. Enter dissolved species only; pure solids and liquids are excluded from the reaction quotient.</p>
@@ -266,7 +266,7 @@ function ActivitySensitivityPanel() {
     <input aria-label={'Activity concentration '+(index+1)} type="number" min="0" step="any" value={item.concentrationM} onChange={e=>update(index,'concentrationM',e.target.value)}/>
     <button type="button" aria-label={'Remove '+item.name} disabled={species.length<=2} onClick={()=>setSpecies(old=>old.filter((_,i)=>i!==index))}>×</button>
    </div>)}</div>
-   <div className="thermo-input-grid"><label className="form-label calc-field">Charge per species<span className="thermo-unit">integer or zero</span><input className="data-input" type="text" value={species.map(x=>x.charge).join(', ')} readOnly/></label><label className="form-label calc-field">Sensitivity reference Kc<span className="thermo-unit">dimensionless</span><input className="data-input" type="number" min="0" step="any" value={kc} onChange={e=>setKc(e.target.value)}/></label></div>
+   <div className="thermo-input-grid"><label className="form-label calc-field">Sensitivity reference Kc<span className="thermo-unit">dimensionless</span><input className="data-input" type="number" min="0" step="any" value={kc} onChange={e=>setKc(e.target.value)}/></label></div>
    <div className="thermo-species-charge-list">{species.map((item,index)=><label key={index} className="form-label calc-field">{item.name} charge<input className="data-input" type="number" step="1" value={item.charge} onChange={e=>update(index,'charge',e.target.value)}/></label>)}</div>
    <div className="thermo-action-row"><button type="button" className="btn btn-primary" onClick={calculate}>Calculate activities</button><label className="form-label thermo-sigfig">Significant figures<select className="analytics-select" value={figures} onChange={e=>setFigures(Number(e.target.value))}>{[3,4,5,6,7,8].map(x=><option key={x}>{x}</option>)}</select></label></div>
    {error&&<p className="thermo-error" role="alert">{error}</p>}
