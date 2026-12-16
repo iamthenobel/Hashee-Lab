@@ -175,10 +175,10 @@ export function SpectroscopyStudio() {
     if (!Number.isFinite(epsilon) || epsilon <= 0 || !Number.isFinite(path) || path <= 0) return null;
     if (uvMode === 'concentration') {
       const absorbance = Number(uvAbsorbance);
-      return Number.isFinite(absorbance) && absorbance >= 0 ? { value: absorbance / (epsilon * path), unit: 'mol/L', equation: 'c = A / (ε × l)' } : null;
+      return uvAbsorbance.trim() !== '' && Number.isFinite(absorbance) && absorbance >= 0 ? { value: absorbance / (epsilon * path), unit: 'mol/L', equation: 'c = A / (ε × l)' } : null;
     }
     const concentration = Number(uvConcentration);
-    return Number.isFinite(concentration) && concentration >= 0 ? { value: epsilon * path * concentration, unit: 'absorbance units', equation: 'A = ε × l × c' } : null;
+    return uvConcentration.trim() !== '' && Number.isFinite(concentration) && concentration >= 0 ? { value: epsilon * path * concentration, unit: 'absorbance units', equation: 'A = ε × l × c' } : null;
   }, [uvMode, uvAbsorbance, uvEpsilon, uvPath, uvConcentration]);
   const xUnit = technique === 'FTIR' ? 'cm⁻¹' : technique.includes('NMR') ? 'ppm' : technique === 'UV-Vis' ? 'nm' : 'm/z';
   async function importFile(file?: File) {
