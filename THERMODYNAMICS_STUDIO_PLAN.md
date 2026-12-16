@@ -48,11 +48,12 @@ A dedicated physical-chemistry workspace. Deterministic TypeScript calculation m
 - Model comparison by concentration-space R² and RMSE, approximate rate-constant standard error, fitted-versus-observed and residual plots.
 - Fit assumptions: one reactant concentration follows one integrated rate law, first observation fixes [A]₀, and temperature/volume remain constant. Experimental time units are retained as entered; users must use consistent units.
 
-### Phase 7 — AI chemistry assistant
-- Server-side provider integration using the existing AI provider configuration pattern.
-- Structured, evidence-grounded explanations tied to deterministic calculation records.
-- Guided problem setup, dimensional-analysis checks, assumption review and follow-up suggestions.
-- Strict separation of verified numerical output from AI interpretation; rate limits and input validation.
+### Phase 7 — AI chemistry assistant (implemented)
+- Added a dedicated assistant workspace for thermochemistry, thermodynamics, equilibrium and kinetics.
+- Added a server-side endpoint reusing the existing OpenAI, Gemini, Groq, OpenRouter and built-in provider configuration.
+- Structured explanations, evidence-linked findings, consistency checks, limitations and next-step suggestions.
+- Added request validation, 5 requests/minute per-IP rate limiting and bounded evidence payloads.
+- AI explains supplied deterministic calculation records; it does not calculate, overwrite or replace numeric results. Users currently provide the calculation input/result records as JSON.
 
 ### Phase 8 — Reports, persistence and scientific QA
 - Save/load workspaces and export PDF/CSV/JSON reports.
