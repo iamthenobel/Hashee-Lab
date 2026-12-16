@@ -211,12 +211,27 @@ app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, async (req, res
     assignment: typeof peak?.assignment === 'string' ? peak.assignment.slice(0, 160) : undefined
   }));
   if (peaks.some(peak => !Number.isFinite(peak.x) || !Number.isFinite(peak.y))) return res.status(400).json({ message: 'Each feature must include finite X and Y values.' });
-  const reference = body.reference && typeof body.reference === 'object' ? {
+  const referenceInput = body.reference && typeof body.reference === 'object' ? {
     label: String(body.reference.label ?? 'User reference').slice(0, 120),
     tolerance: Number(body.reference.tolerance),
-    matches: Array.isArray(body.reference.matches) ? body.reference.matches.slice(0, 80).map((match: any) => ({ referenceX: Number(match.referenceX), observedX: Number(match.observedX), delta: Number(match.delta) })) : []
+    positions: Array.isArray(body.reference.positions) ? body.reference.positions.slice(0, 80).map(Number) : []
   } : undefined;
-  if (reference && (!Number.isFinite(reference.tolerance) || reference.tolerance <= 0 || reference.matches.some(match => !Number.isFinite(match.referenceX) || !Number.isFinite(match.observedX) || !Number.isFinite(match.delta)))) return res.status(400).json({ message: 'Reference tolerance and matched coordinates must be finite and positive.' });
+  if (referenceInput && (!Number.isFinite(referenceInput.tolerance) || referenceInput.tolerance <= 0 || referenceInput.positions.length === 0 || referenceInput.positions.some(position => !Number.isFinite(position)))) return res.status(400).json({ message: 'Reference positions and tolerance must be finite; tolerance must be positive.' });
+  const reference = referenceInput ? {
+    ...referenceInput,
+    matches: (() => {
+      const used = new Set<number>();
+      return referenceInput.positions.map(referenceX => {
+        let bestIndex = -1;
+        for (let index = 0; index < peaks.length; index++) {
+          if (!used.has(index) && (bestIndex < 0 || Math.abs(peaks[index].x - referenceX) < Math.abs(peaks[bestIndex].x - referenceX))) bestIndex = index;
+        }
+        if (bestIndex < 0 || Math.abs(peaks[bestIndex].x - referenceX) > referenceInput.tolerance) return null;
+        used.add(bestIndex);
+        return { referenceX, observedX: peaks[bestIndex].x, delta: peaks[bestIndex].x - referenceX };
+      }).filter((match): match is { referenceX: number; observedX: number; delta: number } => match !== null);
+    })()
+  } : undefined;
   const evidence: SpectroscopyEvidence = {
     technique: body.technique,
     xUnit: body.xUnit,
