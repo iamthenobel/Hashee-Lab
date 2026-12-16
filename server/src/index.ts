@@ -7,6 +7,7 @@ import { elements, elementMatches } from '../../src/data/elements';
 import { parseFormula } from '../../src/chemistry/formula';
 import { balanceReaction } from '../../src/chemistry/balance';
 import { analyzeReaction } from './reaction-ai';
+import { analyzeSpectrum, type SpectroscopyEvidence } from './spectroscopy-ai';
 import { classifyCompoundQuery, localCompoundReference } from './compound-search';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -33,6 +34,7 @@ const cache = new Map<string, { expires: number; value: unknown }>();
 const cacheTtl = 5 * 60 * 1000;
 const maxCacheEntries = 500;
 const aiRequestWindows = new Map<string, { count: number; expiresAt: number }>();
+const spectroscopyRequestWindows = new Map<string, { count: number; expiresAt: number }>();
 let pubchemStatus: 'not checked' | 'available' | 'unavailable' = 'not checked';
 
 const app = express();
@@ -181,6 +183,68 @@ app.post('/api/reactions/balance', (req, res) => {
   if (!equation) return res.status(400).json({ message: 'Equation is required.' });
   try { return res.json(balanceReaction(equation)); } catch (error) { return res.status(400).json({ message: error instanceof Error ? error.message : 'Reaction could not be balanced.' }); }
 });
+function limitSpectroscopyAnalysis(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const now = Date.now();
+  const key = req.ip || req.socket.remoteAddress || 'unknown';
+  const current = spectroscopyRequestWindows.get(key);
+  if (!current || current.expiresAt <= now) spectroscopyRequestWindows.set(key, { count: 1, expiresAt: now + 60_000 });
+  else if (current.count >= 8) {
+    res.setHeader('Retry-After', String(Math.max(1, Math.ceil((current.expiresAt - now) / 1000))));
+    return res.status(429).json({ message: 'Too many spectroscopy AI requests. Wait a minute and try again.' });
+  } else current.count++;
+  if (spectroscopyRequestWindows.size > 10_000) {
+    for (const [ip, window] of spectroscopyRequestWindows) if (window.expiresAt <= now) spectroscopyRequestWindows.delete(ip);
+  }
+  return next();
+}
+
+app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, async (req, res) => {
+  const body = req.body ?? {};
+  const allowedTechniques = ['FTIR', 'UV-Vis', '¹H NMR', '¹³C NMR', 'Mass spectrometry'];
+  if (!allowedTechniques.includes(body.technique)) return res.status(400).json({ message: 'Select a supported spectroscopy technique.' });
+  if (typeof body.xUnit !== 'string' || body.xUnit.length > 20) return res.status(400).json({ message: 'A valid X-axis unit is required.' });
+  if (!Array.isArray(body.peaks) || body.peaks.length < 1 || body.peaks.length > 80) return res.status(400).json({ message: 'Provide between 1 and 80 detected spectral features.' });
+  if (body.peaks.some((peak: any) => !['maximum', 'minimum'].includes(peak?.kind))) return res.status(400).json({ message: 'Each feature must be classified as a maximum or minimum.' });
+  if (body.peaks.some((peak: any) => typeof peak?.x !== 'number' || typeof peak?.y !== 'number' || !Number.isFinite(peak.x) || !Number.isFinite(peak.y))) return res.status(400).json({ message: 'Each feature must include finite numeric X and Y values.' });
+  const peaks: SpectroscopyEvidence['peaks'] = body.peaks.map((peak: any) => ({
+    x: peak.x, y: peak.y,
+    kind: peak.kind,
+    assignment: typeof peak?.assignment === 'string' ? peak.assignment.slice(0, 160) : undefined
+  }));
+  if (peaks.some(peak => !Number.isFinite(peak.x) || !Number.isFinite(peak.y))) return res.status(400).json({ message: 'Each feature must include finite X and Y values.' });
+  const referenceInput = body.reference && typeof body.reference === 'object' ? {
+    label: String(body.reference.label ?? 'User reference').slice(0, 120),
+    tolerance: Number(body.reference.tolerance),
+    positions: Array.isArray(body.reference.positions) ? body.reference.positions.slice(0, 80) : []
+  } : undefined;
+  if (referenceInput && (!Number.isFinite(referenceInput.tolerance) || referenceInput.tolerance <= 0 || referenceInput.positions.length === 0 || referenceInput.positions.some((position: unknown) => typeof position !== 'number' || !Number.isFinite(position)))) return res.status(400).json({ message: 'Reference positions and tolerance must be finite; tolerance must be positive.' });
+  const reference = referenceInput ? {
+    ...referenceInput,
+    matches: (() => {
+      const used = new Set<number>();
+      return referenceInput.positions.map(referenceX => {
+        let bestIndex = -1;
+        for (let index = 0; index < peaks.length; index++) {
+          if (!used.has(index) && (bestIndex < 0 || Math.abs(peaks[index].x - referenceX) < Math.abs(peaks[bestIndex].x - referenceX))) bestIndex = index;
+        }
+        if (bestIndex < 0 || Math.abs(peaks[bestIndex].x - referenceX) > referenceInput.tolerance) return null;
+        used.add(bestIndex);
+        return { referenceX, observedX: peaks[bestIndex].x, delta: peaks[bestIndex].x - referenceX };
+      }).filter((match): match is { referenceX: number; observedX: number; delta: number } => match !== null);
+    })()
+  } : undefined;
+  const evidence: SpectroscopyEvidence = {
+    technique: body.technique,
+    xUnit: body.xUnit,
+    peaks,
+    reference,
+    ruleBasedHints: Array.isArray(body.ruleBasedHints) ? body.ruleBasedHints.slice(0, 40).map((item: unknown) => String(item).slice(0, 240)) : [],
+    processing: Array.isArray(body.processing) ? body.processing.slice(0, 10).map((item: unknown) => String(item).slice(0, 160)) : []
+  };
+  try { return res.json(await analyzeSpectrum(evidence)); }
+  catch (error) { return res.status(502).json({ message: error instanceof Error ? error.message : 'Spectroscopy AI analysis failed.' }); }
+});
+
 app.post('/api/reactions/analyze', limitReactionAnalysis, async (req, res) => {
   const reactants = String(req.body?.reactants ?? '').trim();
   const conditions = String(req.body?.conditions ?? '').trim();

@@ -28,7 +28,7 @@ function extractText(payload: any): string {
 }
 
 function parseJson(text: string): any {
-  const cleaned = text.trim().replace(/^\`\`\`(?:json)?\s*/i, '').replace(/\s*\`\`\`$/, '');
+  const cleaned = text.trim();
   const start = cleaned.indexOf('{');
   const end = cleaned.lastIndexOf('}');
   if (start < 0 || end <= start) throw new Error('AI provider did not return valid structured JSON.');
