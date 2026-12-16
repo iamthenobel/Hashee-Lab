@@ -318,3 +318,14 @@
 .thermo-error{color:var(--red);font-size:11px;margin-top:14px;line-height:1.5}.thermo-result-panel .math-equation{overflow-x:auto;max-width:100%}
 @media(max-width:1050px){.thermo-calculator-layout{grid-template-columns:1fr}}
 @media(max-width:600px){.thermo-input-grid{grid-template-columns:1fr}.thermo-action-row{align-items:stretch;flex-direction:column}.thermo-sigfig{max-width:none}}
+
+/* Thermodynamics Phase 3 — entropy and Gibbs energy */
+.thermo-state-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,.9fr);gap:16px;align-items:start}
+.thermo-mode-switch{display:flex;gap:7px;flex-wrap:wrap;margin-top:18px}
+.thermo-mode-switch button{padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);color:var(--muted);font-size:11px;cursor:pointer}
+.thermo-mode-switch button.active{border-color:var(--accent-dim);color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.thermo-classification{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2)}
+.thermo-classification span{font-size:10px;color:var(--muted)}
+.thermo-classification strong{font:600 11px 'IBM Plex Mono',monospace;color:var(--accent);text-transform:uppercase}
+@media(max-width:1050px){.thermo-state-layout{grid-template-columns:1fr}}
+@media(max-width:600px){.thermo-classification{align-items:flex-start;flex-direction:column}}
