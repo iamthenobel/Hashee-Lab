@@ -19,8 +19,41 @@ const starters = [
   'Explain the difference between K and Q in equilibrium.'
 ];
 
+type PersistedChat = {
+ messages: ChatMessage[];
+ imageContext: ImageAttachment[];
+ documentContext: DocumentContext[];
+ generatedImages: { data:string; mimeType:string; prompt:string; model:string }[];
+ generatedDocuments: { data:string; mimeType:string; name:string }[];
+};
+const CHAT_DB_NAME='hashee-ai-chat';
+function openChatDb():Promise<IDBDatabase> {
+ return new Promise((resolve,reject)=>{
+  const request=indexedDB.open(CHAT_DB_NAME,1);
+  request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('conversation'))request.result.createObjectStore('conversation');};
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
+ });
+}
+async function readPersistedChat():Promise<PersistedChat|null> {
+ const db=await openChatDb();
+ try{return await new Promise((resolve,reject)=>{
+  const request=db.transaction('conversation','readonly').objectStore('conversation').get('current');
+  request.onsuccess=()=>resolve((request.result as PersistedChat|undefined)??null);
+  request.onerror=()=>reject(request.error);
+ });}finally{db.close();}
+}
+async function writePersistedChat(snapshot:PersistedChat):Promise<void> {
+ const db=await openChatDb();
+ try{await new Promise<void>((resolve,reject)=>{
+  const tx=db.transaction('conversation','readwrite');tx.objectStore('conversation').put(snapshot,'current');
+  tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+ });}finally{db.close();}
+}
+
 export function AIChatRoom() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [chatHydrated, setChatHydrated] = useState(false);
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -38,6 +71,26 @@ export function AIChatRoom() {
   const [generatedDocuments, setGeneratedDocuments] = useState<{ data: string; mimeType: string; name: string }[]>([]);
   const [uploadError, setUploadError] = useState('');
   const transcriptRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active=true;
+    void readPersistedChat().then(snapshot=>{
+      if(!active||!snapshot)return;
+      setMessages(snapshot.messages??[]);
+      setImageContext(snapshot.imageContext??[]);
+      setDocumentContext(snapshot.documentContext??[]);
+      setGeneratedImages(snapshot.generatedImages??[]);
+      setGeneratedDocuments(snapshot.generatedDocuments??[]);
+    }).catch(()=>{if(active)setFeedback('Saved chat files could not be restored in this browser.');})
+    .finally(()=>{if(active)setChatHydrated(true);});
+    return ()=>{active=false;};
+  }, []);
+
+  useEffect(() => {
+    if(!chatHydrated)return;
+    void writePersistedChat({messages,imageContext,documentContext,generatedImages,generatedDocuments})
+      .catch(()=>setFeedback('Chat history could not be saved locally. Check this browser’s storage space.'));
+  },[chatHydrated,messages,imageContext,documentContext,generatedImages,generatedDocuments]);
 
   useEffect(() => {
     const transcript = transcriptRef.current;
