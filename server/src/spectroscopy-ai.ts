@@ -68,6 +68,7 @@ export async function analyzeSpectrum(evidence: SpectroscopyEvidence): Promise<S
   ].join('\n');
 
   const providers = [
+    process.env.BUILT_IN_FORGE_API_KEY && process.env.BUILT_IN_FORGE_API_URL ? { name: 'Manus built-in LLM', endpoint: `${process.env.BUILT_IN_FORGE_API_URL.replace(/\/$/, '')}/v1/chat/completions`, key: process.env.BUILT_IN_FORGE_API_KEY, model: process.env.AI_BUILTIN_MODEL ?? 'gpt-4o-mini', kind: 'openai' as const } : null,
     process.env.AI_OPENAI_API_KEY ? { name: 'OpenAI', endpoint: `${process.env.AI_OPENAI_BASE_URL ?? 'https://api.openai.com/v1'}/chat/completions`, key: process.env.AI_OPENAI_API_KEY, model: process.env.AI_OPENAI_MODEL ?? 'gpt-4o-mini', kind: 'openai' as const } : null,
     process.env.AI_GROQ_API_KEY ? { name: 'Groq', endpoint: `${process.env.AI_GROQ_BASE_URL ?? 'https://api.groq.com/openai/v1'}/chat/completions`, key: process.env.AI_GROQ_API_KEY, model: process.env.AI_GROQ_MODEL ?? 'llama-3.3-70b-versatile', kind: 'openai' as const } : null,
     process.env.AI_OPENROUTER_API_KEY ? { name: 'OpenRouter', endpoint: `${process.env.AI_OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1'}/chat/completions`, key: process.env.AI_OPENROUTER_API_KEY, model: process.env.AI_OPENROUTER_MODEL ?? 'openai/gpt-4o-mini', kind: 'openai' as const } : null,
