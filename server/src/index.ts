@@ -55,7 +55,7 @@ app.use((_req, res, next) => {
   }
   next();
 });
-app.use(express.json({ limit: '32kb' }));
+app.use(express.json({ limit: '256kb' }));
 
 function limitAiRequests(req: express.Request, res: express.Response, next: express.NextFunction) {
   const now = Date.now();
@@ -253,12 +253,12 @@ app.post('/api/chat', limitAiRequests, async (req, res) => {
   if (!Array.isArray(raw) || raw.length < 1 || raw.length > 20) {
     return res.status(400).json({ message: 'Send between 1 and 20 chat messages.' });
   }
-  if (raw.some((item: any) => !item || !['user', 'assistant'].includes(item.role) || typeof item.content !== 'string' || !item.content.trim() || (item.role === 'user' && item.content.length > 4000) || (item.role === 'assistant' && item.content.length > 12000))) {
-    return res.status(400).json({ message: 'User messages must be up to 4,000 characters and assistant messages up to 12,000 characters.' });
+  if (raw.some((item: any) => !item || !['user', 'assistant'].includes(item.role) || typeof item.content !== 'string' || !item.content.trim() || (item.role === 'user' && item.content.length > 8000) || (item.role === 'assistant' && item.content.length > 24000))) {
+    return res.status(400).json({ message: 'User messages must be up to 8,000 characters and assistant messages up to 24,000 characters.' });
   }
   const messages: ChatMessage[] = raw.map((item: any) => ({ role: item.role, content: item.content.trim() }));
   if (messages[messages.length - 1].role !== 'user') return res.status(400).json({ message: 'The latest chat message must be from the user.' });
-  if (JSON.stringify(messages).length > 20_000) return res.status(413).json({ message: 'Conversation context is too large. Start a new chat.' });
+  if (JSON.stringify(messages).length > 60_000) return res.status(413).json({ message: 'Conversation context is too large. Start a new chat.' });
   try { return res.json(await chatWithAssistant(messages)); }
   catch (error) { return res.status(502).json({ message: error instanceof Error ? error.message : 'AI chat failed.' }); }
 });
