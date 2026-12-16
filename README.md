@@ -55,3 +55,8 @@ Production responses include a restrictive content security policy and browser s
 ## Deployment
 
 The included `Dockerfile` builds the Vite frontend and starts the Express container on `PORT` (default 3000). For managed Webdev publication, keep `/api/*` routed to the server and the SPA routes pointed to the built frontend.
+
+
+## Thermochemistry & Chemical Equilibrium Studio
+
+The staged implementation plan and scientific conventions are tracked in [THERMODYNAMICS_STUDIO_PLAN.md](./THERMODYNAMICS_STUDIO_PLAN.md). The initial foundation introduces the `/thermodynamics` workspace, a shared KaTeX equation renderer, SI physical constants, and tested temperature/energy unit primitives. Subsequent phases add deterministic thermochemistry, thermodynamics, equilibrium and kinetics solvers before the server-side AI assistant and reproducible reporting. AI explanations will not replace deterministic numerical results.
