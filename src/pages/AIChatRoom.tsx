@@ -5,7 +5,7 @@ import { AIResponse } from '../components/AIResponse';
 type ChatMessage = { role: 'user' | 'assistant'; content: string; attachments?: { name: string; size: number; kind: 'document' | 'image'; preview?: string }[] };
 type DocumentContext = { name: string; text: string };
 type ChatAttachment = { file: File; extracted?: DocumentContext };
-type ImageAttachment = { file: File; data: string };
+type ImageAttachment = { file: File; data: string; preview: string };
 const allowedImageTypes = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 const maxImageBytes = 4 * 1024 * 1024;
 const maxCombinedImageBytes = 6 * 1024 * 1024;
@@ -113,7 +113,7 @@ export function AIChatRoom() {
     if (!selected) return;
     setUploadError('');
     const incoming = Array.from(selected);
-    const combined = [...images, ...incoming.map(file => ({ file, data: '' }))];
+    const combined = [...images, ...incoming.map(file => { const preview = URL.createObjectURL(file); imagePreviewUrls.current.push(preview); return { file, data: '', preview }; })];
     if (attachments.length + combined.length > 3) { setUploadError('Attach up to 3 files at a time.'); return; }
     if (incoming.some(file => !allowedImageTypes.has(file.type))) { setUploadError('Supported images: PNG, JPEG, WEBP and GIF.'); return; }
     const totalBytes = [...attachments.map(item => item.file), ...combined.map(item => item.file)].reduce((sum, file) => sum + file.size, 0);
@@ -124,6 +124,9 @@ export function AIChatRoom() {
       const prepared = await Promise.all(incoming.map(async file => ({ file, data: await encodeFile(file) })));
       setImages(current => current.map(item => prepared.find(candidate => candidate.file === item.file) ?? item));
     } catch {
+      const failedPreviews = combined.filter(item => incoming.includes(item.file)).map(item => item.preview);
+      failedPreviews.forEach(url => URL.revokeObjectURL(url));
+      imagePreviewUrls.current = imagePreviewUrls.current.filter(url => !failedPreviews.includes(url));
       setImages(current => current.filter(item => !incoming.includes(item.file)));
       setUploadError('An image could not be read. Remove it and try again.');
     } finally { setPreparingImages(false); }
@@ -138,7 +141,7 @@ export function AIChatRoom() {
     const sentImages = images;
     const messageAttachments = [
       ...sentAttachments.map(({ file }) => ({ name: file.name, size: file.size, kind: 'document' as const })),
-      ...sentImages.map(({ file }) => { const preview = URL.createObjectURL(file); imagePreviewUrls.current.push(preview); return { name: file.name, size: file.size, kind: 'image' as const, preview }; })
+      ...sentImages.map(({ file, preview }) => ({ name: file.name, size: file.size, kind: 'image' as const, preview }))
     ];
     const next = [...messages, { role: 'user' as const, content, attachments: messageAttachments }];
     setMessages(next);
@@ -208,7 +211,7 @@ export function AIChatRoom() {
       {feedback && <p className="ai-chat-feedback" role="status">{feedback}</p>}
       {uploadError && <p className="thermo-error ai-chat-error" role="alert">{uploadError}</p>}
       {attachments.length > 0 && <div className="ai-chat-attachments" aria-label="Selected documents">{attachments.map((item, index) => <div className="ai-chat-attachment" key={item.file.name + item.file.lastModified + index}><FileText size={15}/><span>{item.file.name}<small>{!item.extracted ? 'Extracting…' : `${(item.file.size / 1024).toFixed(0)} KB · Text ready`}</small></span><button type="button" onClick={() => setAttachments(current => current.filter((_, i) => i !== index))} aria-label={'Remove ' + item.file.name} disabled={loading}><X size={14}/></button></div>)}</div>}
-      {images.length > 0 && <div className="ai-chat-images" aria-label="Selected images">{images.map((item, index) => <div className="ai-chat-image-attachment" key={item.file.name + item.file.lastModified + index}><img src={URL.createObjectURL(item.file)} alt={item.file.name}/><span>{item.file.name}<small>{!item.data ? 'Preparing…' : `${(item.file.size / 1024).toFixed(0)} KB · Image ready`}</small></span><button type="button" onClick={() => setImages(current => current.filter((_, i) => i !== index))} aria-label={'Remove ' + item.file.name} disabled={loading}><X size={14}/></button></div>)}</div>}
+      {images.length > 0 && <div className="ai-chat-images" aria-label="Selected images">{images.map((item, index) => <div className="ai-chat-image-attachment" key={item.file.name + item.file.lastModified + index}><img src={item.preview} alt={item.file.name}/><span>{item.file.name}<small>{!item.data ? 'Preparing…' : `${(item.file.size / 1024).toFixed(0)} KB · Image ready`}</small></span><button type="button" onClick={() => { URL.revokeObjectURL(item.preview); imagePreviewUrls.current = imagePreviewUrls.current.filter(url => url !== item.preview); setImages(current => current.filter((_, i) => i !== index)); }} aria-label={'Remove ' + item.file.name} disabled={loading}><X size={14}/></button></div>)}</div>}
       {documentContext.length > 0 && <p className="ai-chat-document-context" role="status">Document context retained: {documentContext.map(item => item.name).join(', ')}. Clear the conversation to remove it.</p>}
       <form className="ai-chat-composer" onSubmit={event => { event.preventDefault(); void send(); }}>
         <input type="file" id="ai-chat-file-input" disabled={preparingFiles || preparingImages || loading} className="ai-chat-file-input" accept=".pdf,.docx,.txt,.md,.csv,.tsv,.json,.xml" multiple onChange={event => { void addFiles(event.target.files); event.currentTarget.value = ''; }} aria-label="Attach documents" />
