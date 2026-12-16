@@ -52,6 +52,41 @@ function findFtirAssignments(features: Peak[]): { band: FTIRBand; feature: Peak 
   return features.flatMap(feature => ftirBands.filter(band => feature.x >= band.min && feature.x <= band.max).map(band => ({ band, feature })));
 }
 
+type NMRShift = { label: string; min: number; max: number; note: string };
+const protonShifts: NMRShift[] = [
+  { label: 'Alkyl (sp³ C–H)', min: 0.5, max: 2.0, note: 'Typical saturated alkyl protons; substitution and anisotropy shift signals.' },
+  { label: 'Allylic / benzylic / α-carbonyl', min: 1.8, max: 3.2, note: 'Deshielded by adjacent π systems or electron-withdrawing groups.' },
+  { label: 'C–H attached to O, N or halogen', min: 3.0, max: 4.5, note: 'Heteroatom-adjacent protons; solvent and structure matter.' },
+  { label: 'Alkenyl (C=C–H)', min: 4.5, max: 6.5, note: 'Vinylic proton region.' },
+  { label: 'Aromatic', min: 6.0, max: 8.5, note: 'Aromatic proton region; substitution affects shifts.' },
+  { label: 'Aldehyde', min: 9.0, max: 10.5, note: 'Often a distinctive downfield signal.' },
+  { label: 'Carboxylic acid O–H', min: 10.0, max: 13.0, note: 'Often broad and strongly solvent/concentration dependent.' },
+];
+const carbonShifts: NMRShift[] = [
+  { label: 'Alkyl sp³ carbon', min: 0, max: 50, note: 'Saturated aliphatic carbon region.' },
+  { label: 'C–O / C–N / C–halogen', min: 40, max: 90, note: 'Heteroatom-substituted saturated carbons.' },
+  { label: 'Alkyne carbon', min: 65, max: 95, note: 'sp-hybridized carbon region.' },
+  { label: 'Alkene / aromatic carbon', min: 100, max: 160, note: 'sp² carbon region; substitution shifts signals.' },
+  { label: 'Ester / amide / acid carbonyl', min: 160, max: 185, note: 'Carboxylic acid derivative carbonyl region.' },
+  { label: 'Aldehyde / ketone carbonyl', min: 190, max: 220, note: 'Aldehyde and ketone carbonyl region.' },
+];
+function findNMRAssignments(features: Peak[], carbon: boolean): { band: NMRShift; feature: Peak }[] {
+  const ranges = carbon ? carbonShifts : protonShifts;
+  return features.flatMap(feature => ranges.filter(range => feature.x >= range.min && feature.x <= range.max).map(band => ({ band, feature })));
+}
+function integrateNMRRegion(points: Point[], start: number, end: number): number | null {
+  const low = Math.min(start, end), high = Math.max(start, end);
+  const region = points.filter(point => point.x >= low && point.x <= high);
+  if (region.length < 2) return null;
+  const baseline = Math.min(...region.map(point => point.y));
+  let area = 0;
+  for (let i = 1; i < region.length; i++) {
+    const dx = region[i].x - region[i - 1].x;
+    area += dx * ((Math.max(0, region[i - 1].y - baseline) + Math.max(0, region[i].y - baseline)) / 2);
+  }
+  return Math.abs(area);
+}
+
 const techniques: Technique[] = ['FTIR', 'UV-Vis', '¹H NMR', '¹³C NMR', 'Mass spectrometry'];
 function parseSpectrum(text: string): Point[] {
   return text.replace(/^\uFEFF/, '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).flatMap(line => {
@@ -164,12 +199,21 @@ export function SpectroscopyStudio() {
   const [uvEpsilon, setUvEpsilon] = useState('15000');
   const [uvPath, setUvPath] = useState('1');
   const [uvConcentration, setUvConcentration] = useState('0.0000433');
+  const [nmrRegionStart, setNmrRegionStart] = useState('0.5');
+  const [nmrRegionEnd, setNmrRegionEnd] = useState('2.0');
   const fileRef = useRef<HTMLInputElement>(null);
   const points = useMemo(() => parseSpectrum(raw), [raw]);
   const processedPoints = useMemo(() => processSpectrum(points, baseline, smoothing, normalization), [points, baseline, smoothing, normalization]);
   const processingActive = baseline !== 'none' || smoothing > 1 || normalization !== 'none';
   const peaks = useMemo(() => detectPeaks(processedPoints, peakKind, threshold), [processedPoints, peakKind, threshold]);
   const ftirAssignments = useMemo(() => findFtirAssignments(peaks), [peaks]);
+  const isNMR = technique === '¹H NMR' || technique === '¹³C NMR';
+  const isCarbonNMR = technique === '¹³C NMR';
+  const nmrAssignments = useMemo(() => findNMRAssignments(peaks, isCarbonNMR), [peaks, isCarbonNMR]);
+  const nmrIntegral = useMemo(() => {
+    const start = Number(nmrRegionStart), end = Number(nmrRegionEnd);
+    return nmrRegionStart.trim() && nmrRegionEnd.trim() && Number.isFinite(start) && Number.isFinite(end) && end !== start ? integrateNMRRegion(processedPoints, start, end) : null;
+  }, [processedPoints, nmrRegionStart, nmrRegionEnd]);
   const uvResult = useMemo(() => {
     const epsilon = Number(uvEpsilon), path = Number(uvPath);
     if (!Number.isFinite(epsilon) || epsilon <= 0 || !Number.isFinite(path) || path <= 0) return null;
@@ -192,7 +236,7 @@ export function SpectroscopyStudio() {
   }
   function clear() { setRaw(''); setFileName(''); setError(''); if (fileRef.current) fileRef.current.value = ''; }
   return <div className="spectroscopy-page">
-    <PageHeader eyebrow="ANALYTICAL WORKSPACE" title="Spectroscopy Studio" description="Import experimental spectra, inspect numerical data and prepare it for analysis." action={<span className="spectroscopy-status"><i/> PHASE 5 · INTERPRETATION</span>} />
+    <PageHeader eyebrow="ANALYTICAL WORKSPACE" title="Spectroscopy Studio" description="Import experimental spectra, inspect numerical data and prepare it for analysis." action={<span className="spectroscopy-status"><i/> PHASE 6 · NMR ANALYSISATION</span>} />
     <div className="spectroscopy-techniques" role="tablist" aria-label="Spectroscopy technique">{techniques.map(t => <button key={t} role="tab" aria-selected={technique === t} className={technique === t ? 'active' : ''} onClick={() => setTechnique(t)}>{t}</button>)}</div>
     <div className="spectroscopy-intro card"><Activity size={20}/><div><strong>{technique} workspace</strong><p>{technique === 'FTIR' ? 'Infrared wavenumber and signal intensity.' : technique === 'UV-Vis' ? 'Absorbance or transmittance against wavelength.' : technique.includes('NMR') ? 'Chemical-shift data for NMR analysis.' : 'Mass-to-charge ratio against ion intensity.'}</p></div></div>
     <div className="spectroscopy-grid">
@@ -243,7 +287,7 @@ export function SpectroscopyStudio() {
       {ftirAssignments.length ? <div className="spectroscopy-band-list">{ftirAssignments.map(({band,feature}) => <div className="spectroscopy-band-row" key={band.label + feature.index}><div><strong>{band.label}</strong><span>{band.min}–{band.max} cm⁻¹ · observed {feature.x.toFixed(1)} cm⁻¹</span><small>{band.note}</small></div></div>)}</div> : <div className="spectroscopy-empty spectroscopy-peak-empty"><strong>No reference-region matches</strong><span>Try the opposite feature type or adjust the detection threshold. No functional-group conclusion can be drawn from an unmatched spectrum.</span></div>}
       <p className="spectroscopy-note">Reference ranges are approximate and may shift with molecular environment, phase, solvent and instrument conditions. Overlapping ranges are possible; these suggestions are not a compound identification.</p>
     </section>}
-    {technique === 'UV-Vis' && <section className="card spectroscopy-panel spectroscopy-interpretation-panel">
+    {isNMR && points.length >= 3 && <section className="card spectroscopy-panel spectroscopy-interpretation-panel spectroscopy-nmr-panel">\n      <div className="spectroscopy-heading"><div><span className="section-eyebrow">06 / NMR ANALYSIS</span><h2>{isCarbonNMR ? '¹³C' : '¹H'} chemical-shift assignments</h2></div><Activity size={18}/></div>\n      <p className="spectroscopy-note">Detected local maxima are compared with approximate chemical-shift regions. These ranges are qualitative guides; solvent, reference standard, pH, temperature, concentration and molecular environment affect shifts. Confirm assignments using multiplicity, coupling, integration and molecular context.</p>\n      {nmrAssignments.length ? <div className="spectroscopy-band-list">{nmrAssignments.map(({band,feature}) => <div className="spectroscopy-band-row" key={band.label + feature.index}><div><strong>{band.label}</strong><span>{band.min}–{band.max} ppm · observed {feature.x.toFixed(3)} ppm</span><small>{band.note}</small></div></div>)}</div> : <div className="spectroscopy-empty spectroscopy-peak-empty"><strong>No shift-region matches</strong><span>Adjust the peak threshold or review the imported X/Y scale and reference.</span></div>}\n      {isCarbonNMR ? <p className="spectroscopy-note">¹³C integrations are generally not quantitative in routine broadband-decoupled spectra because relaxation and nuclear Overhauser enhancement affect signal areas. Integration is therefore provided for ¹H NMR only.</p> : <div className="spectroscopy-nmr-integration"><div><span className="section-eyebrow">BASIC ¹H INTEGRATION</span><strong>Approximate area within a selected ppm window</strong></div><div className="spectroscopy-nmr-window"><label>Start (ppm)<input type="number" step="any" value={nmrRegionStart} onChange={e => setNmrRegionStart(e.target.value)}/></label><label>End (ppm)<input type="number" step="any" value={nmrRegionEnd} onChange={e => setNmrRegionEnd(e.target.value)}/></label></div><div className="spectroscopy-uv-result"><span>Baseline-offset trapezoidal area · processed trace</span><strong>{nmrIntegral === null ? 'Insufficient points in selected window' : nmrIntegral.toPrecision(6) + ' intensity·ppm'}</strong></div><p className="spectroscopy-note">This is a numerical area, not an automatically calibrated proton count. Quantitative integration requires phase/baseline correction, appropriate acquisition parameters and calibration against a known reference. Adjust the window to include the full resonance.</p></div>}\n    </section>}\n    {technique === 'UV-Vis' && <section className="card spectroscopy-panel spectroscopy-interpretation-panel">
       <div className="spectroscopy-heading"><div><span className="section-eyebrow">05 / QUANTIFY</span><h2>Beer–Lambert calculator</h2></div><FlaskConical size={18}/></div>
       <p className="spectroscopy-note">Use A = εlc for a single absorbing species under conditions where Beer–Lambert linearity is valid. Enter ε in L·mol⁻¹·cm⁻¹, path length in cm, and concentration in mol/L.</p>
       <div className="spectroscopy-uv-mode"><button className={uvMode === 'concentration' ? 'active' : ''} onClick={() => setUvMode('concentration')}>Calculate concentration</button><button className={uvMode === 'absorbance' ? 'active' : ''} onClick={() => setUvMode('absorbance')}>Calculate absorbance</button></div>
@@ -256,6 +300,6 @@ export function SpectroscopyStudio() {
       <p className="spectroscopy-note">This is a calculation, not a calibration curve. Quantitative use requires a validated ε or calibration standards, suitable blank correction, linear response, and control of chemical/speciation and instrumental effects.</p>
     </section>}
 
-    <section className="card spectroscopy-roadmap"><span className="section-eyebrow">IMPLEMENTATION ROADMAP</span><h2>Development progress</h2><div className="spectroscopy-progress"><div><span style={{width:'62.5%'}}/></div><strong>5 / 8 segments · 62.5%</strong></div><ol><li className="done">Workspace and data intake</li><li className="done">Interactive spectrum visualization</li><li className="done">Peak detection and annotations</li><li className="done">Signal processing tools</li><li className="done">FTIR and UV-Vis interpretation</li><li>NMR analysis</li><li>Reference matching and AI assistant</li><li>Reports, persistence and QA</li></ol></section>
+    <section className="card spectroscopy-roadmap"><span className="section-eyebrow">IMPLEMENTATION ROADMAP</span><h2>Development progress</h2><div className="spectroscopy-progress"><div><span style={{width:'75%'}}/></div><strong>6 / 8 segments · 75%</strong></div><ol><li className="done">Workspace and data intake</li><li className="done">Interactive spectrum visualization</li><li className="done">Peak detection and annotations</li><li className="done">Signal processing tools</li><li className="done">FTIR and UV-Vis interpretation</li><li className="done">NMR analysis</li><li>Reference matching and AI assistant</li><li>Reports, persistence and QA</li></ol></section>
   </div>;
 }
