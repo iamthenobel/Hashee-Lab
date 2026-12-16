@@ -169,6 +169,8 @@ function SpectrumPlot({ points, xUnit, peaks }: { points: Point[]; xUnit: string
     if (!svg) return;
     const clone = svg.cloneNode(true) as SVGSVGElement;
     clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    clone.setAttribute('width', String(width * 2));
+    clone.setAttribute('height', String(height * 2));
     const originals = Array.from(svg.querySelectorAll('*'));
     const copies = Array.from(clone.querySelectorAll('*'));
     originals.forEach((element, index) => {
