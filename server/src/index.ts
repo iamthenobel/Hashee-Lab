@@ -205,8 +205,9 @@ app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, async (req, res
   if (typeof body.xUnit !== 'string' || body.xUnit.length > 20) return res.status(400).json({ message: 'A valid X-axis unit is required.' });
   if (!Array.isArray(body.peaks) || body.peaks.length < 1 || body.peaks.length > 80) return res.status(400).json({ message: 'Provide between 1 and 80 detected spectral features.' });
   if (body.peaks.some((peak: any) => !['maximum', 'minimum'].includes(peak?.kind))) return res.status(400).json({ message: 'Each feature must be classified as a maximum or minimum.' });
+  if (body.peaks.some((peak: any) => typeof peak?.x !== 'number' || typeof peak?.y !== 'number' || !Number.isFinite(peak.x) || !Number.isFinite(peak.y))) return res.status(400).json({ message: 'Each feature must include finite numeric X and Y values.' });
   const peaks: SpectroscopyEvidence['peaks'] = body.peaks.map((peak: any) => ({
-    x: Number(peak?.x), y: Number(peak?.y),
+    x: peak.x, y: peak.y,
     kind: peak.kind,
     assignment: typeof peak?.assignment === 'string' ? peak.assignment.slice(0, 160) : undefined
   }));
@@ -214,9 +215,9 @@ app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, async (req, res
   const referenceInput = body.reference && typeof body.reference === 'object' ? {
     label: String(body.reference.label ?? 'User reference').slice(0, 120),
     tolerance: Number(body.reference.tolerance),
-    positions: Array.isArray(body.reference.positions) ? body.reference.positions.slice(0, 80).map(Number) : []
+    positions: Array.isArray(body.reference.positions) ? body.reference.positions.slice(0, 80) : []
   } : undefined;
-  if (referenceInput && (!Number.isFinite(referenceInput.tolerance) || referenceInput.tolerance <= 0 || referenceInput.positions.length === 0 || referenceInput.positions.some(position => !Number.isFinite(position)))) return res.status(400).json({ message: 'Reference positions and tolerance must be finite; tolerance must be positive.' });
+  if (referenceInput && (!Number.isFinite(referenceInput.tolerance) || referenceInput.tolerance <= 0 || referenceInput.positions.length === 0 || referenceInput.positions.some((position: unknown) => typeof position !== 'number' || !Number.isFinite(position)))) return res.status(400).json({ message: 'Reference positions and tolerance must be finite; tolerance must be positive.' });
   const reference = referenceInput ? {
     ...referenceInput,
     matches: (() => {
