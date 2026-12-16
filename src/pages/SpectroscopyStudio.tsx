@@ -38,6 +38,39 @@ function parseSpectrum(text: string): Point[] {
     return Number.isFinite(x) && Number.isFinite(y) ? [{ x, y }] : [];
   }).sort((a, b) => a.x - b.x);
 }
+function processSpectrum(points: Point[], baseline: 'none' | 'linear', smoothing: number, normalization: 'none' | 'max' | 'minmax'): Point[] {
+  if (!points.length) return [];
+  let result = points.map(point => ({ ...point }));
+  if (baseline === 'linear' && result.length > 1) {
+    const first = result[0], last = result[result.length - 1];
+    const span = last.x - first.x;
+    result = result.map(point => {
+      const fraction = span === 0 ? 0 : (point.x - first.x) / span;
+      return { ...point, y: point.y - (first.y + fraction * (last.y - first.y)) };
+    });
+  }
+  if (smoothing > 1) {
+    const radius = Math.floor(smoothing / 2);
+    const source = result;
+    result = source.map((point, index) => {
+      let total = 0, count = 0;
+      for (let offset = -radius; offset <= radius; offset++) {
+        const sample = source[Math.max(0, Math.min(source.length - 1, index + offset))];
+        total += sample.y; count++;
+      }
+      return { ...point, y: total / count };
+    });
+  }
+  const values = result.map(point => point.y);
+  const low = Math.min(...values), high = Math.max(...values);
+  if (normalization === 'max') {
+    const scale = Math.max(...values.map(value => Math.abs(value)));
+    if (scale > 0) result = result.map(point => ({ ...point, y: point.y / scale }));
+  } else if (normalization === 'minmax' && high > low) {
+    result = result.map(point => ({ ...point, y: (point.y - low) / (high - low) }));
+  }
+  return result;
+}
 function SpectrumPlot({ points, xUnit, peaks }: { points: Point[]; xUnit: string; peaks: Peak[] }) {
   const [windowSize, setWindowSize] = useState(points.length);
   const [start, setStart] = useState(0);
@@ -100,9 +133,14 @@ export function SpectroscopyStudio() {
   const [peakKind, setPeakKind] = useState<'maximum' | 'minimum'>('maximum');
   const [threshold, setThreshold] = useState(8);
   const [assignments, setAssignments] = useState<Record<number, string>>({});
+  const [baseline, setBaseline] = useState<'none' | 'linear'>('none');
+  const [smoothing, setSmoothing] = useState(1);
+  const [normalization, setNormalization] = useState<'none' | 'max' | 'minmax'>('none');
   const fileRef = useRef<HTMLInputElement>(null);
   const points = useMemo(() => parseSpectrum(raw), [raw]);
-  const peaks = useMemo(() => detectPeaks(points, peakKind, threshold), [points, peakKind, threshold]);
+  const processedPoints = useMemo(() => processSpectrum(points, baseline, smoothing, normalization), [points, baseline, smoothing, normalization]);
+  const processingActive = baseline !== 'none' || smoothing > 1 || normalization !== 'none';
+  const peaks = useMemo(() => detectPeaks(processedPoints, peakKind, threshold), [processedPoints, peakKind, threshold]);
   const xUnit = technique === 'FTIR' ? 'cm⁻¹' : technique.includes('NMR') ? 'ppm' : technique === 'UV-Vis' ? 'nm' : 'm/z';
   async function importFile(file?: File) {
     if (!file) return;
@@ -115,7 +153,7 @@ export function SpectroscopyStudio() {
   }
   function clear() { setRaw(''); setFileName(''); setError(''); if (fileRef.current) fileRef.current.value = ''; }
   return <div className="spectroscopy-page">
-    <PageHeader eyebrow="ANALYTICAL WORKSPACE" title="Spectroscopy Studio" description="Import experimental spectra, inspect numerical data and prepare it for analysis." action={<span className="spectroscopy-status"><i/> PHASE 3 · PEAK ANALYSIS</span>} />
+    <PageHeader eyebrow="ANALYTICAL WORKSPACE" title="Spectroscopy Studio" description="Import experimental spectra, inspect numerical data and prepare it for analysis." action={<span className="spectroscopy-status"><i/> PHASE 4 · SIGNAL PROCESSING</span>} />
     <div className="spectroscopy-techniques" role="tablist" aria-label="Spectroscopy technique">{techniques.map(t => <button key={t} role="tab" aria-selected={technique === t} className={technique === t ? 'active' : ''} onClick={() => setTechnique(t)}>{t}</button>)}</div>
     <div className="spectroscopy-intro card"><Activity size={20}/><div><strong>{technique} workspace</strong><p>{technique === 'FTIR' ? 'Infrared wavenumber and signal intensity.' : technique === 'UV-Vis' ? 'Absorbance or transmittance against wavelength.' : technique.includes('NMR') ? 'Chemical-shift data for NMR analysis.' : 'Mass-to-charge ratio against ion intensity.'}</p></div></div>
     <div className="spectroscopy-grid">
@@ -134,11 +172,22 @@ export function SpectroscopyStudio() {
       </section>
       <section className="card spectroscopy-panel spectroscopy-visual-panel">
         <div className="spectroscopy-heading"><div><span className="section-eyebrow">02 / VISUALIZE</span><h2>Interactive spectrum</h2></div><BarChart3 size={18}/></div>
-        {points.length >= 3 ? <><div className="spectroscopy-metrics"><div><span>DATA POINTS</span><strong>{points.length.toLocaleString()}</strong></div><div><span>X RANGE ({xUnit})</span><strong>{points[0].x} – {points[points.length-1].x}</strong></div><div><span>Y RANGE</span><strong>{points.reduce((a,p)=>Math.min(a,p.y),Infinity).toPrecision(4)} – {points.reduce((a,p)=>Math.max(a,p.y),-Infinity).toPrecision(4)}</strong></div></div><SpectrumPlot points={points} xUnit={xUnit} peaks={peaks}/><div className="spectroscopy-table-wrap spectroscopy-data-table"><table><thead><tr><th>#</th><th>X ({xUnit})</th><th>Y</th></tr></thead><tbody>{points.slice(0, 8).map((p, i) => <tr key={i}><td>{i + 1}</td><td>{p.x}</td><td>{p.y}</td></tr>)}</tbody></table></div><p className="spectroscopy-success"><FlaskConical size={15}/> Parsed data plotted. Raw values remain unchanged.</p></> : <div className="spectroscopy-empty"><BarChart3 size={28}/><strong>No spectrum loaded</strong><span>Upload a file or paste at least three X/Y pairs to render the spectrum.</span></div>}
+        {points.length >= 3 ? <><div className="spectroscopy-metrics"><div><span>DATA POINTS</span><strong>{processedPoints.length.toLocaleString()}</strong></div><div><span>X RANGE ({xUnit})</span><strong>{processedPoints[0].x} – {processedPoints[processedPoints.length-1].x}</strong></div><div><span>PROCESSED Y RANGE</span><strong>{Math.min(...processedPoints.map(p=>p.y)).toPrecision(4)} – {Math.max(...processedPoints.map(p=>p.y)).toPrecision(4)}</strong></div></div><SpectrumPlot points={processedPoints} xUnit={xUnit} peaks={peaks}/><div className="spectroscopy-table-wrap spectroscopy-data-table"><table><thead><tr><th>#</th><th>X ({xUnit})</th><th>Raw Y</th><th>Processed Y</th></tr></thead><tbody>{points.slice(0, 8).map((p, i) => <tr key={i}><td>{i + 1}</td><td>{p.x}</td><td>{p.y}</td><td>{processedPoints[i]?.y.toPrecision(6)}</td></tr>)}</tbody></table></div><p className="spectroscopy-success"><FlaskConical size={15}/> {processingActive ? 'Processed trace plotted. Imported values remain unchanged.' : 'Original trace plotted. No processing transforms are active.'}</p></> : <div className="spectroscopy-empty"><BarChart3 size={28}/><strong>No spectrum loaded</strong><span>Upload a file or paste at least three X/Y pairs to render the spectrum.</span></div>}
       </section>
     </div>
+    {points.length >= 3 && <section className="card spectroscopy-panel spectroscopy-processing-panel">
+      <div className="spectroscopy-heading"><div><span className="section-eyebrow">03 / PROCESS</span><h2>Signal processing</h2></div><Activity size={18}/></div>
+      <div className="spectroscopy-processing-controls">
+        <label>Baseline correction<select value={baseline} onChange={e => setBaseline(e.target.value as 'none' | 'linear')}><option value="none">Off</option><option value="linear">Linear endpoint baseline</option></select></label>
+        <label>Smoothing window<select value={smoothing} onChange={e => setSmoothing(Number(e.target.value))}><option value={1}>Off</option>{[3,5,7,9,11,15,21].map(size => <option key={size} value={size}>{size} points · moving average</option>)}</select></label>
+        <label>Normalization<select value={normalization} onChange={e => setNormalization(e.target.value as 'none' | 'max' | 'minmax')}><option value="none">Off</option><option value="max">Maximum absolute intensity (−1 to 1)</option><option value="minmax">Min–max scaling (0 to 1)</option></select></label>
+        <button className="secondary-button" onClick={() => { setBaseline('none'); setSmoothing(1); setNormalization('none'); }}>Reset processing</button>
+      </div>
+      <p className="spectroscopy-note">Transforms are applied in order: linear endpoint baseline subtraction, moving-average smoothing, then normalization. Processing is non-destructive: imported X/Y values remain intact. Linear baseline correction is a simple endpoint model and may not suit curved or sloping backgrounds.</p>
+      <div className="spectroscopy-processing-status"><span>{processingActive ? 'Processed view' : 'Original view'}</span><strong>{baseline === 'linear' ? 'Baseline corrected' : 'Baseline unchanged'} · {smoothing > 1 ? `Smoothed (${smoothing} points)` : 'Unsmoothed'} · {normalization === 'max' ? 'Max normalized' : normalization === 'minmax' ? 'Min–max normalized' : 'Unnormalized'}</strong></div>
+    </section>}
     {points.length >= 3 && <section className="card spectroscopy-panel spectroscopy-peak-panel">
-      <div className="spectroscopy-heading"><div><span className="section-eyebrow">03 / PEAK ANALYSIS</span><h2>Peak detection and assignments</h2></div><Activity size={18}/></div>
+      <div className="spectroscopy-heading"><div><span className="section-eyebrow">04 / PEAK ANALYSIS</span><h2>Peak detection and assignments</h2></div><Activity size={18}/></div>
       <div className="spectroscopy-peak-controls">
         <label>Feature type<select value={peakKind} onChange={e => setPeakKind(e.target.value as 'maximum' | 'minimum')}><option value="maximum">Local maxima (peaks)</option><option value="minimum">Local minima (valleys)</option></select></label>
         <label>Relative threshold <strong>{threshold}%</strong><input type="range" min="1" max="40" value={threshold} onChange={e => setThreshold(Number(e.target.value))}/></label>
@@ -148,6 +197,6 @@ export function SpectroscopyStudio() {
       {peaks.length ? <div className="spectroscopy-peak-list">{peaks.slice(0,50).map((peak,i) => <div className="spectroscopy-peak-row" key={peak.index}><span className="spectroscopy-peak-number">{i+1}</span><span className="spectroscopy-peak-coordinate">{peak.x.toPrecision(6)} {xUnit}<small>Y {peak.y.toPrecision(5)}</small></span><input aria-label={`Assignment for feature ${i+1}`} value={assignments[peak.index] ?? ''} onChange={e => setAssignments(current => ({...current,[peak.index]:e.target.value}))} placeholder="Add assignment / note"/></div>)}</div> : <div className="spectroscopy-empty spectroscopy-peak-empty"><strong>No features detected at this threshold</strong><span>Try lowering the threshold or switching between maxima and minima.</span></div>}
       {peaks.length > 50 && <p className="spectroscopy-plot-hint">Showing the first 50 of {peaks.length} detected features.</p>}
     </section>}
-    <section className="card spectroscopy-roadmap"><span className="section-eyebrow">IMPLEMENTATION ROADMAP</span><h2>Development progress</h2><div className="spectroscopy-progress"><div><span style={{width:'37.5%'}}/></div><strong>3 / 8 segments · 37.5%</strong></div><ol><li className="done">Workspace and data intake</li><li className="done">Interactive spectrum visualization</li><li className="done">Peak detection and annotations</li><li>Signal processing tools</li><li>FTIR and UV-Vis interpretation</li><li>NMR analysis</li><li>Reference matching and AI assistant</li><li>Reports, persistence and QA</li></ol></section>
+    <section className="card spectroscopy-roadmap"><span className="section-eyebrow">IMPLEMENTATION ROADMAP</span><h2>Development progress</h2><div className="spectroscopy-progress"><div><span style={{width:'50%'}}/></div><strong>4 / 8 segments · 50%</strong></div><ol><li className="done">Workspace and data intake</li><li className="done">Interactive spectrum visualization</li><li className="done">Peak detection and annotations</li><li className="done">Signal processing tools</li><li>FTIR and UV-Vis interpretation</li><li>NMR analysis</li><li>Reference matching and AI assistant</li><li>Reports, persistence and QA</li></ol></section>
   </div>;
 }
