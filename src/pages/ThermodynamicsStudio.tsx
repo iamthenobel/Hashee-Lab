@@ -6,6 +6,7 @@ import { PHYSICAL_CONSTANTS, formatSignificant } from '../chemistry/thermodynami
 import { calculateCalorimeterHeat, calculateFormationEnthalpy, calculateHeat, calculateHessEnthalpy, reactionEnthalpyFromCalorimetry } from '../chemistry/thermochemistry';
 import { calculateCrossoverTemperature, calculateGibbsEnergy, calculateReactionEntropy } from '../chemistry/thermodynamics-state';
 import { calculateReactionGibbsEnergyFromQuotient, calculateReactionQuotient, convertKcToKp, convertKpToKc, solveEquilibriumExtent, type EquilibriumSpecies } from '../chemistry/equilibrium';
+import { analyzeEquilibriumSensitivity, calculateActivityReactionQuotient, calculateDaviesActivities, calculateVanTHoffConstant, simulateEquilibriumPerturbation, solveWeakAcidEquilibrium, type ChargedSpecies } from '../chemistry/equilibrium-advanced';
 
 type Topic = 'overview' | 'thermochemistry' | 'thermodynamics' | 'equilibrium' | 'kinetics';
 type Mode = 'sample' | 'calorimeter' | 'formation' | 'hess';
@@ -117,7 +118,7 @@ const equilibriumDefaults: EquilibriumSpecies[] = [
  {name:'B',coefficient:1,side:'reactant',initialConcentrationM:1},
  {name:'C',coefficient:1,side:'product',initialConcentrationM:0}
 ];
-function EquilibriumPanel() {
+function CoreEquilibriumPanel() {
  const [mode,setMode]=useState<EquilibriumMode>('ice');
  const [species,setSpecies]=useState<EquilibriumSpecies[]>(equilibriumDefaults);
  const [kc,setKc]=useState('4'),[kp,setKp]=useState('4'),[deltaN,setDeltaN]=useState('1'),[temperature,setTemperature]=useState('298.15'),[figures,setFigures]=useState(4);
@@ -171,5 +172,105 @@ function EquilibriumPanel() {
    {error&&<p className="thermo-error" role="alert">{error}</p>}
   </section>
   <section className="card thermo-main-panel thermo-result-panel"><div className="card-kicker">EQUILIBRIUM RESULT</div>{result?<><h2>{result.title}</h2><div className="thermo-result-value">{formatSignificant(result.value,figures)} <small>{result.unit}</small></div><MathEquation expression={result.equation} label="Chemical equilibrium equation"/>{result.states&&<div className="thermo-ice-table"><div className="thermo-ice-header"><span>Species</span><span>Initial</span><span>Change</span><span>Equilibrium</span></div>{result.states.map((s:any)=><div key={s.name} className="thermo-ice-row"><strong>{s.name}</strong><span>{formatSignificant(s.initial,figures)}</span><span>{formatSignificant(s.change,figures)}</span><span>{formatSignificant(s.equilibrium,figures)}</span></div>)}</div>}<div className="thermo-steps">{result.steps.map((s:string,i:number)=><p key={i}><b>{i+1}.</b> {s}</p>)}</div>{result.note&&<p className="thermo-footnote">{result.note}</p>}</>:<div className="empty-state"><Scale size={18}/><strong>Ready to calculate</strong><p>Define the balanced reaction and initial concentrations, then calculate Qc or solve the ICE table.</p></div>}</section>
+ </div>;
+}
+
+
+type AdvancedTab = 'core' | 'lechatelier' | 'acidbase' | 'activities';
+function EquilibriumPanel() {
+ const [tab,setTab]=useState<AdvancedTab>('core');
+ const tabs:Array<{id:AdvancedTab;label:string}>=[{id:'core',label:'ICE & constants'},{id:'lechatelier',label:'Le Chatelier'},{id:'acidbase',label:'Acid–base'},{id:'activities',label:'Activities & sensitivity'}];
+ return <div className="thermo-advanced-equilibrium">
+  <nav className="thermo-mode-switch" aria-label="Advanced equilibrium tools">{tabs.map(item=><button key={item.id} type="button" className={tab===item.id?'active':''} aria-pressed={tab===item.id} onClick={()=>setTab(item.id)}>{item.label}</button>)}</nav>
+  {tab==='core'?<CoreEquilibriumPanel/>:tab==='lechatelier'?<LeChatelierPanel/>:tab==='acidbase'?<AcidBasePanel/>:<ActivitySensitivityPanel/>}
+ </div>;
+}
+
+function LeChatelierPanel() {
+ const [species,setSpecies]=useState<EquilibriumSpecies[]>(equilibriumDefaults.map(x=>({...x})));
+ const [kc,setKc]=useState('4'),[mode,setMode]=useState<'concentration'|'volume'|'temperature'>('concentration');
+ const [speciesIndex,setSpeciesIndex]=useState(0),[delta,setDelta]=useState('0.5'),[volumeRatio,setVolumeRatio]=useState('0.5');
+ const [t1,setT1]=useState('298.15'),[t2,setT2]=useState('350'),[enthalpy,setEnthalpy]=useState('-50');
+ const [figures,setFigures]=useState(4),[result,setResult]=useState<any>(null),[error,setError]=useState('');
+ const number=(v:string,label:string)=>{if(!v.trim())throw new RangeError('Enter '+label+'.');const x=Number(v);if(!Number.isFinite(x))throw new RangeError(label+' must be finite.');return x;};
+ const run=()=>{
+  try {
+   const k=number(kc,'Kc');
+   const perturbation=mode==='concentration'
+    ?{type:'concentration' as const,speciesIndex,deltaM:number(delta,'concentration change')}
+    :mode==='volume'
+     ?{type:'volume' as const,volumeRatio:number(volumeRatio,'final-to-initial volume ratio')}
+     :{type:'temperature' as const,referenceTemperatureK:number(t1,'reference temperature'),targetTemperatureK:number(t2,'target temperature'),reactionEnthalpyKJPerMol:number(enthalpy,'reaction enthalpy')};
+   const x=simulateEquilibriumPerturbation(species,k,perturbation);
+   setResult(x);setError('');
+  } catch(e){setResult(null);setError(e instanceof Error?e.message:'Unable to simulate.');}
+ };
+ return <div className="thermo-equilibrium-layout">
+  <section className="card thermo-main-panel">
+   <div className="card-kicker">LE CHATELIER RESPONSE</div><h2>Equilibrium perturbation explorer</h2>
+   <p className="thermo-module-note">Define one balanced reaction. Apply a concentration, volume or temperature perturbation, then recalculate the equilibrium composition with the numerical ICE solver.</p>
+   <label className="form-label calc-field">Equilibrium constant, Kc<span className="thermo-unit">dimensionless</span><input className="data-input" type="number" min="0" step="any" value={kc} onChange={e=>setKc(e.target.value)}/></label>
+   <div className="thermo-species-table"><div className="thermo-species-header"><strong>Species</strong><strong>Side</strong><strong>ν</strong><strong>Initial · mol L⁻¹</strong><span/></div>
+    {species.map((item,index)=><div className="thermo-species-row" key={index}>
+     <input aria-label={'Species '+(index+1)+' name'} value={item.name} onChange={e=>setSpecies(old=>old.map((x,i)=>i===index?{...x,name:e.target.value}:x))}/>
+     <select aria-label={'Species '+(index+1)+' side'} value={item.side} onChange={e=>setSpecies(old=>old.map((x,i)=>i===index?{...x,side:e.target.value as 'reactant'|'product'}:x))}><option value="reactant">Reactant</option><option value="product">Product</option></select>
+     <input aria-label={'Species '+(index+1)+' coefficient'} type="number" min="0" step="any" value={item.coefficient} onChange={e=>setSpecies(old=>old.map((x,i)=>i===index?{...x,coefficient:Number(e.target.value)}:x))}/>
+     <input aria-label={'Species '+(index+1)+' initial concentration'} type="number" min="0" step="any" value={item.initialConcentrationM} onChange={e=>setSpecies(old=>old.map((x,i)=>i===index?{...x,initialConcentrationM:Number(e.target.value)}:x))}/>
+     <button type="button" aria-label={'Remove '+item.name} disabled={species.length<=2} onClick={()=>setSpecies(old=>old.filter((_,i)=>i!==index))}>×</button>
+    </div>)}
+   </div>
+   <button type="button" className="btn btn-quiet" onClick={()=>setSpecies(old=>[...old,{name:'X'+(old.length+1),coefficient:1,side:'product',initialConcentrationM:0}])}>Add species</button>
+   <div className="thermo-mode-switch"><button type="button" className={mode==='concentration'?'active':''} onClick={()=>setMode('concentration')}>Concentration</button><button type="button" className={mode==='volume'?'active':''} onClick={()=>setMode('volume')}>Volume</button><button type="button" className={mode==='temperature'?'active':''} onClick={()=>setMode('temperature')}>Temperature</button></div>
+   <div className="thermo-input-grid">
+    {mode==='concentration'?<><label className="form-label calc-field">Perturbed species<select className="analytics-select" value={speciesIndex} onChange={e=>setSpeciesIndex(Number(e.target.value))}>{species.map((s,i)=><option key={i} value={i}>{s.name} · {s.side}</option>)}</select></label><label className="form-label calc-field">Concentration change<span className="thermo-unit">mol L⁻¹ · signed</span><input className="data-input" type="number" step="any" value={delta} onChange={e=>setDelta(e.target.value)}/></label></>:mode==='volume'?<label className="form-label calc-field">Final / initial volume<span className="thermo-unit">V₂ / V₁ · &gt; 0</span><input className="data-input" type="number" min="0" step="any" value={volumeRatio} onChange={e=>setVolumeRatio(e.target.value)}/></label>:<><label className="form-label calc-field">Reference temperature<span className="thermo-unit">K</span><input className="data-input" type="number" min="0" step="any" value={t1} onChange={e=>setT1(e.target.value)}/></label><label className="form-label calc-field">Target temperature<span className="thermo-unit">K</span><input className="data-input" type="number" min="0" step="any" value={t2} onChange={e=>setT2(e.target.value)}/></label><label className="form-label calc-field">Standard reaction enthalpy<span className="thermo-unit">kJ mol⁻¹</span><input className="data-input" type="number" step="any" value={enthalpy} onChange={e=>setEnthalpy(e.target.value)}/></label></>}
+   </div>
+   <div className="thermo-action-row"><button type="button" className="btn btn-primary" onClick={run}>Simulate response</button><label className="form-label thermo-sigfig">Significant figures<select className="analytics-select" value={figures} onChange={e=>setFigures(Number(e.target.value))}>{[3,4,5,6,7,8].map(x=><option key={x}>{x}</option>)}</select></label></div>
+   {error&&<p className="thermo-error" role="alert">{error}</p>}
+  </section>
+  <section className="card thermo-main-panel thermo-result-panel"><div className="card-kicker">EQUILIBRIUM RESPONSE</div>{result?<><h2>Before and after</h2><div className="thermo-classification"><span>Equilibrium constant</span><strong>{formatSignificant(result.before.equilibriumConstant,figures)} → {formatSignificant(result.after.equilibriumConstant,figures)}</strong></div><div className="thermo-ice-table"><div className="thermo-ice-header"><span>Species</span><span>Before</span><span>After</span><span>Δ concentration</span></div>{result.after.states.map((s:any,i:number)=>{const before=result.before.states.find((v:any)=>v.name===s.name);const old=before?.equilibriumConcentrationM??0;return <div className="thermo-ice-row" key={s.name}><strong>{s.name}</strong><span>{formatSignificant(old,figures)}</span><span>{formatSignificant(s.equilibriumConcentrationM,figures)}</span><span>{formatSignificant(s.equilibriumConcentrationM-old,figures)}</span></div>;})}</div><MathEquation expression="\\ln\\frac{K_2}{K_1}=-\\frac{\\Delta_rH^\\circ}{R}\\left(\\frac{1}{T_2}-\\frac{1}{T_1}\\right)" label="van ’t Hoff relation"/><p className="thermo-footnote">{result.explanation}</p></>:<div className="empty-state"><Scale size={18}/><strong>Ready to simulate</strong><p>Apply a controlled perturbation to compare the resulting equilibrium composition.</p></div>}</section>
+ </div>;
+}
+
+function AcidBasePanel() {
+ const [concentration,setConcentration]=useState('0.1'),[ka,setKa]=useState('1.8e-5'),[kw,setKw]=useState('1e-14'),[figures,setFigures]=useState(4);
+ const [result,setResult]=useState<ReturnType<typeof solveWeakAcidEquilibrium>|null>(null),[error,setError]=useState('');
+ const calculate=()=>{try{const x=solveWeakAcidEquilibrium(number(concentration),number(ka),number(kw));setResult(x);setError('');}catch(e){setResult(null);setError(e instanceof Error?e.message:'Unable to solve.');}};
+ const number=(v:string)=>{if(!v.trim())throw new RangeError('Complete all inputs.');const x=Number(v);if(!Number.isFinite(x))throw new RangeError('Inputs must be finite numbers.');return x;};
+ const field=(label:string,value:string,onChange:(v:string)=>void,unit:string)=><label className="form-label calc-field">{label}<span className="thermo-unit">{unit}</span><input className="data-input" type="number" min="0" step="any" value={value} onChange={e=>onChange(e.target.value)}/></label>;
+ return <div className="thermo-state-layout">
+  <section className="card thermo-main-panel"><div className="card-kicker">WEAK ACID EQUILIBRIUM</div><h2>Monoprotic acid speciation</h2><p className="thermo-module-note">Solve HA ⇌ H⁺ + A⁻ together with water autoionization and electroneutrality. This is an equilibrium-speciation model, not a replacement for the existing general pH calculator.</p>
+   <div className="thermo-input-grid">{field('Analytical acid concentration',concentration,setConcentration,'mol L⁻¹')}{field('Acid dissociation constant, Ka',ka,setKa,'dimensionless')}{field('Water ion product, Kw',kw,setKw,'dimensionless')}</div>
+   <div className="thermo-action-row"><button type="button" className="btn btn-primary" onClick={calculate}>Solve speciation</button><label className="form-label thermo-sigfig">Significant figures<select className="analytics-select" value={figures} onChange={e=>setFigures(Number(e.target.value))}>{[3,4,5,6,7,8].map(x=><option key={x}>{x}</option>)}</select></label></div>
+   {error&&<p className="thermo-error" role="alert">{error}</p>}
+  </section>
+  <section className="card thermo-main-panel thermo-result-panel"><div className="card-kicker">ACID–BASE RESULT</div>{result?<><h2>Equilibrium speciation</h2><div className="thermo-result-value">pH {formatSignificant(result.pH,figures)}</div><MathEquation expression="K_a=\\frac{[H^+][A^-]}{[HA]},\\quad K_w=[H^+][OH^-]" label="Acid and water equilibria"/><div className="thermo-ice-table"><div className="thermo-ice-header"><span>Species</span><span>Concentration</span><span>Fraction</span><span/></div><div className="thermo-ice-row"><strong>HA</strong><span>{formatSignificant(result.acidM,figures)} M</span><span>{formatSignificant(1-result.fractionDissociated,figures)}</span><span/></div><div className="thermo-ice-row"><strong>A⁻</strong><span>{formatSignificant(result.conjugateBaseM,figures)} M</span><span>{formatSignificant(result.fractionDissociated,figures)}</span><span/></div><div className="thermo-ice-row"><strong>H⁺</strong><span>{formatSignificant(result.hydrogenM,figures)} M</span><span>—</span><span/></div><div className="thermo-ice-row"><strong>OH⁻</strong><span>{formatSignificant(result.hydroxideM,figures)} M</span><span>—</span><span/></div></div><p className="thermo-footnote">Charge-balance residual: {result.chargeBalanceResidualM.toExponential(3)} mol L⁻¹. Bisection iterations: {result.iterations}. Assumes an ideal dilute solution and a single monoprotic weak acid.</p></>:<div className="empty-state"><Atom size={18}/><strong>Ready to solve</strong><p>Enter total acid concentration and Ka to calculate the equilibrium distribution.</p></div>}</section>
+ </div>;
+}
+
+const activityDefaults:ChargedSpecies[]=[
+ {name:'A+',concentrationM:0.01,charge:1,coefficient:1,side:'reactant'},
+ {name:'B−',concentrationM:0.01,charge:-1,coefficient:1,side:'reactant'},
+ {name:'AB',concentrationM:0.001,charge:0,coefficient:1,side:'product'}
+];
+function ActivitySensitivityPanel() {
+ const [species,setSpecies]=useState<ChargedSpecies[]>(activityDefaults),[result,setResult]=useState<any>(null),[error,setError]=useState('');
+ const [sensitivity,setSensitivity]=useState<any>(null),[kc,setKc]=useState('4'),[figures,setFigures]=useState(4);
+ const calculate=()=>{try{const x=calculateActivityReactionQuotient(species);const s=analyzeEquilibriumSensitivity(equilibriumDefaults,Number(kc));setResult(x);setSensitivity(s);setError('');}catch(e){setResult(null);setSensitivity(null);setError(e instanceof Error?e.message:'Unable to calculate.');}};
+ const update=(i:number,key:keyof ChargedSpecies,value:string)=>setSpecies(old=>old.map((x,j)=>j!==i?x:{...x,[key]:key==='name'||key==='side'?value:Number(value)}));
+ return <div className="thermo-equilibrium-layout">
+  <section className="card thermo-main-panel"><div className="card-kicker">NON-IDEAL SOLUTION CORRECTIONS</div><h2>Activities and sensitivity</h2><p className="thermo-module-note">Estimate aqueous activity coefficients with the Davies equation at 25 °C. Enter dissolved species only; pure solids and liquids are excluded from the reaction quotient.</p>
+   <div className="thermo-species-table"><div className="thermo-species-header"><strong>Species</strong><strong>Side</strong><strong>ν</strong><strong>Concentration · M</strong><span/></div>{species.map((item,index)=><div className="thermo-species-row" key={index}>
+    <input aria-label={'Activity species '+(index+1)} value={item.name} onChange={e=>update(index,'name',e.target.value)}/>
+    <select aria-label={'Activity side '+(index+1)} value={item.side} onChange={e=>update(index,'side',e.target.value)}><option value="reactant">Reactant</option><option value="product">Product</option></select>
+    <input aria-label={'Activity coefficient '+(index+1)} type="number" min="0" step="any" value={item.coefficient} onChange={e=>update(index,'coefficient',e.target.value)}/>
+    <input aria-label={'Activity concentration '+(index+1)} type="number" min="0" step="any" value={item.concentrationM} onChange={e=>update(index,'concentrationM',e.target.value)}/>
+    <button type="button" aria-label={'Remove '+item.name} disabled={species.length<=2} onClick={()=>setSpecies(old=>old.filter((_,i)=>i!==index))}>×</button>
+   </div>)}</div>
+   <div className="thermo-input-grid"><label className="form-label calc-field">Charge per species<span className="thermo-unit">integer or zero</span><input className="data-input" type="text" value={species.map(x=>x.charge).join(', ')} readOnly/></label><label className="form-label calc-field">Sensitivity reference Kc<span className="thermo-unit">dimensionless</span><input className="data-input" type="number" min="0" step="any" value={kc} onChange={e=>setKc(e.target.value)}/></label></div>
+   <div className="thermo-species-charge-list">{species.map((item,index)=><label key={index} className="form-label calc-field">{item.name} charge<input className="data-input" type="number" step="1" value={item.charge} onChange={e=>update(index,'charge',e.target.value)}/></label>)}</div>
+   <div className="thermo-action-row"><button type="button" className="btn btn-primary" onClick={calculate}>Calculate activities</button><label className="form-label thermo-sigfig">Significant figures<select className="analytics-select" value={figures} onChange={e=>setFigures(Number(e.target.value))}>{[3,4,5,6,7,8].map(x=><option key={x}>{x}</option>)}</select></label></div>
+   {error&&<p className="thermo-error" role="alert">{error}</p>}
+  </section>
+  <section className="card thermo-main-panel thermo-result-panel"><div className="card-kicker">ACTIVITY & SENSITIVITY RESULT</div>{result?<><h2>Activity-corrected reaction quotient</h2><div className="thermo-result-value">{formatSignificant(result.quotient,figures)} <small>Qa</small></div><div className="thermo-classification"><span>Ionic strength</span><strong>{formatSignificant(result.ionicStrengthM,figures)} mol L⁻¹</strong></div><div className="thermo-ice-table"><div className="thermo-ice-header"><span>Species</span><span>γᵢ</span><span>Activity</span><span>Charge</span></div>{result.species.map((s:any)=><div className="thermo-ice-row" key={s.name}><strong>{s.name}</strong><span>{formatSignificant(s.activityCoefficient,figures)}</span><span>{formatSignificant(s.activity,figures)}</span><span>{s.charge}</span></div>)}</div><div className="thermo-classification"><span>Local extent sensitivity · ∂ξ / ∂ln K</span><strong>{formatSignificant(sensitivity.extentDerivativePerLogK,figures)} M</strong></div><p className="thermo-footnote">{result.warning} Sensitivity is a local finite-difference estimate for the default one-reaction example, not a global uncertainty interval.</p></>:<div className="empty-state"><Activity size={18}/><strong>Ready to calculate</strong><p>Calculate ionic strength, Davies activity coefficients and an activity-based quotient.</p></div>}</section>
  </div>;
 }
