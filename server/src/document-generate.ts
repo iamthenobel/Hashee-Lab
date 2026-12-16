@@ -99,10 +99,22 @@ function makePdf(markdown:string):Buffer {
  const pages:string[]=[];let stream='',y=790;
  const pageBreak=(needed:number)=>{if(y-needed<48){pages.push(stream);stream='';y=790;}};
  const text=(value:string,size=10,font='F1',x=50,maxChars=92,lineHeight=size+5)=> {
-  const lines=wrapText(value,maxChars);for(const line of lines){pageBreak(lineHeight+4);stream+='BT /'+font+' '+size+' Tf '+x.toFixed(1)+' '+y.toFixed(1)+' Td ('+pdfEscape(line)+') Tj ET\n';y-=lineHeight;}return lines.length;
+  const source=value.replace(/\$([^$\n]+)\$/g,(_,v:string)=>mathText(v)).replace(/\\\((.*?)\\\)/g,(_,v:string)=>mathText(v));
+  const token=/(\*\*[^*]+\*\*|__[^_]+__|(?<!\*)\*[^*]+\*(?!\*)|\x60[^\x60]+\x60)/g;
+  const runs:Array<{value:string;font:string}>=[];let last=0,match:RegExpExecArray|null;
+  while((match=token.exec(source))){if(match.index>last)runs.push({value:source.slice(last,match.index),font});const raw=match[0],bold=raw.startsWith('**')||raw.startsWith('__'),code=raw.charCodeAt(0)===96;runs.push({value:raw.slice(bold||code?2:1,bold||code?-2:-1),font:bold?'F2':code?'F3':'F1'});last=token.lastIndex;}
+  if(last<source.length)runs.push({value:source.slice(last),font});
+  let cursor=x,line=0;
+  for(const run of runs){for(const word of run.value.split(/(\s+)/).filter(Boolean)){
+   const width=Math.max(size*0.28,word.length*size*(run.font==='F3'?0.60:0.51));
+   if(word.trim()&&cursor>x&&cursor+width>x+maxChars*size*0.51){pageBreak(lineHeight+4);y-=lineHeight;cursor=x;line++;}
+   if(word.trim()){pageBreak(lineHeight+4);stream+='BT /'+run.font+' '+size+' Tf '+cursor.toFixed(1)+' '+y.toFixed(1)+' Td ('+pdfEscape(word)+') Tj ET\n';cursor+=width;}
+   else cursor+=word.length*size*0.25;
+  }}
+  y-=lineHeight;return line+1;
  };
  const paragraph=(value:string,opts:{size?:number;font?:string;x?:number;maxChars?:number;leading?:number;gap?:number}={})=>{
-  text(inlinePlain(value),opts.size??10,opts.font??'F1',opts.x??50,opts.maxChars??92,opts.leading??15);y-=opts.gap??5;
+  text(value,opts.size??10,opts.font??'F1',opts.x??50,opts.maxChars??92,opts.leading??15);y-=opts.gap??5;
  };
  for(const block of parseBlocks(markdown)){
   if(block.kind==='rule'){pageBreak(18);stream+='0.6 w 50 '+y+' m 562 '+y+' l S\n';y-=18;continue;}
