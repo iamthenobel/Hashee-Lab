@@ -49,7 +49,7 @@ function isTableDivider(line: string) {
 function CodeBlock({ source, language }: { source: string; language: string }) {
   const [copied, setCopied] = useState(false);
   const [preview, setPreview] = useState(false);
-  const canPreview = /^(html?|xhtml)$/i.test(language);
+  const looksLikeHtml = /<!doctype\\s+html|<html(?:\\s|>)|<(?:head|body|main|section|article|div|header|footer|nav|h[1-6])(?:\\s|>)/i.test(source);\n  const canPreview = /^(html?|xhtml|html5|markup)(?:[-+].*)?$/i.test(language) || looksLikeHtml;
   const copyCode = async () => {
     try {
       await navigator.clipboard.writeText(source);
@@ -68,7 +68,7 @@ function CodeBlock({ source, language }: { source: string; language: string }) {
       </div>
     </header>
     <pre className="ai-code"><code>{source}</code></pre>
-    {preview && canPreview && <div className="ai-code-preview"><div className="ai-code-preview-title">Live HTML preview · sandboxed</div><iframe title="Generated HTML preview" sandbox="allow-scripts" srcDoc={source}/></div>}
+    {preview && canPreview && <div className="ai-code-preview"><div className="ai-code-preview-title">Live HTML preview · sandboxed</div><iframe title="Generated HTML preview" sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" srcDoc={source}/></div>}
   </section>;
 }
 
@@ -95,7 +95,7 @@ export function AIResponse({ content }: { content: string }) {
     const line = lines[i];
     if (!line.trim()) { i++; continue; }
     if (line.trim().startsWith('```')) {
-      const language = line.trim().slice(3).trim().toLowerCase();
+      const language = (line.trim().slice(3).trim().split(/\\s+/)[0] || '').toLowerCase();
       i++;
       const code: string[] = [];
       while (i < lines.length && !lines[i].trim().startsWith('```')) code.push(lines[i++]);
