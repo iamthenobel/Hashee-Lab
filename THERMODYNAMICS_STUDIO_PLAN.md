@@ -2,7 +2,7 @@
 
 ## Product contract
 
-A dedicated physical-chemistry workspace. Deterministic TypeScript calculation modules are the source of numerical results; the AI assistant explains supplied inputs and verified outputs but never substitutes model-generated numbers for calculations. Every result must expose units, equation, assumptions, validity checks, and intermediate values where meaningful.
+A dedicated physical-chemistry workspace. Deterministic TypeScript calculation modules are the source of numerical results. General AI conversation is provided separately in the project-wide AI Chat Room and is not embedded in this studio. Every result must expose units, equation, assumptions, validity checks, and intermediate values where meaningful.
 
 ## Phases
 
@@ -48,12 +48,13 @@ A dedicated physical-chemistry workspace. Deterministic TypeScript calculation m
 - Model comparison by concentration-space R² and RMSE, approximate rate-constant standard error, fitted-versus-observed and residual plots.
 - Fit assumptions: one reactant concentration follows one integrated rate law, first observation fixes [A]₀, and temperature/volume remain constant. Experimental time units are retained as entered; users must use consistent units.
 
-### Phase 7 — AI chemistry assistant (implemented)
-- Added a dedicated assistant workspace for thermochemistry, thermodynamics, equilibrium and kinetics.
-- Added a server-side endpoint reusing the existing OpenAI, Gemini, Groq, OpenRouter and built-in provider configuration.
-- Structured explanations, evidence-linked findings, consistency checks, limitations and next-step suggestions.
-- Added request validation, 5 requests/minute per-IP rate limiting and bounded evidence payloads.
-- AI explains supplied deterministic calculation records; it does not calculate, overwrite or replace numeric results. Users currently provide the calculation input/result records as JSON.
+### Phase 7 — Project-wide AI Chat Room (implemented)
+- Added a dedicated `/ai-chat` route and primary navigation entry, separate from all specialist calculators and studios.
+- Natural-language conversation interface with starter prompts, message history, loading/error states and responsive layout.
+- Added a general Hashee Lab chemistry assistant covering the project's chemistry tools and scientific domains.
+- Added a server-side `/api/chat` endpoint with bounded conversation history, input validation, request-size limits and rate limiting.
+- Reuses configured OpenAI-compatible, Gemini, Groq, OpenRouter and built-in provider credentials; all provider keys remain server-side.
+- Assistant distinguishes assumptions and uncertainty, asks for missing information, and does not claim access to app state that the user has not shared.
 
 ### Phase 8 — Reports, persistence and scientific QA
 - Save/load workspaces and export PDF/CSV/JSON reports.
@@ -68,7 +69,7 @@ A dedicated physical-chemistry workspace. Deterministic TypeScript calculation m
 - Preserve unrounded internal values; round only for display.
 - Validate finite values, domains, stoichiometry and solver residuals.
 - Label approximations, standard-state conventions and model limitations.
-- AI may explain calculations but may not fabricate or overwrite deterministic results.
+- AI may explain calculations but must not fabricate measurements, references, or tool results; deterministic calculators remain the numerical source of truth.
 
 ## Out of scope / duplication guard
 The existing Analytical Calculator already covers pH, dilution, solution preparation, molarity, calibration, statistics/LOD/LOQ, titration and molecular mass. The existing Reaction Laboratory covers equation balancing and reaction hypotheses. New modules must extend physical chemistry rather than clone those tools.
