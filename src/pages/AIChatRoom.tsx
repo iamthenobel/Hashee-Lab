@@ -77,6 +77,14 @@ export function AIChatRoom() {
       const prepared = await Promise.all(incoming.map(async file => {
         const data = await encodeFile(file);
         const response = await fetch('/api/chat/documents/extract', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: file.name, mimeType: file.type || 'application/octet-stream', data }) });
+        const responseType = response.headers.get('content-type') ?? '';
+        if (!responseType.includes('application/json')) {
+          const body = await response.text();
+          if (body.trimStart().startsWith('<!DOCTYPE') || body.trimStart().startsWith('<html')) {
+            throw new Error('The document extraction API is not available on the deployed backend. The latest AI Chat document changes must be deployed to Render before uploads can be processed.');
+          }
+          throw new Error('The extraction service returned an unexpected response. Check the Render deployment logs.');
+        }
         const payload = await response.json();
         if (!response.ok) throw new Error(payload?.message ?? `Could not extract text from ${file.name}.`);
         if (!payload.document || typeof payload.document.text !== 'string' || !payload.document.text.trim()) throw new Error(`No readable text could be extracted from ${file.name}.`);
