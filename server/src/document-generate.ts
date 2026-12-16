@@ -90,48 +90,6 @@ function makePdf(markdown:string):Buffer {
  let out='%PDF-1.4\n';const offsets=[0];objects.forEach((o,i)=>{offsets.push(Buffer.byteLength(out));out+=(i+1)+' 0 obj\n'+o+'\nendobj\n';});const x=Buffer.byteLength(out);out+='xref\n0 '+(objects.length+1)+'\n0000000000 65535 f \n';for(let i=1;i<offsets.length;i++)out+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';out+='trailer\n<< /Size '+(objects.length+1)+' /Root 1 0 R >>\nstartxref\n'+x+'\n%%EOF';return Buffer.from(out,'binary');
 }
 
-function pdfEscape(value: string): string {
-  return value.normalize('NFKD').replace(/[^\x20-\x7e]/g, '?').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
-}
-
-function makePdf(markdown: string): Buffer {
-  const lines = paragraphs(markdown).flatMap(paragraph => {
-    const words = paragraph.split(/\s+/);
-    const wrapped: string[] = [];
-    let current = '';
-    for (const word of words) {
-      if ((current + ' ' + word).trim().length > 88) { if (current) wrapped.push(current); current = word; }
-      else current = (current + ' ' + word).trim();
-    }
-    if (current) wrapped.push(current);
-    return [...wrapped, ''];
-  });
-  const pages: string[][] = [];
-  for (let i = 0; i < lines.length; i += 48) pages.push(lines.slice(i, i + 48));
-  if (!pages.length) pages.push(['']);
-  const objects: string[] = [];
-  const pageRefs: number[] = [];
-  objects.push('<< /Type /Catalog /Pages 2 0 R >>');
-  objects.push('<< /Type /Pages /Kids [' + pages.map((_, i) => `${4 + i * 2} 0 R`).join(' ') + '] /Count ' + pages.length + ' >>');
-  objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
-  pages.forEach((page, index) => {
-    const pageId = 4 + index * 2;
-    const streamId = pageId + 1;
-    pageRefs.push(pageId);
-    const commands = ['BT', '/F1 10 Tf', '50 790 Td', '14 TL', ...page.map(line => `(${pdfEscape(line)}) Tj T*`), 'ET'].join('\n');
-    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${streamId} 0 R >>`);
-    objects.push(`<< /Length ${Buffer.byteLength(commands)} >>\nstream\n${commands}\nendstream`);
-  });
-  let output = '%PDF-1.4\n';
-  const offsets = [0];
-  objects.forEach((object, index) => { offsets.push(Buffer.byteLength(output)); output += `${index + 1} 0 obj\n${object}\nendobj\n`; });
-  const xref = Buffer.byteLength(output);
-  output += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  for (let i = 1; i < offsets.length; i++) output += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
-  output += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
-  return Buffer.from(output, 'binary');
-}
-
 export function generateDocument(content: string, format: 'docx' | 'pdf' | 'md' | 'txt'): { buffer: Buffer; mimeType: string; extension: string } {
   if (format === 'docx') return { buffer: makeDocx(content), mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', extension: 'docx' };
   if (format === 'pdf') return { buffer: makePdf(content), mimeType: 'application/pdf', extension: 'pdf' };
