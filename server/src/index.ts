@@ -57,7 +57,7 @@ app.use((_req, res, next) => {
 });
 app.use(express.json({ limit: '32kb' }));
 
-function limitReactionAnalysis(req: express.Request, res: express.Response, next: express.NextFunction) {
+function limitAiRequests(req: express.Request, res: express.Response, next: express.NextFunction) {
   const now = Date.now();
   const key = req.ip || req.socket.remoteAddress || 'unknown';
   const current = aiRequestWindows.get(key);
@@ -65,7 +65,7 @@ function limitReactionAnalysis(req: express.Request, res: express.Response, next
     aiRequestWindows.set(key, { count: 1, expiresAt: now + 60_000 });
   } else if (current.count >= 10) {
     res.setHeader('Retry-After', String(Math.max(1, Math.ceil((current.expiresAt - now) / 1000))));
-    return res.status(429).json({ message: 'Too many reaction-analysis requests. Wait a minute and try again.' });
+    return res.status(429).json({ message: 'Too many AI requests. Wait a minute and try again.' });
   } else {
     current.count++;
   }
@@ -248,7 +248,7 @@ app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, async (req, res
 
 
 
-app.post('/api/chat', limitReactionAnalysis, async (req, res) => {
+app.post('/api/chat', limitAiRequests, async (req, res) => {
   const raw = req.body?.messages;
   if (!Array.isArray(raw) || raw.length < 1 || raw.length > 20) {
     return res.status(400).json({ message: 'Send between 1 and 20 chat messages.' });
@@ -263,7 +263,7 @@ app.post('/api/chat', limitReactionAnalysis, async (req, res) => {
   catch (error) { return res.status(502).json({ message: error instanceof Error ? error.message : 'AI chat failed.' }); }
 });
 
-app.post('/api/reactions/analyze', limitReactionAnalysis, async (req, res) => {
+app.post('/api/reactions/analyze', limitAiRequests, async (req, res) => {
   const reactants = String(req.body?.reactants ?? '').trim();
   const conditions = String(req.body?.conditions ?? '').trim();
   if (!reactants) return res.status(400).json({ message: 'Enter at least one reactant or reaction context.' });
