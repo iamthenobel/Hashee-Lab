@@ -14,9 +14,13 @@ function extractText(payload: any): string {
 }
 
 export async function chatWithAssistant(messages: ChatMessage[], images: ChatImage[] = []): Promise<{ reply: string; provider: string }> {
+  const latestUserMessage = [...messages].reverse().find(message => message.role === 'user')?.content ?? '';
+  const codeTask = /\b(code|program|script|html|css|javascript|typescript|python|sql|webpage|website|component|function|class|algorithm)\b/i.test(latestUserMessage) && /\b(write|generate|create|build|make|implement|code|develop|debug|fix)\b/i.test(latestUserMessage);
+  const maxOutputTokens = codeTask ? 8192 : 1800;
   const system = [
     'You are Hashee AI, the general chemistry assistant for Hashee Lab.',
-    'Help with chemistry concepts, periodic trends, compounds, molecular structures, formula calculations, analytical chemistry, symmetry, reaction balancing and interpretation, spectroscopy, thermodynamics, equilibrium, and kinetics.',
+    'Help with chemistry concepts, periodic trends, compounds, molecular structures, formula calculations, analytical chemistry, symmetry, reaction balancing and interpretation, spectroscopy, thermodynamics, equilibrium, and kinetics. Also act as a capable general-purpose programming assistant when asked to write or analyze code.',
+    'For code-generation requests, produce a complete, runnable solution that satisfies every stated requirement. Do not omit sections, use ellipses, write placeholders such as "rest of code here", or silently truncate files. For HTML requests, provide a complete HTML document with all necessary CSS and JavaScript included unless the user explicitly requests separate files. State any assumptions and dependencies. If the requested solution is too large for one response, clearly split it into numbered parts and identify exactly where each part continues.',
     'Format responses as clean GitHub-flavored Markdown: use meaningful headings and subheadings, short paragraphs, bold emphasis, ordered or unordered lists, and tables for comparisons. Avoid giant unwrapped lines and unnecessarily wide tables.',
     'Render mathematics with LaTeX delimiters: use \\( ... \\) inline and \\[ ... \\] for display equations. Use fenced code blocks with an appropriate language tag for code or structured data. Do not emit raw HTML.',
     'Always format chemical formulae, reaction equations, ionic charges, oxidation states, isotopes, and scientific subscripts/superscripts with LaTeX inside math delimiters (for example \\(\\mathrm{S_N2}\\), \\(\\mathrm{H_2O}\\), \\(\\mathrm{SO_4^{2-}}\\), and display-mode reaction equations). Never leave literal <sub> or <sup> tags in the response. Keep equations on their own display-math block when they are central to the explanation.',
@@ -47,19 +51,19 @@ export async function chatWithAssistant(messages: ChatMessage[], images: ChatIma
         ? await fetch(`${provider.endpoint}/models/${selectedModel}:generateContent`, {
             method: 'POST',
             headers: { 'content-type': 'application/json', 'x-goog-api-key': provider.key },
-            body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: messages.map((message, index) => ({ role: message.role === 'assistant' ? 'model' : 'user', parts: [{ text: message.content }, ...(images.length && index === messages.length - 1 ? images.map(image => ({ inlineData: { mimeType: image.mimeType, data: image.data } })) : [])] })), generationConfig: { temperature: 0.25, maxOutputTokens: 1800 } }),
-            signal: AbortSignal.timeout(30000)
+            body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: messages.map((message, index) => ({ role: message.role === 'assistant' ? 'model' : 'user', parts: [{ text: message.content }, ...(images.length && index === messages.length - 1 ? images.map(image => ({ inlineData: { mimeType: image.mimeType, data: image.data } })) : [])] })), generationConfig: { temperature: 0.2, maxOutputTokens } }),
+            signal: AbortSignal.timeout(90000)
           })
         : await fetch(provider.endpoint, {
             method: 'POST',
             headers: { 'content-type': 'application/json', authorization: `Bearer ${provider.key}` },
-            body: JSON.stringify({ model: selectedModel, messages: [{ role: 'system', content: system }, ...messages.map((message, index) => images.length && index === messages.length - 1 ? { role: message.role, content: [{ type: 'text', text: message.content }, ...images.map(image => ({ type: 'image_url', image_url: { url: `data:${image.mimeType};base64,${image.data}` } }))] } : message)], max_tokens: 1800, temperature: 0.25 }),
+            body: JSON.stringify({ model: selectedModel, messages: [{ role: 'system', content: system }, ...messages.map((message, index) => images.length && index === messages.length - 1 ? { role: message.role, content: [{ type: 'text', text: message.content }, ...images.map(image => ({ type: 'image_url', image_url: { url: `data:${image.mimeType};base64,${image.data}` } }))] } : message)], max_tokens: maxOutputTokens, temperature: 0.2 }),
             signal: AbortSignal.timeout(30000)
           });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const reply = extractText(await response.json()).trim();
       if (!reply) throw new Error('AI provider returned an empty response.');
-      return { reply: reply.slice(0, 9000), provider: provider.name };
+      return { reply: reply.slice(0, 40000), provider: provider.name };
     } catch (error) {
       failures.push(`${provider.name}: ${error instanceof Error ? error.message.slice(0, 100) : 'request failed'}`);
     }
