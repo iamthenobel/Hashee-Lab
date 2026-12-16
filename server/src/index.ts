@@ -274,8 +274,8 @@ app.post('/api/chat', limitAiRequests, async (req, res) => {
   const images: ChatImage[] = [];
   let totalImageBytes = 0;
   for (const item of rawImages ?? []) {
-    if (!item || typeof item.name !== 'string' || !item.name.trim() || item.name.length > 240 || !['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(item.mimeType) || typeof item.data !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(item.data)) {
-      return res.status(400).json({ message: 'An image attachment is malformed. Use PNG, JPEG, WEBP or GIF images.' });
+    if (!item || typeof item.name !== 'string' || !item.name.trim() || item.name.length > 240 || !['image/png', 'image/jpeg', 'image/webp'].includes(item.mimeType) || typeof item.data !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(item.data)) {
+      return res.status(400).json({ message: 'An image attachment is malformed. Use PNG, JPEG or WEBP images.' });
     }
     const bytes = Buffer.from(item.data, 'base64');
     if (!bytes.length || bytes.length > 4 * 1024 * 1024 || bytes.toString('base64') !== item.data) return res.status(413).json({ message: 'Each image must be a valid file up to 4 MB.' });
@@ -286,9 +286,7 @@ app.post('/api/chat', limitAiRequests, async (req, res) => {
       ? bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))
       : mimeType === 'image/jpeg'
         ? bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
-        : mimeType === 'image/webp'
-          ? bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP'
-          : bytes.toString('ascii', 0, 6) === 'GIF87a' || bytes.toString('ascii', 0, 6) === 'GIF89a';
+        : bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
     if (!signatureValid) return res.status(400).json({ message: `The file content does not match the declared image type for ${item.name}.` });
     images.push({ name: item.name, mimeType, data: item.data });
   }
