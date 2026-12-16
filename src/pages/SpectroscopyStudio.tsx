@@ -211,7 +211,7 @@ export function SpectroscopyStudio() {
   const [referenceTolerance, setReferenceTolerance] = useState('10');
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');
-  const [aiAdvice, setAiAdvice] = useState<SpectroscopyAdvice | null>(null);
+  const [aiAdvice, setAiAdvice] = useState<{ advice: SpectroscopyAdvice; evidenceKey: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const points = useMemo(() => parseSpectrum(raw), [raw]);
   const processedPoints = useMemo(() => processSpectrum(points, baseline, smoothing, normalization), [points, baseline, smoothing, normalization]);
@@ -249,6 +249,8 @@ export function SpectroscopyStudio() {
     return uvConcentration.trim() !== '' && Number.isFinite(concentration) && concentration >= 0 ? { value: epsilon * path * concentration, unit: 'absorbance units', equation: 'A = ε × l × c' } : null;
   }, [uvMode, uvAbsorbance, uvEpsilon, uvPath, uvConcentration]);
   const xUnit = technique === 'FTIR' ? 'cm⁻¹' : technique.includes('NMR') ? 'ppm' : technique === 'UV-Vis' ? 'nm' : 'm/z';
+  const aiEvidenceKey = JSON.stringify({ technique, peaks: peaks.slice(0, 80).map(peak => ({ x: peak.x, y: peak.y, kind: peak.kind, assignment: assignments[peak.index] ?? '' })), referenceLabel, referencePositions, referenceTolerance, baseline, smoothing, normalization, uvResult });
+  const currentAiAdvice = aiAdvice?.evidenceKey === aiEvidenceKey ? aiAdvice.advice : null;
   async function requestAiInterpretation() {
     if (!peaks.length) return;
     if (referencePositions.length && (!Number.isFinite(Number(referenceTolerance)) || Number(referenceTolerance) <= 0)) { setAiError('Reference tolerance must be a positive number.'); return; }
@@ -265,7 +267,7 @@ export function SpectroscopyStudio() {
         ruleBasedHints: ruleBasedHints.slice(0, 40),
         processing: [baseline === 'linear' ? 'Linear endpoint baseline subtraction' : 'No baseline correction', smoothing > 1 ? `Moving-average smoothing (${smoothing} points)` : 'No smoothing', normalization === 'none' ? 'No normalization' : normalization === 'max' ? 'Maximum-absolute normalization' : 'Min–max normalization']
       });
-      setAiAdvice(advice);
+      setAiAdvice({ advice, evidenceKey: aiEvidenceKey });
     } catch (cause) { setAiError(cause instanceof Error ? cause.message : 'AI interpretation failed.'); }
     finally { setAiLoading(false); }
   }
@@ -365,13 +367,13 @@ export function SpectroscopyStudio() {
       </div>}
       <div className="spectroscopy-ai-action"><button className="primary-button" onClick={() => void requestAiInterpretation()} disabled={aiLoading || peaks.length === 0 || (referencePositions.length > 0 && (!Number.isFinite(Number(referenceTolerance)) || Number(referenceTolerance) <= 0))}>{aiLoading ? 'Analyzing evidence…' : 'Analyze with AI'}</button><span>Server-side provider · API keys remain on the backend</span></div>
       {aiError && <p className="spectroscopy-error" role="alert">{aiError}</p>}
-      {aiAdvice && <div className="spectroscopy-ai-result">
-        <div className="spectroscopy-ai-summary"><span className="section-eyebrow">AI SUMMARY · {aiAdvice.provider}</span><p>{aiAdvice.summary}</p></div>
+      {currentAiAdvice && <div className="spectroscopy-ai-result">
+        <div className="spectroscopy-ai-summary"><span className="section-eyebrow">AI SUMMARY · {currentAiAdvice.provider}</span><p>{currentAiAdvice.summary}</p></div>
         <div className="spectroscopy-ai-observations"><strong>Evidence-linked observations</strong>
-          {aiAdvice.observations.length ? aiAdvice.observations.map((item,index) => <article key={index}><div><strong>{item.claim}</strong><span className={`spectroscopy-confidence confidence-${item.confidence}`}>{item.confidence} confidence</span></div><p>{item.evidence}</p></article>) : <p>No supported observations were returned.</p>}
+          {currentAiAdvice.observations.length ? aiAdvice.observations.map((item,index) => <article key={index}><div><strong>{item.claim}</strong><span className={`spectroscopy-confidence confidence-${item.confidence}`}>{item.confidence} confidence</span></div><p>{item.evidence}</p></article>) : <p>No supported observations were returned.</p>}
         </div>
-        {aiAdvice.nextSteps.length > 0 && <div className="spectroscopy-ai-list"><strong>Recommended next steps</strong><ul>{aiAdvice.nextSteps.map((item,index) => <li key={index}>{item}</li>)}</ul></div>}
-        {aiAdvice.limitations.length > 0 && <div className="spectroscopy-ai-list"><strong>Limitations</strong><ul>{aiAdvice.limitations.map((item,index) => <li key={index}>{item}</li>)}</ul></div>}
+        {currentAiAdvice.nextSteps.length > 0 && <div className="spectroscopy-ai-list"><strong>Recommended next steps</strong><ul>{aiAdvice.nextSteps.map((item,index) => <li key={index}>{item}</li>)}</ul></div>}
+        {currentAiAdvice.limitations.length > 0 && <div className="spectroscopy-ai-list"><strong>Limitations</strong><ul>{aiAdvice.limitations.map((item,index) => <li key={index}>{item}</li>)}</ul></div>}
       </div>}
     </section>}
     <section className="card spectroscopy-roadmap"><span className="section-eyebrow">IMPLEMENTATION ROADMAP</span><h2>Development progress</h2><div className="spectroscopy-progress"><div><span style={{width:'87.5%'}}/></div><strong>7 / 8 segments · 87.5%</strong></div><ol><li className="done">Workspace and data intake</li><li className="done">Interactive spectrum visualization</li><li className="done">Peak detection and annotations</li><li className="done">Signal processing tools</li><li className="done">FTIR and UV-Vis interpretation</li><li className="done">NMR analysis</li><li className="done">Reference matching and AI assistant</li><li>Reports, persistence and QA</li></ol></section>
