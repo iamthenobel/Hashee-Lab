@@ -9,11 +9,11 @@ import { calculateReactionGibbsEnergyFromQuotient, calculateReactionQuotient, co
 import { analyzeEquilibriumSensitivity, calculateActivityReactionQuotient, simulateEquilibriumPerturbation, solveWeakAcidEquilibrium, type ChargedSpecies } from '../chemistry/equilibrium-advanced';
 import { calculateArrheniusRateConstant, calculateIntegratedRateLaw, fitReactionOrder, type ReactionOrder, type KineticPoint } from '../chemistry/kinetics';
 
-type Topic = 'overview' | 'thermochemistry' | 'thermodynamics' | 'equilibrium' | 'kinetics';
+type Topic = 'overview' | 'thermochemistry' | 'thermodynamics' | 'equilibrium' | 'kinetics' | 'assistant';
 type Mode = 'sample' | 'calorimeter' | 'formation' | 'hess';
 const topics: Array<{id:Topic;label:string;icon:typeof Flame}> = [
  {id:'overview',label:'Overview',icon:BookOpen},{id:'thermochemistry',label:'Thermochemistry',icon:Flame},
- {id:'thermodynamics',label:'Thermodynamics',icon:Activity},{id:'equilibrium',label:'Equilibrium',icon:Scale},{id:'kinetics',label:'Kinetics',icon:Gauge}
+ {id:'thermodynamics',label:'Thermodynamics',icon:Activity},{id:'equilibrium',label:'Equilibrium',icon:Scale},{id:'kinetics',label:'Kinetics',icon:Gauge},{id:'assistant',label:'AI assistant',icon:BookOpen}
 ];
 const defaults = {mass:'100',cp:'4.184',ti:'20',tf:'25',calorimeter:'500',solutionMass:'100',solutionCp:'4.184',moles:'0.1',reactantH:'-393.5',productH1:'-527.6',hess1:'50',hess2:'20',hess3:'-10',multiplier1:'1',multiplier2:'-1',multiplier3:'2'};
 type Fields = typeof defaults;
@@ -62,7 +62,7 @@ export function ThermodynamicsStudio() {
     {error&&<p className="thermo-error" role="alert">{error}</p>}
    </section>
    <section className="card thermo-main-panel thermo-result-panel"><div className="card-kicker">CALCULATION RESULT</div>{result?<><h2>{result.title}</h2><div className="thermo-result-value">{formatSignificant(result.value,figures)} <small>{result.unit}</small></div><MathEquation expression={result.equation} label="Thermochemistry equation"/><div className="thermo-steps">{result.steps.map((s,i)=><p key={i}><b>{i+1}.</b> {s}</p>)}</div>{result.heatJ!==undefined&&<p className="thermo-footnote">Unrounded heat: {result.heatJ} J</p>}<div className="thermo-diagram"><div className="card-kicker">ENTHALPY PROFILE · SCHEMATIC</div><svg viewBox="0 0 320 120" role="img" aria-label={value<0?'Exothermic profile':'Endothermic profile'}><path d={`M28 ${levels.start} H112 L208 ${levels.end} H292`} fill="none" stroke="var(--accent)" strokeWidth="3"/><path d="M28 12 V100 H300" fill="none" stroke="var(--muted)"/><text x="30" y={levels.start-8} fill="var(--text)" fontSize="9">Reactants</text><text x="208" y={levels.end-8} fill="var(--text)" fontSize="9">Products</text><text x="28" y="114" fill="var(--muted)" fontSize="9">Reaction coordinate</text></svg><p>{value<0?'Exothermic: products lower in enthalpy.':'Endothermic: products higher in enthalpy.'} Schematic, not to scale.</p></div></>:<div className="empty-state"><Thermometer size={18}/><strong>Ready to calculate</strong><p>Enter measured quantities to obtain a result and derivation.</p></div>}</section>
-  </div>:topic==='thermodynamics'?<ThermodynamicsPanel />:topic==='equilibrium'?<EquilibriumPanel />:topic==='kinetics'?<KineticsPanel />:<section className="card thermo-main-panel"><div className="card-kicker">{active.label.toUpperCase()}</div><h2>{active.label}</h2><p className="thermo-module-note">{topic==='overview'?'Thermochemistry, thermodynamic state functions and equilibrium solvers are available. Select a module to begin.':'This domain will be implemented in a later phase; no calculator is exposed here yet.'}</p></section>}
+  </div>:topic==='thermodynamics'?<ThermodynamicsPanel />:topic==='equilibrium'?<EquilibriumPanel />:topic==='kinetics'?<KineticsPanel />:topic==='assistant'?<ThermodynamicsAssistantPanel />:<section className="card thermo-main-panel"><div className="card-kicker">{active.label.toUpperCase()}</div><h2>{active.label}</h2><p className="thermo-module-note">{topic==='overview'?'Thermochemistry, thermodynamic state functions and equilibrium solvers are available. Select a module to begin.':'This domain will be implemented in a later phase; no calculator is exposed here yet.'}</p></section>}
   <aside className="card thermo-constants-panel"><div className="card-kicker">FUNDAMENTAL CONSTANTS</div><div className="thermo-constant"><div><span>Gas constant, R</span><small>J mol⁻¹ K⁻¹</small></div><strong>{PHYSICAL_CONSTANTS.gasConstant.toFixed(6)}</strong></div><div className="thermo-constant"><div><span>Faraday constant, F</span><small>C mol⁻¹</small></div><strong>{PHYSICAL_CONSTANTS.faradayConstant.toFixed(2)}</strong></div><div className="thermo-constant"><div><span>Avogadro constant, Nₐ</span><small>mol⁻¹</small></div><strong>{PHYSICAL_CONSTANTS.avogadroConstant.toExponential(5)}</strong></div><div className="thermo-constant"><div><span>Standard pressure, p°</span><small>Pa</small></div><strong>{PHYSICAL_CONSTANTS.standardPressure.toLocaleString('en-US')}</strong></div></aside>
   <section className="card thermo-conventions-panel"><div className="card-kicker">SCIENTIFIC CONVENTIONS</div><div className="thermo-convention"><Thermometer size={15}/><span>Temperature differences have the same numerical value in K and °C.</span></div><div className="thermo-convention"><Waves size={15}/><span>Heat into the defined system is positive; heat released is negative.</span></div><div className="thermo-convention"><Atom size={15}/><span>Display rounding does not change calculation precision.</span></div></section>
  </section></>;
@@ -360,5 +360,66 @@ function KineticsPanel() {
    </div>
    <p className="thermo-footnote">{fitResult.assumptions.join(' ') } Standard error is a local one-parameter approximation; it does not include uncertainty in the measured concentrations or [A]₀.</p>
   </section>}
+ </div>;
+}
+
+
+type AssistantDomain = 'thermochemistry' | 'thermodynamics' | 'equilibrium' | 'kinetics';
+type AssistantResponse = {
+ explanation:string;
+ findings:Array<{title:string;detail:string;evidence:string;severity:'info'|'caution'|'warning'}>;
+ checks:string[];
+ nextSteps:string[];
+ limitations:string[];
+ provider:string;
+};
+function ThermodynamicsAssistantPanel() {
+ const [domain,setDomain]=useState<AssistantDomain>('thermochemistry');
+ const [question,setQuestion]=useState('Explain the calculation, verify its assumptions and identify any dimensional or sign-convention issues.');
+ const [inputs,setInputs]=useState('{"mass_g":100,"specific_heat_J_g_K":4.184,"initial_temperature_C":20,"final_temperature_C":25}');
+ const [result,setResult]=useState('{"heat_J":2092,"heat_kJ":2.092,"equation":"q = mcΔT"}');
+ const [assumptions,setAssumptions]=useState('Heat capacity is constant over the temperature interval.\nThe sample is the defined system.');
+ const [answer,setAnswer]=useState<AssistantResponse|null>(null);
+ const [error,setError]=useState('');
+ const [loading,setLoading]=useState(false);
+ const analyze=async()=>{
+  setLoading(true);setError('');setAnswer(null);
+  try{
+   let parsedInputs:Record<string,unknown>,parsedResult:Record<string,unknown>;
+   try{parsedInputs=JSON.parse(inputs);if(!parsedInputs||typeof parsedInputs!=='object'||Array.isArray(parsedInputs))throw new Error();}catch{throw new Error('Inputs must be a valid JSON object.');}
+   try{parsedResult=JSON.parse(result);if(!parsedResult||typeof parsedResult!=='object'||Array.isArray(parsedResult))throw new Error();}catch{throw new Error('Calculation result must be a valid JSON object.');}
+   const response=await fetch('/api/thermodynamics/analyze',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({domain,question,inputs:parsedInputs,result:parsedResult,assumptions:assumptions.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),method:'User-supplied deterministic calculation record'})});
+   const payload=await response.json();
+   if(!response.ok)throw new Error(payload?.message??'AI analysis request failed.');
+   setAnswer(payload as AssistantResponse);
+  }catch(e){setError(e instanceof Error?e.message:'Unable to analyze the calculation.');}
+  finally{setLoading(false);}
+ };
+ return <div className="thermo-ai-layout">
+  <section className="card thermo-main-panel">
+   <div className="card-kicker">EVIDENCE-GROUNDED CHEMISTRY ASSISTANT</div>
+   <h2>Interpret a verified calculation</h2>
+   <p className="thermo-module-note">Provide the inputs and output from a Hashee Lab calculator. The assistant explains the supplied record, checks assumptions and flags issues; it does not calculate or replace numerical results. API keys remain on the server.</p>
+   <label className="form-label calc-field">Calculation domain<select className="analytics-select" value={domain} onChange={e=>setDomain(e.target.value as AssistantDomain)}><option value="thermochemistry">Thermochemistry</option><option value="thermodynamics">Thermodynamics</option><option value="equilibrium">Chemical equilibrium</option><option value="kinetics">Chemical kinetics</option></select></label>
+   <label className="form-label calc-field thermo-ai-question">Question<textarea className="data-input" rows={3} value={question} onChange={e=>setQuestion(e.target.value)} maxLength={1200}/></label>
+   <div className="thermo-ai-json-grid">
+    <label className="form-label calc-field">Calculation inputs · JSON<textarea className="data-input thermo-ai-json" rows={7} value={inputs} onChange={e=>setInputs(e.target.value)} spellCheck={false}/></label>
+    <label className="form-label calc-field">Deterministic result · JSON<textarea className="data-input thermo-ai-json" rows={7} value={result} onChange={e=>setResult(e.target.value)} spellCheck={false}/></label>
+   </div>
+   <label className="form-label calc-field">Assumptions · one per line<textarea className="data-input thermo-ai-question" rows={3} value={assumptions} onChange={e=>setAssumptions(e.target.value)}/></label>
+   <div className="thermo-action-row"><button type="button" className="btn btn-primary" onClick={analyze} disabled={loading||!question.trim()}>{loading?'Analyzing…':'Analyze evidence'}</button><span className="thermo-ai-provider-note">Server-side AI · evidence only</span></div>
+   {error&&<p className="thermo-error" role="alert">{error}</p>}
+  </section>
+  <section className="card thermo-main-panel thermo-ai-output">
+   <div className="card-kicker">INTERPRETATION</div>
+   {answer?<>
+    <h2>Scientific explanation</h2><p className="thermo-ai-explanation">{answer.explanation}</p>
+    {answer.findings.length>0&&<div className="thermo-ai-findings"><strong>Findings</strong>{answer.findings.map((item,i)=><article key={i}><div><b>{item.title}</b><span className={'thermo-ai-severity severity-'+item.severity}>{item.severity}</span></div><p>{item.detail}</p><small>Evidence: {item.evidence}</small></article>)}</div>}
+    {answer.checks.length>0&&<div className="thermo-ai-list"><strong>Consistency checks</strong><ul>{answer.checks.map((x,i)=><li key={i}>{x}</li>)}</ul></div>}
+    {answer.nextSteps.length>0&&<div className="thermo-ai-list"><strong>Suggested next steps</strong><ul>{answer.nextSteps.map((x,i)=><li key={i}>{x}</li>)}</ul></div>}
+    {answer.limitations.length>0&&<div className="thermo-ai-list"><strong>Limitations</strong><ul>{answer.limitations.map((x,i)=><li key={i}>{x}</li>)}</ul></div>}
+    <p className="thermo-footnote">Provider: {answer.provider}. AI interpretation is advisory; deterministic calculator outputs remain authoritative.</p>
+   </>:<div className="empty-state"><BookOpen size={18}/><strong>Awaiting calculation evidence</strong><p>Submit the input and result records to receive an evidence-linked explanation and assumption review.</p></div>}
+  </section>
  </div>;
 }
