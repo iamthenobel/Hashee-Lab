@@ -570,6 +570,3 @@
 .ai-chat-generated-item a,.ai-chat-generated-document a{color:var(--accent);font-size:10px;text-decoration:none}
 .ai-chat-generated-document{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);font-size:11px}
 .ai-chat-generated-document>span{display:grid;flex:1;min-width:0;overflow-wrap:anywhere}
-.ai-chat-format-select{min-height:44px;max-width:90px;padding:0 6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:10px 'IBM Plex Mono',monospace}
-.ai-chat-generate-button:disabled,.ai-chat-format-select:disabled{opacity:.45;cursor:not-allowed}
-@media(max-width:720px){.ai-chat-format-select{min-height:42px;max-width:72px;font-size:9px}.ai-chat-generate-button{padding:0 8px}.ai-chat-generate-button span{display:none}}
