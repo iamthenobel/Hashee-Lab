@@ -97,7 +97,7 @@ function wrapText(value:string,maxChars:number):string[] {
 }
 function makePdf(markdown:string):Buffer {
  const pages:string[]=[];let stream='',y=790;
- const pageBreak=(needed:number)=>{if(y-needed<48){pages.push(stream);stream='';y=790;}};
+ const pageBreak=(needed:number)=>{if(y-needed<48){pages.push(stream);stream='';y=790;return true;}return false;};
  const text=(value:string,size=10,font='F1',x=50,maxChars=92,lineHeight=size+5)=> {
   const source=value.replace(/\$([^$\n]+)\$/g,(_,v:string)=>mathText(v)).replace(/\\\((.*?)\\\)/g,(_,v:string)=>mathText(v));
   const token=/(\*\*[^*]+\*\*|__[^_]+__|(?<!\*)\*[^*]+\*(?!\*)|\x60[^\x60]+\x60)/g;
@@ -107,8 +107,9 @@ function makePdf(markdown:string):Buffer {
   let cursor=x,line=0;
   for(const run of runs){for(const word of run.value.split(/(\s+)/).filter(Boolean)){
    const width=Math.max(size*0.28,word.length*size*(run.font==='F3'?0.60:0.51));
+   if(word.trim()&&pageBreak(lineHeight+4)){cursor=x;line++;}
    if(word.trim()&&cursor>x&&cursor+width>x+maxChars*size*0.51){pageBreak(lineHeight+4);y-=lineHeight;cursor=x;line++;}
-   if(word.trim()){pageBreak(lineHeight+4);stream+='BT /'+run.font+' '+size+' Tf '+cursor.toFixed(1)+' '+y.toFixed(1)+' Td ('+pdfEscape(word)+') Tj ET\n';cursor+=width;}
+   if(word.trim()){stream+='BT /'+run.font+' '+size+' Tf '+cursor.toFixed(1)+' '+y.toFixed(1)+' Td ('+pdfEscape(word)+') Tj ET\n';cursor+=width;}
    else cursor+=word.length*size*0.25;
   }}
   y-=lineHeight;return line+1;
