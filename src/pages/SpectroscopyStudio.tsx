@@ -2,6 +2,8 @@ import { useMemo, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import { Activity, BarChart3, FileUp, FlaskConical, Info, Upload, X, ZoomIn, ZoomOut, RotateCcw, ChevronLeft, ChevronRight } from 'lucide-react';
 import { PageHeader } from '../components/layout/AppShell';
+import { analyzeSpectrum } from '../api';
+import type { SpectroscopyAdvice } from '../api';
 
 type Technique = 'FTIR' | 'UV-Vis' | '¹H NMR' | '¹³C NMR' | 'Mass spectrometry';
 type Point = { x: number; y: number };
@@ -88,6 +90,9 @@ function integrateNMRRegion(points: Point[], start: number, end: number): number
 }
 
 const techniques: Technique[] = ['FTIR', 'UV-Vis', '¹H NMR', '¹³C NMR', 'Mass spectrometry'];
+function parseReferencePositions(value: string): number[] {
+  return value.split(/[,;\\s]+/).map(item => Number(item.trim())).filter(value => Number.isFinite(value));
+}
 function parseSpectrum(text: string): Point[] {
   return text.replace(/^\uFEFF/, '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).flatMap(line => {
     const cells = line.split(/[;,\t ]+/);
@@ -201,6 +206,12 @@ export function SpectroscopyStudio() {
   const [uvConcentration, setUvConcentration] = useState('0.0000433');
   const [nmrRegionStart, setNmrRegionStart] = useState('0.5');
   const [nmrRegionEnd, setNmrRegionEnd] = useState('2.0');
+  const [referenceLabel, setReferenceLabel] = useState('');
+  const [referencePeaksText, setReferencePeaksText] = useState('');
+  const [referenceTolerance, setReferenceTolerance] = useState('10');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState('');
+  const [aiAdvice, setAiAdvice] = useState<SpectroscopyAdvice | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const points = useMemo(() => parseSpectrum(raw), [raw]);
   const processedPoints = useMemo(() => processSpectrum(points, baseline, smoothing, normalization), [points, baseline, smoothing, normalization]);
@@ -210,6 +221,19 @@ export function SpectroscopyStudio() {
   const isNMR = technique === '¹H NMR' || technique === '¹³C NMR';
   const isCarbonNMR = technique === '¹³C NMR';
   const nmrAssignments = useMemo(() => findNMRAssignments(peaks, isCarbonNMR), [peaks, isCarbonNMR]);
+  const referencePositions = useMemo(() => parseReferencePositions(referencePeaksText), [referencePeaksText]);
+  const referenceMatches = useMemo(() => {
+    const used = new Set<number>();
+    const tolerance = Number(referenceTolerance);
+    if (!Number.isFinite(tolerance) || tolerance <= 0) return [];
+    return referencePositions.map(referenceX => {
+      let best: Peak | undefined;
+      for (const peak of peaks) if (!used.has(peak.index) && (!best || Math.abs(peak.x - referenceX) < Math.abs(best.x - referenceX))) best = peak;
+      if (!best || Math.abs(best.x - referenceX) > tolerance) return { referenceX, observedX: null, delta: null };
+      used.add(best.index);
+      return { referenceX, observedX: best.x, delta: best.x - referenceX };
+    });
+  }, [referencePositions, peaks, referenceTolerance]);
   const nmrIntegral = useMemo(() => {
     const start = Number(nmrRegionStart), end = Number(nmrRegionEnd);
     return nmrRegionStart.trim() && nmrRegionEnd.trim() && Number.isFinite(start) && Number.isFinite(end) && end !== start ? integrateNMRRegion(processedPoints, start, end) : null;
@@ -225,6 +249,26 @@ export function SpectroscopyStudio() {
     return uvConcentration.trim() !== '' && Number.isFinite(concentration) && concentration >= 0 ? { value: epsilon * path * concentration, unit: 'absorbance units', equation: 'A = ε × l × c' } : null;
   }, [uvMode, uvAbsorbance, uvEpsilon, uvPath, uvConcentration]);
   const xUnit = technique === 'FTIR' ? 'cm⁻¹' : technique.includes('NMR') ? 'ppm' : technique === 'UV-Vis' ? 'nm' : 'm/z';
+  async function requestAiInterpretation() {
+    if (!peaks.length) return;
+    setAiLoading(true); setAiError('');
+    try {
+      const ruleBasedHints = technique === 'FTIR'
+        ? ftirAssignments.map(({band,feature}) => `${band.label}: observed ${feature.x.toFixed(2)} ${xUnit}; ${band.note}`)
+        : isNMR ? nmrAssignments.map(({band,feature}) => `${band.label}: observed ${feature.x.toFixed(3)} ppm; ${band.note}`)
+        : technique === 'UV-Vis' && uvResult ? [`Beer–Lambert calculation: ${uvResult.equation}; result ${uvResult.value} ${uvResult.unit}`] : [];
+      const matches = referenceMatches.filter(match => match.observedX !== null && match.delta !== null).map(match => ({ referenceX: match.referenceX, observedX: match.observedX as number, delta: match.delta as number }));
+      const advice = await analyzeSpectrum({
+        technique, xUnit,
+        peaks: peaks.slice(0, 80).map(peak => ({ x: peak.x, y: peak.y, kind: peak.kind, assignment: assignments[peak.index] ?? '' })),
+        ...(referencePositions.length ? { reference: { label: referenceLabel.trim() || 'User-supplied reference', tolerance: Number(referenceTolerance), matches } } : {}),
+        ruleBasedHints,
+        processing: [baseline === 'linear' ? 'Linear endpoint baseline subtraction' : 'No baseline correction', smoothing > 1 ? `Moving-average smoothing (${smoothing} points)` : 'No smoothing', normalization === 'none' ? 'No normalization' : normalization === 'max' ? 'Maximum-absolute normalization' : 'Min–max normalization']
+      });
+      setAiAdvice(advice);
+    } catch (cause) { setAiError(cause instanceof Error ? cause.message : 'AI interpretation failed.'); }
+    finally { setAiLoading(false); }
+  }
   async function importFile(file?: File) {
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) { setError('File exceeds the 10 MB limit.'); return; }
@@ -236,7 +280,7 @@ export function SpectroscopyStudio() {
   }
   function clear() { setRaw(''); setFileName(''); setError(''); if (fileRef.current) fileRef.current.value = ''; }
   return <div className="spectroscopy-page">
-    <PageHeader eyebrow="ANALYTICAL WORKSPACE" title="Spectroscopy Studio" description="Import experimental spectra, inspect numerical data and prepare it for analysis." action={<span className="spectroscopy-status"><i/> PHASE 6 · NMR ANALYSISATION</span>} />
+    <PageHeader eyebrow="ANALYTICAL WORKSPACE" title="Spectroscopy Studio" description="Import experimental spectra, inspect numerical data and prepare it for analysis." action={<span className="spectroscopy-status"><i/> PHASE 7 · REFERENCE + AI</span>} />
     <div className="spectroscopy-techniques" role="tablist" aria-label="Spectroscopy technique">{techniques.map(t => <button key={t} role="tab" aria-selected={technique === t} className={technique === t ? 'active' : ''} onClick={() => setTechnique(t)}>{t}</button>)}</div>
     <div className="spectroscopy-intro card"><Activity size={20}/><div><strong>{technique} workspace</strong><p>{technique === 'FTIR' ? 'Infrared wavenumber and signal intensity.' : technique === 'UV-Vis' ? 'Absorbance or transmittance against wavelength.' : technique.includes('NMR') ? 'Chemical-shift data for NMR analysis.' : 'Mass-to-charge ratio against ion intensity.'}</p></div></div>
     <div className="spectroscopy-grid">
@@ -306,6 +350,30 @@ export function SpectroscopyStudio() {
       <p className="spectroscopy-note">This is a calculation, not a calibration curve. Quantitative use requires a validated ε or calibration standards, suitable blank correction, linear response, and control of chemical/speciation and instrumental effects.</p>
     </section>}
 
-    <section className="card spectroscopy-roadmap"><span className="section-eyebrow">IMPLEMENTATION ROADMAP</span><h2>Development progress</h2><div className="spectroscopy-progress"><div><span style={{width:'75%'}}/></div><strong>6 / 8 segments · 75%</strong></div><ol><li className="done">Workspace and data intake</li><li className="done">Interactive spectrum visualization</li><li className="done">Peak detection and annotations</li><li className="done">Signal processing tools</li><li className="done">FTIR and UV-Vis interpretation</li><li className="done">NMR analysis</li><li>Reference matching and AI assistant</li><li>Reports, persistence and QA</li></ol></section>
+
+    {points.length >= 3 && <section className="card spectroscopy-panel spectroscopy-ai-panel">
+      <div className="spectroscopy-heading"><div><span className="section-eyebrow">07 / REFERENCE + AI</span><h2>Reference matching and AI assistant</h2></div><Activity size={18}/></div>
+      <p className="spectroscopy-note">Paste peak positions from a known reference spectrum. Matching is deterministic and uses a one-to-one nearest-peak comparison within your tolerance. The AI receives observed features, manual assignments, rule-based hints and these match results; it does not access a hidden spectral database.</p>
+      <div className="spectroscopy-reference-grid">
+        <label>Reference label<input value={referenceLabel} onChange={e => setReferenceLabel(e.target.value)} placeholder="e.g. candidate A / literature spectrum"/></label>
+        <label>Reference peak positions ({xUnit})<textarea rows={3} value={referencePeaksText} onChange={e => setReferencePeaksText(e.target.value)} placeholder="Paste numeric positions separated by commas, spaces or new lines"/></label>
+        <label>Matching tolerance ({xUnit})<input type="number" min="0.000001" step="any" value={referenceTolerance} onChange={e => setReferenceTolerance(e.target.value)}/></label>
+      </div>
+      {referencePositions.length > 0 && <div className="spectroscopy-reference-results">
+        <strong>{referenceMatches.filter(match => match.observedX !== null).length} / {referenceMatches.length} reference positions matched</strong>
+        {referenceMatches.map((match,index) => <div key={index}><span>{match.referenceX.toPrecision(6)} {xUnit}</span><span>{match.observedX === null ? 'No match within tolerance' : `Observed ${match.observedX.toPrecision(6)} · Δ ${(match.delta as number) > 0 ? '+' : ''}${(match.delta as number).toPrecision(4)}`}</span></div>)}
+      </div>}
+      <div className="spectroscopy-ai-action"><button className="primary-button" onClick={() => void requestAiInterpretation()} disabled={aiLoading || peaks.length === 0}>{aiLoading ? 'Analyzing evidence…' : 'Analyze with AI'}</button><span>Server-side provider · API keys remain on the backend</span></div>
+      {aiError && <p className="spectroscopy-error" role="alert">{aiError}</p>}
+      {aiAdvice && <div className="spectroscopy-ai-result">
+        <div className="spectroscopy-ai-summary"><span className="section-eyebrow">AI SUMMARY · {aiAdvice.provider}</span><p>{aiAdvice.summary}</p></div>
+        <div className="spectroscopy-ai-observations"><strong>Evidence-linked observations</strong>
+          {aiAdvice.observations.length ? aiAdvice.observations.map((item,index) => <article key={index}><div><strong>{item.claim}</strong><span className={`spectroscopy-confidence confidence-${item.confidence}`}>{item.confidence} confidence</span></div><p>{item.evidence}</p></article>) : <p>No supported observations were returned.</p>}
+        </div>
+        {aiAdvice.nextSteps.length > 0 && <div className="spectroscopy-ai-list"><strong>Recommended next steps</strong><ul>{aiAdvice.nextSteps.map((item,index) => <li key={index}>{item}</li>)}</ul></div>}
+        {aiAdvice.limitations.length > 0 && <div className="spectroscopy-ai-list"><strong>Limitations</strong><ul>{aiAdvice.limitations.map((item,index) => <li key={index}>{item}</li>)}</ul></div>}
+      </div>}
+    </section>}
+    <section className="card spectroscopy-roadmap"><span className="section-eyebrow">IMPLEMENTATION ROADMAP</span><h2>Development progress</h2><div className="spectroscopy-progress"><div><span style={{width:'87.5%'}}/></div><strong>7 / 8 segments · 87.5%</strong></div><ol><li className="done">Workspace and data intake</li><li className="done">Interactive spectrum visualization</li><li className="done">Peak detection and annotations</li><li className="done">Signal processing tools</li><li className="done">FTIR and UV-Vis interpretation</li><li className="done">NMR analysis</li><li className="done">Reference matching and AI assistant</li><li>Reports, persistence and QA</li></ol></section>
   </div>;
 }
