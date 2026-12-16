@@ -355,3 +355,30 @@
 .thermo-advanced-equilibrium .thermo-module-note{margin:12px 0}
 @media(max-width:700px){.thermo-species-charge-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.thermo-species-charge-list{grid-template-columns:1fr}}
+
+
+/* Thermodynamics Phase 6 — chemical kinetics */
+.thermo-kinetics{display:grid;gap:14px;min-width:0}
+.thermo-kinetics .thermo-mode-switch{margin-top:0}
+.thermo-kinetics-data{display:block;width:100%;min-height:170px;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);color:var(--text);font:11px/1.65 'IBM Plex Mono',monospace;resize:vertical}
+.thermo-kinetics-fit-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.thermo-kinetics-fit-grid>div{display:grid;gap:6px;padding:10px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);min-width:0}
+.thermo-kinetics-fit-grid span,.thermo-kinetics-plots small{color:var(--muted);font-size:9px;line-height:1.5}
+.thermo-kinetics-fit-grid strong{font:600 11px 'IBM Plex Mono',monospace;overflow-wrap:anywhere}
+.thermo-kinetics-diagnostics{margin-top:16px;min-width:0}
+.thermo-kinetics-diagnostics h2{margin:10px 0 16px;font-size:18px}
+.thermo-kinetics-table{display:grid;overflow-x:auto;border:1px solid var(--line);border-radius:7px}
+.thermo-kinetics-table-head,.thermo-kinetics-table-row{display:grid;grid-template-columns:75px repeat(4,minmax(110px,1fr));gap:9px;min-width:560px;padding:10px 12px;border-bottom:1px solid var(--line);font:10px 'IBM Plex Mono',monospace}
+.thermo-kinetics-table-head{background:var(--surface-2);color:var(--faint);font-size:9px;text-transform:uppercase}
+.thermo-kinetics-table-row:last-child{border-bottom:0}
+.thermo-kinetics-table-row span{text-align:right;color:var(--muted)}
+.thermo-kinetics-plots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}
+.thermo-kinetics-plots>div{display:grid;gap:8px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2)}
+.thermo-kinetics-plots>div>strong{font-size:11px}
+.thermo-kinetics-plots svg{display:block;width:100%;height:auto;max-height:180px}
+@media(max-width:760px){.thermo-kinetics-plots{grid-template-columns:1fr}}
+@media(max-width:520px){.thermo-kinetics-fit-grid{grid-template-columns:1fr}}
+
+.thermo-fit-inputs{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:12px;align-items:end}
+.thermo-time-unit{min-width:0}
+@media(max-width:520px){.thermo-fit-inputs{grid-template-columns:1fr}}

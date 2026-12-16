@@ -7,6 +7,7 @@ import { calculateCalorimeterHeat, calculateFormationEnthalpy, calculateHeat, ca
 import { calculateCrossoverTemperature, calculateGibbsEnergy, calculateReactionEntropy } from '../chemistry/thermodynamics-state';
 import { calculateReactionGibbsEnergyFromQuotient, calculateReactionQuotient, convertKcToKp, convertKpToKc, solveEquilibriumExtent, type EquilibriumSpecies } from '../chemistry/equilibrium';
 import { analyzeEquilibriumSensitivity, calculateActivityReactionQuotient, simulateEquilibriumPerturbation, solveWeakAcidEquilibrium, type ChargedSpecies } from '../chemistry/equilibrium-advanced';
+import { calculateArrheniusRateConstant, calculateIntegratedRateLaw, fitReactionOrder, type ReactionOrder, type KineticPoint } from '../chemistry/kinetics';
 
 type Topic = 'overview' | 'thermochemistry' | 'thermodynamics' | 'equilibrium' | 'kinetics';
 type Mode = 'sample' | 'calorimeter' | 'formation' | 'hess';
@@ -61,7 +62,7 @@ export function ThermodynamicsStudio() {
     {error&&<p className="thermo-error" role="alert">{error}</p>}
    </section>
    <section className="card thermo-main-panel thermo-result-panel"><div className="card-kicker">CALCULATION RESULT</div>{result?<><h2>{result.title}</h2><div className="thermo-result-value">{formatSignificant(result.value,figures)} <small>{result.unit}</small></div><MathEquation expression={result.equation} label="Thermochemistry equation"/><div className="thermo-steps">{result.steps.map((s,i)=><p key={i}><b>{i+1}.</b> {s}</p>)}</div>{result.heatJ!==undefined&&<p className="thermo-footnote">Unrounded heat: {result.heatJ} J</p>}<div className="thermo-diagram"><div className="card-kicker">ENTHALPY PROFILE · SCHEMATIC</div><svg viewBox="0 0 320 120" role="img" aria-label={value<0?'Exothermic profile':'Endothermic profile'}><path d={`M28 ${levels.start} H112 L208 ${levels.end} H292`} fill="none" stroke="var(--accent)" strokeWidth="3"/><path d="M28 12 V100 H300" fill="none" stroke="var(--muted)"/><text x="30" y={levels.start-8} fill="var(--text)" fontSize="9">Reactants</text><text x="208" y={levels.end-8} fill="var(--text)" fontSize="9">Products</text><text x="28" y="114" fill="var(--muted)" fontSize="9">Reaction coordinate</text></svg><p>{value<0?'Exothermic: products lower in enthalpy.':'Endothermic: products higher in enthalpy.'} Schematic, not to scale.</p></div></>:<div className="empty-state"><Thermometer size={18}/><strong>Ready to calculate</strong><p>Enter measured quantities to obtain a result and derivation.</p></div>}</section>
-  </div>:topic==='thermodynamics'?<ThermodynamicsPanel />:topic==='equilibrium'?<EquilibriumPanel />:<section className="card thermo-main-panel"><div className="card-kicker">{active.label.toUpperCase()}</div><h2>{active.label}</h2><p className="thermo-module-note">{topic==='overview'?'Thermochemistry and thermodynamic state-function calculators are available. Equilibrium solvers and kinetics are planned for later phases.':'This domain will be implemented in a later phase; no calculator is exposed here yet.'}</p></section>}
+  </div>:topic==='thermodynamics'?<ThermodynamicsPanel />:topic==='equilibrium'?<EquilibriumPanel />:topic==='kinetics'?<KineticsPanel />:<section className="card thermo-main-panel"><div className="card-kicker">{active.label.toUpperCase()}</div><h2>{active.label}</h2><p className="thermo-module-note">{topic==='overview'?'Thermochemistry, thermodynamic state functions and equilibrium solvers are available. Select a module to begin.':'This domain will be implemented in a later phase; no calculator is exposed here yet.'}</p></section>}
   <aside className="card thermo-constants-panel"><div className="card-kicker">FUNDAMENTAL CONSTANTS</div><div className="thermo-constant"><div><span>Gas constant, R</span><small>J mol⁻¹ K⁻¹</small></div><strong>{PHYSICAL_CONSTANTS.gasConstant.toFixed(6)}</strong></div><div className="thermo-constant"><div><span>Faraday constant, F</span><small>C mol⁻¹</small></div><strong>{PHYSICAL_CONSTANTS.faradayConstant.toFixed(2)}</strong></div><div className="thermo-constant"><div><span>Avogadro constant, Nₐ</span><small>mol⁻¹</small></div><strong>{PHYSICAL_CONSTANTS.avogadroConstant.toExponential(5)}</strong></div><div className="thermo-constant"><div><span>Standard pressure, p°</span><small>Pa</small></div><strong>{PHYSICAL_CONSTANTS.standardPressure.toLocaleString('en-US')}</strong></div></aside>
   <section className="card thermo-conventions-panel"><div className="card-kicker">SCIENTIFIC CONVENTIONS</div><div className="thermo-convention"><Thermometer size={15}/><span>Temperature differences have the same numerical value in K and °C.</span></div><div className="thermo-convention"><Waves size={15}/><span>Heat into the defined system is positive; heat released is negative.</span></div><div className="thermo-convention"><Atom size={15}/><span>Display rounding does not change calculation precision.</span></div></section>
  </section></>;
@@ -272,5 +273,92 @@ function ActivitySensitivityPanel() {
    {error&&<p className="thermo-error" role="alert">{error}</p>}
   </section>
   <section className="card thermo-main-panel thermo-result-panel"><div className="card-kicker">ACTIVITY & SENSITIVITY RESULT</div>{result?<><h2>Activity-corrected reaction quotient</h2><div className="thermo-result-value">{Number.isFinite(result.quotient)?formatSignificant(result.quotient,figures):'∞'} <small>Qa</small></div><div className="thermo-classification"><span>Ionic strength</span><strong>{formatSignificant(result.ionicStrengthM,figures)} mol L⁻¹</strong></div><div className="thermo-ice-table"><div className="thermo-ice-header"><span>Species</span><span>γᵢ</span><span>Activity</span><span>Charge</span></div>{result.species.map((s:any)=><div className="thermo-ice-row" key={s.name}><strong>{s.name}</strong><span>{formatSignificant(s.activityCoefficient,figures)}</span><span>{formatSignificant(s.activity,figures)}</span><span>{s.charge}</span></div>)}</div><div className="thermo-classification"><span>Local extent sensitivity · ∂ξ / ∂ln K</span><strong>{formatSignificant(sensitivity.extentDerivativePerLogK,figures)} M</strong></div><p className="thermo-footnote">{result.warning} Sensitivity is a local finite-difference estimate for the default one-reaction example, not a global uncertainty interval.</p></>:<div className="empty-state"><Activity size={18}/><strong>Ready to calculate</strong><p>Calculate ionic strength, Davies activity coefficients and an activity-based quotient.</p></div>}</section>
+ </div>;
+}
+
+
+type KineticsMode = 'arrhenius' | 'integrated' | 'fit';
+function KineticsPanel() {
+ const [mode,setMode]=useState<KineticsMode>('arrhenius');
+ const [k1,setK1]=useState('0.01'),[activation,setActivation]=useState('50'),[t1,setT1]=useState('298.15'),[t2,setT2]=useState('350');
+ const [order,setOrder]=useState<ReactionOrder>(1),[initial,setInitial]=useState('1'),[rateConstant,setRateConstant]=useState('0.1'),[time,setTime]=useState('2');
+ const [data,setData]=useState('0, 1.000\n1, 0.779\n2, 0.607\n3, 0.472\n4, 0.368'),[timeUnit,setTimeUnit]=useState('s');
+ const [figures,setFigures]=useState(4);
+ const [result,setResult]=useState<any>(null),[fitResult,setFitResult]=useState<ReturnType<typeof fitReactionOrder>|null>(null),[error,setError]=useState('');
+ const number=(value:string,label:string)=>{if(!value.trim())throw new RangeError('Enter '+label+'.');const parsed=Number(value);if(!Number.isFinite(parsed))throw new RangeError(label+' must be finite.');return parsed;};
+ const calculate=()=>{
+  try{
+   if(mode==='arrhenius'){
+    const x=calculateArrheniusRateConstant(number(k1,'reference rate constant'),number(activation,'activation energy'),number(t1,'reference temperature'),number(t2,'target temperature'));
+    setResult({title:'Temperature-dependent rate constant',value:x.targetRateConstant,unit:'same units as k₁',equation:'\\ln\\frac{k_2}{k_1}=-\\frac{E_a}{R}\\left(\\frac{1}{T_2}-\\frac{1}{T_1}\\right)',steps:[`Eₐ = ${x.activationEnergyJPerMol} J mol⁻¹`,`Exponent = ${x.exponent}`,`k₂ = ${k1} × exp(${x.exponent}) = ${x.targetRateConstant}`,'Assumes the same reaction mechanism and a temperature-independent activation energy over the interval.']});
+    setFitResult(null);
+   }else if(mode==='integrated'){
+    const x=calculateIntegratedRateLaw(order,number(initial,'initial concentration'),number(rateConstant,'rate constant'),number(time,'elapsed time'));
+    setResult({title:'Integrated rate-law result',value:x.concentration,unit:'mol L⁻¹',equation:x.equation,steps:[`Reaction order = ${order}`,`[A] at t = ${x.concentration} mol L⁻¹`,`Instantaneous rate = ${x.rate} mol L⁻¹ s⁻¹`,`Half-life = ${x.halfLife===null?'undefined for k = 0':x.halfLife+' s'}`,`Rate-constant unit: ${x.rateConstantUnit}`]});
+    setFitResult(null);
+   }else{
+    const rows:KineticPoint[]=[];
+    data.split(/\\r?\\n/).map(line=>line.trim()).filter(Boolean).forEach((line,index)=>{
+     const parts=line.split(/[,;\\t ]+/).filter(Boolean);
+     const t=Number(parts[0]),c=Number(parts[1]);
+     if(parts.length<2||!Number.isFinite(t)||!Number.isFinite(c)){
+      if(index===0&&rows.length===0)return;
+      throw new RangeError('Each data row must contain numeric time and concentration values.');
+     }
+     rows.push({time:t,concentration:c});
+    });
+    const x=fitReactionOrder(rows);
+    setFitResult(x);setResult(null);
+   }
+   setError('');
+  }catch(e){setResult(null);setFitResult(null);setError(e instanceof Error?e.message:'Unable to calculate kinetics.');}
+ };
+ const modes:Array<{id:KineticsMode;label:string}>=[{id:'arrhenius',label:'Arrhenius'},{id:'integrated',label:'Integrated laws'},{id:'fit',label:'Fit experimental data'}];
+ const minTime=fitResult?.points[0].time??0,maxTime=fitResult?.points[fitResult.points.length-1].time??1;
+ const concentrations=fitResult?[...fitResult.points.map(p=>p.concentration),...fitResult.bestFit.nonlinear.predictions]:[0,1];
+ const minC=Math.min(...concentrations),maxC=Math.max(...concentrations),rangeC=Math.max(maxC-minC,1e-12);
+ const xCoord=(t:number)=>24+272*(t-minTime)/Math.max(maxTime-minTime,1e-12);
+ const yCoord=(c:number)=>116-92*(c-minC)/rangeC;
+ const observedLine=fitResult?fitResult.points.map(p=>xCoord(p.time)+','+yCoord(p.concentration)).join(' '):'';
+ const predictedLine=fitResult?fitResult.points.map((p,i)=>xCoord(p.time)+','+yCoord(fitResult.bestFit.nonlinear.predictions[i])).join(' '):'';
+ const residualMax=fitResult?Math.max(...fitResult.bestFit.nonlinear.residuals.map(Math.abs),1e-12):1;
+ const fitRateUnit=fitResult?.bestOrder===0?'mol L⁻¹ '+timeUnit+'⁻¹':fitResult?.bestOrder===1?timeUnit+'⁻¹':'L mol⁻¹ '+timeUnit+'⁻¹';
+ return <div className="thermo-kinetics">
+  <nav className="thermo-mode-switch" aria-label="Kinetics calculators">{modes.map(item=><button type="button" key={item.id} className={mode===item.id?'active':''} aria-pressed={mode===item.id} onClick={()=>{setMode(item.id);setError('');setResult(null);setFitResult(null);}}>{item.label}</button>)}</nav>
+  <div className="thermo-state-layout">
+   <section className="card thermo-main-panel">
+    <div className="card-kicker">CHEMICAL KINETICS</div>
+    <h2>{mode==='arrhenius'?'Arrhenius temperature dependence':mode==='integrated'?'Integrated rate-law calculator':'Experimental kinetic-model fitting'}</h2>
+    <p className="thermo-module-note">{mode==='arrhenius'?'Estimate how a rate constant changes with absolute temperature and activation energy.':mode==='integrated'?'Calculate concentration, instantaneous rate and half-life for zero-, first- or second-order reactions.': 'Compare zero-, first- and second-order models against measured time–concentration data. Nonlinear fitting minimizes concentration-space residuals.'}</p>
+    {mode==='arrhenius'?<div className="thermo-input-grid">
+     <label className="form-label calc-field">Reference rate constant, k₁<span className="thermo-unit">use consistent units for k₁ and k₂</span><input className="data-input" type="number" min="0" step="any" value={k1} onChange={e=>setK1(e.target.value)}/></label>
+     <label className="form-label calc-field">Activation energy, Eₐ<span className="thermo-unit">kJ mol⁻¹</span><input className="data-input" type="number" min="0" step="any" value={activation} onChange={e=>setActivation(e.target.value)}/></label>
+     <label className="form-label calc-field">Reference temperature, T₁<span className="thermo-unit">K</span><input className="data-input" type="number" min="0" step="any" value={t1} onChange={e=>setT1(e.target.value)}/></label>
+     <label className="form-label calc-field">Target temperature, T₂<span className="thermo-unit">K</span><input className="data-input" type="number" min="0" step="any" value={t2} onChange={e=>setT2(e.target.value)}/></label>
+    </div>:mode==='integrated'?<>
+     <label className="form-label calc-field">Reaction order<select className="analytics-select" value={order} onChange={e=>setOrder(Number(e.target.value) as ReactionOrder)}><option value={0}>Zero order</option><option value={1}>First order</option><option value={2}>Second order</option></select></label>
+     <div className="thermo-input-grid">
+      <label className="form-label calc-field">Initial concentration, [A]₀<span className="thermo-unit">mol L⁻¹</span><input className="data-input" type="number" min="0" step="any" value={initial} onChange={e=>setInitial(e.target.value)}/></label>
+      <label className="form-label calc-field">Rate constant, k<span className="thermo-unit">{order===0?'mol L⁻¹ s⁻¹':order===1?'s⁻¹':'L mol⁻¹ s⁻¹'}</span><input className="data-input" type="number" min="0" step="any" value={rateConstant} onChange={e=>setRateConstant(e.target.value)}/></label>
+      <label className="form-label calc-field">Elapsed time, t<span className="thermo-unit">s</span><input className="data-input" type="number" min="0" step="any" value={time} onChange={e=>setTime(e.target.value)}/></label>
+     </div>
+    </>:<div className="thermo-fit-inputs"><label className="form-label calc-field">Experimental data<span className="thermo-unit">two columns: time, concentration · one observation per line</span><textarea className="data-input thermo-kinetics-data" rows={8} value={data} onChange={e=>setData(e.target.value)} spellCheck={false}/></label><label className="form-label calc-field thermo-time-unit">Time unit<select className="analytics-select" value={timeUnit} onChange={e=>setTimeUnit(e.target.value)}><option value="s">Seconds (s)</option><option value="min">Minutes (min)</option><option value="h">Hours (h)</option></select></label></div>}
+    <div className="thermo-action-row"><button type="button" className="btn btn-primary" onClick={calculate}>{mode==='fit'?'Fit kinetic models':'Calculate'}</button><label className="form-label thermo-sigfig">Significant figures<select className="analytics-select" value={figures} onChange={e=>setFigures(Number(e.target.value))}>{[3,4,5,6,7,8].map(x=><option key={x}>{x}</option>)}</select></label></div>
+    {error&&<p className="thermo-error" role="alert">{error}</p>}
+   </section>
+   <section className="card thermo-main-panel thermo-result-panel">
+    <div className="card-kicker">KINETIC ANALYSIS</div>
+    {result?<><h2>{result.title}</h2><div className="thermo-result-value">{formatSignificant(result.value,figures)} <small>{result.unit}</small></div><MathEquation expression={result.equation} label="Kinetics equation"/><div className="thermo-steps">{result.steps.map((step:string,index:number)=><p key={index}><b>{index+1}.</b> {step}</p>)}</div></>:fitResult?<><h2>Best-supported model: {fitResult.bestOrder === 0?'zero':fitResult.bestOrder===1?'first':'second'} order</h2><div className="thermo-result-value">{formatSignificant(fitResult.bestFit.nonlinear.rateConstant,figures)} <small>{fitRateUnit}</small></div><div className="thermo-classification"><span>Nonlinear concentration-space R²</span><strong>{formatSignificant(fitResult.bestFit.nonlinear.rSquared,figures)}</strong></div><div className="thermo-kinetics-fit-grid"><div><span>RMSE</span><strong>{formatSignificant(fitResult.bestFit.nonlinear.rmse,figures)} M</strong></div><div><span>Approx. standard error of k</span><strong>{fitResult.bestFit.nonlinear.standardError===null?'—':formatSignificant(fitResult.bestFit.nonlinear.standardError,figures)}</strong></div><div><span>Linearized R²</span><strong>{formatSignificant(fitResult.bestFit.linearized.rSquared,figures)}</strong></div></div><MathEquation expression={fitResult.bestOrder===0?'[A]=[A]_0-kt':fitResult.bestOrder===1?'[A]=[A]_0e^{-kt}':'[A]=\\frac{[A]_0}{1+k[A]_0t}'} label="Selected integrated model"/><p className="thermo-footnote">{fitResult.method}</p></>:<div className="empty-state"><Gauge size={18}/><strong>Ready for kinetic analysis</strong><p>Choose a model or paste experimental observations to calculate kinetic parameters.</p></div>}
+   </section>
+  </div>
+  {fitResult&&<section className="card thermo-main-panel thermo-kinetics-diagnostics">
+   <div className="card-kicker">MODEL COMPARISON & DIAGNOSTICS</div><h2>Reaction-order comparison</h2>
+   <div className="thermo-kinetics-table"><div className="thermo-kinetics-table-head"><span>Order</span><span>k · {timeUnit}</span><span>R² · concentration</span><span>RMSE</span><span>R² · linearized</span></div>{fitResult.fits.map(f=><div className="thermo-kinetics-table-row" key={f.order}><strong>{f.order===0?'Zero':f.order===1?'First':'Second'}</strong><span>{formatSignificant(f.nonlinear.rateConstant,figures)}</span><span>{formatSignificant(f.nonlinear.rSquared,figures)}</span><span>{formatSignificant(f.nonlinear.rmse,figures)}</span><span>{formatSignificant(f.linearized.rSquared,figures)}</span></div>)}</div>
+   <div className="thermo-kinetics-plots">
+    <div><strong>Observed vs fitted concentration</strong><svg viewBox="0 0 320 140" role="img" aria-label="Observed and fitted concentration plot"><path d="M24 12 V116 H300" fill="none" stroke="var(--muted)"/><polyline points={observedLine} fill="none" stroke="var(--accent)" strokeWidth="2" strokeDasharray="3 4"/><polyline points={predictedLine} fill="none" stroke="var(--text)" strokeWidth="2"/>{fitResult.points.map((p,i)=><circle key={i} cx={xCoord(p.time)} cy={yCoord(p.concentration)} r="3" fill="var(--accent)"/>)}</svg><small>Time on x-axis · concentration on y-axis</small></div>
+    <div><strong>Residuals · observed − fitted</strong><svg viewBox="0 0 320 140" role="img" aria-label="Concentration residual plot"><path d="M24 68 H300 M24 12 V116" fill="none" stroke="var(--muted)"/>{fitResult.bestFit.nonlinear.residuals.map((r,i)=><line key={i} x1={xCoord(fitResult.points[i].time)} x2={xCoord(fitResult.points[i].time)} y1={68} y2={68-48*r/residualMax} stroke="var(--accent)" strokeWidth="2"/>)}</svg><small>Residuals should be randomly distributed around zero.</small></div>
+   </div>
+   <p className="thermo-footnote">{fitResult.assumptions.join(' ') } Standard error is a local one-parameter approximation; it does not include uncertainty in the measured concentrations or [A]₀.</p>
+  </section>}
  </div>;
 }
