@@ -389,6 +389,12 @@ function ThermodynamicsAssistantPanel() {
    try{parsedInputs=JSON.parse(inputs);if(!parsedInputs||typeof parsedInputs!=='object'||Array.isArray(parsedInputs))throw new Error();}catch{throw new Error('Inputs must be a valid JSON object.');}
    try{parsedResult=JSON.parse(result);if(!parsedResult||typeof parsedResult!=='object'||Array.isArray(parsedResult))throw new Error();}catch{throw new Error('Calculation result must be a valid JSON object.');}
    const response=await fetch('/api/thermodynamics/analyze',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({domain,question,inputs:parsedInputs,result:parsedResult,assumptions:assumptions.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),method:'User-supplied deterministic calculation record'})});
+   const contentType=response.headers.get('content-type')??'';
+   if(!contentType.includes('application/json')){
+    const body=await response.text();
+    if(body.trimStart().startsWith('<!DOCTYPE')||body.trimStart().startsWith('<html')) throw new Error('The chemistry AI API is not available on the deployed backend. The frontend is receiving website HTML instead of API JSON. Deploy/merge the Phase 7 backend changes to Render, then retry.');
+    throw new Error('The backend returned a non-JSON response. Check the Render service logs.');
+   }
    const payload=await response.json();
    if(!response.ok)throw new Error(payload?.message??'AI analysis request failed.');
    setAnswer(payload as AssistantResponse);
