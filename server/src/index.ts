@@ -249,6 +249,15 @@ app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, async (req, res
 
 
 
+app.post('/api/chat/documents/extract', limitAiRequests, async (req, res) => {
+  const { name, mimeType, data } = req.body ?? {};
+  if (typeof name !== 'string' || name.length > 240 || typeof mimeType !== 'string' || typeof data !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(data)) return res.status(400).json({ message: 'The document attachment is malformed.' });
+  const bytes = Buffer.from(data, 'base64');
+  if (!bytes.length || bytes.length > 5 * 1024 * 1024 || bytes.toString('base64') !== data) return res.status(413).json({ message: 'The document must be a valid file up to 5 MB.' });
+  try { return res.json({ document: await extractDocument(name, mimeType, bytes) }); }
+  catch (error) { return res.status(422).json({ message: error instanceof Error ? error.message : 'Document extraction failed.' }); }
+});
+
 app.post('/api/chat', limitAiRequests, async (req, res) => {
   const raw = req.body?.messages;
   if (!Array.isArray(raw) || raw.length < 1 || raw.length > 20) {
@@ -261,26 +270,11 @@ app.post('/api/chat', limitAiRequests, async (req, res) => {
   if (messages[messages.length - 1].role !== 'user') return res.status(400).json({ message: 'The latest chat message must be from the user.' });
 
   const uploaded = req.body?.documents;
-  if (uploaded !== undefined && (!Array.isArray(uploaded) || uploaded.length > 3)) {
-    return res.status(400).json({ message: 'Attach no more than 3 documents at a time.' });
-  }
+  if (uploaded !== undefined && (!Array.isArray(uploaded) || uploaded.length > 3)) return res.status(400).json({ message: 'Attach no more than 3 documents at a time.' });
   const documentContext: ExtractedDocument[] = [];
-  let uploadedBytes = 0;
-  try {
-    for (const item of uploaded ?? []) {
-      if (!item || typeof item.name !== 'string' || typeof item.mimeType !== 'string' || typeof item.data !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(item.data)) {
-        return res.status(400).json({ message: 'A document attachment is malformed.' });
-      }
-      const bytes = Buffer.from(item.data, 'base64');
-      if (!bytes.length || bytes.length > 5 * 1024 * 1024 || bytes.toString('base64') !== item.data) {
-        return res.status(413).json({ message: 'Each document must be a valid file up to 5 MB.' });
-      }
-      uploadedBytes += bytes.length;
-      if (uploadedBytes > 8 * 1024 * 1024) return res.status(413).json({ message: 'Combined document uploads must be no larger than 8 MB.' });
-      documentContext.push(await extractDocument(item.name, item.mimeType, bytes));
-    }
-  } catch (error) {
-    return res.status(400).json({ message: error instanceof Error ? error.message : 'Document extraction failed.' });
+  for (const item of uploaded ?? []) {
+    if (!item || typeof item.name !== 'string' || typeof item.text !== 'string' || !item.text.trim() || item.name.length > 160 || item.text.length > 20_000) return res.status(400).json({ message: 'An extracted document is invalid. Remove it and attach it again.' });
+    documentContext.push({ name: item.name, text: item.text });
   }
 
   const previousContext = req.body?.documentContext;
