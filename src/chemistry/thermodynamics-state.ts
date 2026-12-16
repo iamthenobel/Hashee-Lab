@@ -8,7 +8,9 @@ function sumEntropy(terms: EntropyTerm[], label: string): number {
     requirePositive(term.coefficient, `${label} coefficient ${index + 1}`);
     requireFinite(term.standardEntropyJPerMolK, `${label} standard entropy ${index + 1}`);
     if (term.standardEntropyJPerMolK < 0) throw new RangeError('Standard molar entropy cannot be negative.');
-    return sum + term.coefficient * term.standardEntropyJPerMolK;
+    const next = sum + term.coefficient * term.standardEntropyJPerMolK;
+    requireFinite(next, `${label} entropy sum`);
+    return next;
   }, 0);
 }
 
@@ -16,7 +18,9 @@ function sumEntropy(terms: EntropyTerm[], label: string): number {
 export function calculateReactionEntropy(reactants: EntropyTerm[], products: EntropyTerm[]) {
   const reactantSum = sumEntropy(reactants, 'Reactant');
   const productSum = sumEntropy(products, 'Product');
-  return { reactantSum, productSum, reactionEntropyJPerMolK: productSum - reactantSum };
+  const reactionEntropyJPerMolK = productSum - reactantSum;
+  requireFinite(reactionEntropyJPerMolK, 'Reaction entropy');
+  return { reactantSum, productSum, reactionEntropyJPerMolK };
 }
 
 /** ΔrG° = ΔrH° − TΔrS°. Inputs: kJ mol−1, J mol−1 K−1, K. */
@@ -25,7 +29,9 @@ export function calculateGibbsEnergy(enthalpyKJPerMol: number, entropyJPerMolK: 
   requireFinite(entropyJPerMolK, 'Entropy');
   requirePositive(temperatureK, 'Absolute temperature');
   const entropyTermKJPerMol = temperatureK * entropyJPerMolK / 1000;
+  requireFinite(entropyTermKJPerMol, 'TΔS term');
   const gibbsKJPerMol = enthalpyKJPerMol - entropyTermKJPerMol;
+  requireFinite(gibbsKJPerMol, 'Gibbs energy');
   return {
     entropyTermKJPerMol,
     gibbsKJPerMol,
