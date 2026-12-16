@@ -262,7 +262,7 @@ export function SpectroscopyStudio() {
         technique, xUnit,
         peaks: peaks.slice(0, 80).map(peak => ({ x: peak.x, y: peak.y, kind: peak.kind, assignment: assignments[peak.index] ?? '' })),
         ...(referencePositions.length ? { reference: { label: referenceLabel.trim() || 'User-supplied reference', tolerance: Number(referenceTolerance), positions: referencePositions } } : {}),
-        ruleBasedHints,
+        ruleBasedHints: ruleBasedHints.slice(0, 40),
         processing: [baseline === 'linear' ? 'Linear endpoint baseline subtraction' : 'No baseline correction', smoothing > 1 ? `Moving-average smoothing (${smoothing} points)` : 'No smoothing', normalization === 'none' ? 'No normalization' : normalization === 'max' ? 'Maximum-absolute normalization' : 'Min–max normalization']
       });
       setAiAdvice(advice);
@@ -353,7 +353,7 @@ export function SpectroscopyStudio() {
 
     {points.length >= 3 && <section className="card spectroscopy-panel spectroscopy-ai-panel">
       <div className="spectroscopy-heading"><div><span className="section-eyebrow">07 / REFERENCE + AI</span><h2>Reference matching and AI assistant</h2></div><Activity size={18}/></div>
-      <p className="spectroscopy-note">Paste peak positions from a known reference spectrum. Matching is deterministic and uses a one-to-one nearest-peak comparison within your tolerance. The AI receives observed features, manual assignments, rule-based hints and these match results; it does not access a hidden spectral database.</p>
+      <p className="spectroscopy-note">Paste peak positions from a known reference spectrum. Matching is deterministic and uses a one-to-one nearest-peak comparison within your tolerance. The AI receives observed features, manual assignments, rule-based hints and these match results; it does not access a hidden spectral database. Rerun the analysis after changing the data or processing settings.</p>
       <div className="spectroscopy-reference-grid">
         <label>Reference label<input value={referenceLabel} onChange={e => setReferenceLabel(e.target.value)} placeholder="e.g. candidate A / literature spectrum"/></label>
         <label>Reference peak positions ({xUnit})<textarea rows={3} value={referencePeaksText} onChange={e => setReferencePeaksText(e.target.value)} placeholder="Paste numeric positions separated by commas, spaces or new lines"/></label>
