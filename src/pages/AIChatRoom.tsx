@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bot, Check, Copy, FileDown, FileText, ImagePlus, Paperclip, Send, Share2, Trash2, User, X } from 'lucide-react';
 import { AIResponse } from '../components/AIResponse';
 
-type ChatMessage = { role: 'user' | 'assistant'; content: string; attachments?: { name: string; size: number; kind: 'document' | 'image'; preview?: string }[] };
+type ChatMessage = { role: 'user' | 'assistant'; content: string; attachments?: { name: string; size: number; kind: 'document' | 'image'; preview?: string }[]; generatedAsset?: { kind: 'image' | 'document'; data: string; mimeType: string; name: string; prompt?: string; model?: string } };
 type DocumentContext = { name: string; text: string };
 type ChatAttachment = { file: File; extracted?: DocumentContext };
 type ImageAttachment = { file: File; data: string; preview: string };
@@ -23,8 +23,6 @@ type PersistedChat = {
  messages: ChatMessage[];
  imageContext: ImageAttachment[];
  documentContext: DocumentContext[];
- generatedImages: { data:string; mimeType:string; prompt:string; model:string }[];
- generatedDocuments: { data:string; mimeType:string; name:string }[];
 };
 const CHAT_DB_NAME='hashee-ai-chat';
 function openChatDb():Promise<IDBDatabase> {
@@ -67,8 +65,6 @@ export function AIChatRoom() {
   const [preparingFiles, setPreparingFiles] = useState(false);
   const [documentContext, setDocumentContext] = useState<DocumentContext[]>([]);
   const [generationLoading, setGenerationLoading] = useState(false);
-  const [generatedImages, setGeneratedImages] = useState<{ data: string; mimeType: string; prompt: string; model: string }[]>([]);
-  const [generatedDocuments, setGeneratedDocuments] = useState<{ data: string; mimeType: string; name: string }[]>([]);
   const [uploadError, setUploadError] = useState('');
   const transcriptRef = useRef<HTMLDivElement>(null);
 
@@ -79,8 +75,6 @@ export function AIChatRoom() {
       setMessages(snapshot.messages??[]);
       setImageContext(snapshot.imageContext??[]);
       setDocumentContext(snapshot.documentContext??[]);
-      setGeneratedImages(snapshot.generatedImages??[]);
-      setGeneratedDocuments(snapshot.generatedDocuments??[]);
     }).catch(()=>{if(active)setFeedback('Saved chat files could not be restored in this browser.');})
     .finally(()=>{if(active)setChatHydrated(true);});
     return ()=>{active=false;};
@@ -88,9 +82,9 @@ export function AIChatRoom() {
 
   useEffect(() => {
     if(!chatHydrated)return;
-    void writePersistedChat({messages,imageContext,documentContext,generatedImages,generatedDocuments})
+    void writePersistedChat({messages,imageContext,documentContext})
       .catch(()=>setFeedback('Chat history could not be saved locally. Check this browser’s storage space.'));
-  },[chatHydrated,messages,imageContext,documentContext,generatedImages,generatedDocuments]);
+  },[chatHydrated,messages,imageContext,documentContext]);
 
   useEffect(() => {
     const transcript = transcriptRef.current;
@@ -192,7 +186,7 @@ export function AIChatRoom() {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.message ?? 'Image generation failed.');
       if (typeof payload.data !== 'string' || !payload.data) throw new Error('The image service returned no image data.');
-      setGeneratedImages(current => [...current, { data: payload.data, mimeType: payload.mimeType ?? 'image/png', prompt, model: payload.model ?? 'OpenAI image model' }]);
+      setMessages(current => [...current, { role: 'assistant', content: 'Your image is ready.', generatedAsset: { kind: 'image', data: payload.data, mimeType: payload.mimeType ?? 'image/png', name: 'hashee-generated-image.png', prompt, model: payload.model ?? 'OpenAI image model' } }]);
     } catch (e) { setError(e instanceof Error ? e.message : 'Image generation failed.'); }
     finally { setGenerationLoading(false); }
   };
@@ -206,7 +200,7 @@ export function AIChatRoom() {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.message ?? 'Document generation failed.');
       if (typeof payload.data !== 'string' || !payload.data || typeof payload.name !== 'string') throw new Error('The document service returned an invalid file.');
-      setGeneratedDocuments(current => [...current, { data: payload.data, mimeType: payload.mimeType ?? 'application/octet-stream', name: payload.name }]);
+      setMessages(current => [...current, { role: 'assistant', content: 'Your document is ready.', generatedAsset: { kind: 'document', data: payload.data, mimeType: payload.mimeType ?? 'application/octet-stream', name: payload.name } }]);
     } catch (e) { setError(e instanceof Error ? e.message : 'Document generation failed.'); }
     finally { setGenerationLoading(false); }
   };
@@ -281,14 +275,14 @@ export function AIChatRoom() {
     <div className="ai-chat-shell card">
       <header className="ai-chat-heading">
         <div className="ai-chat-heading-copy"><span className="card-kicker">HASHEE LAB INTELLIGENCE</span><h1>AI Chat Room</h1><p>Ask about chemistry, experiments, calculations and the tools across Hashee Lab.</p></div>
-        <button type="button" className="icon-button" onClick={() => { setMessages([]); setError(''); setProvider(''); setFeedback(''); setAttachments([]); setImages([]); setImageContext([]); setDocumentContext([]); setGeneratedImages([]); setGeneratedDocuments([]); setUploadError(''); }} disabled={!messages.length || loading || generationLoading} aria-label="Clear conversation" title="Clear conversation"><Trash2 size={16}/></button>
+        <button type="button" className="icon-button" onClick={() => { setMessages([]); setError(''); setProvider(''); setFeedback(''); setAttachments([]); setImages([]); setImageContext([]); setDocumentContext([]); setUploadError(''); }} disabled={!messages.length || loading || generationLoading} aria-label="Clear conversation" title="Clear conversation"><Trash2 size={16}/></button>
       </header>
       <div className="ai-chat-transcript" ref={transcriptRef} aria-live="polite" aria-label="Conversation">
         {!messages.length && <div className="ai-chat-welcome"><div className="ai-chat-avatar"><Bot size={22}/></div><h2>How can I help?</h2><p>Explore chemistry, understand results, troubleshoot calculations or ask how to use Hashee Lab.</p><div className="ai-chat-starters">{starters.map(item => <button key={item} type="button" onClick={() => void send(item)} disabled={loading}>{item}</button>)}</div></div>}
         {messages.map((message, index) => <article className={`ai-chat-message ${message.role}`} key={index}>
           <div className="ai-chat-avatar">{message.role === 'assistant' ? <Bot size={17}/> : <User size={17}/>}</div>
           <div className="ai-chat-message-body">
-            <div className="ai-chat-bubble"><span>{message.role === 'assistant' ? 'HASHEE AI' : 'YOU'}</span>{message.role === 'assistant' ? <AIResponse content={message.content}/> : <><p className="ai-user-text">{message.content}</p>{message.attachments?.length ? <div className="ai-chat-sent-attachments" aria-label="Attached files sent with this message">{message.attachments.map((attachment, attachmentIndex) => <div className="ai-chat-sent-attachment" key={attachment.name + attachmentIndex}>{attachment.kind === 'image' && attachment.preview ? <img src={attachment.preview} alt={attachment.name}/> : <FileText size={14}/>}<span>{attachment.name}<small>{(attachment.size / 1024).toFixed(0)} KB · Sent</small></span></div>)}</div> : null}</>}</div>
+            <div className="ai-chat-bubble"><span>{message.role === 'assistant' ? 'HASHEE AI' : 'YOU'}</span>{message.role === 'assistant' ? <><AIResponse content={message.content}/>{message.generatedAsset?.kind === 'image' && <div className="ai-chat-message-generated-asset"><img src={'data:' + message.generatedAsset.mimeType + ';base64,' + message.generatedAsset.data} alt={message.generatedAsset.prompt || 'AI-generated image'}/><div><strong>Generated image</strong>{message.generatedAsset.model && <small>{message.generatedAsset.model}</small>}<a href={'data:' + message.generatedAsset.mimeType + ';base64,' + message.generatedAsset.data} download={message.generatedAsset.name}>Download image</a></div></div>}{message.generatedAsset?.kind === 'document' && <div className="ai-chat-message-generated-asset document"><FileDown size={22}/><div><strong>{message.generatedAsset.name}</strong><small>Generated document</small><a href={'data:' + message.generatedAsset.mimeType + ';base64,' + message.generatedAsset.data} download={message.generatedAsset.name}>Download file</a></div></div>}</> : <><p className="ai-user-text">{message.content}</p>{message.attachments?.length ? <div className="ai-chat-sent-attachments" aria-label="Attached files sent with this message">{message.attachments.map((attachment, attachmentIndex) => <div className="ai-chat-sent-attachment" key={attachment.name + attachmentIndex}>{attachment.kind === 'image' && attachment.preview ? <img src={attachment.preview} alt={attachment.name}/> : <FileText size={14}/>}<span>{attachment.name}<small>{(attachment.size / 1024).toFixed(0)} KB · Sent</small></span></div>)}</div> : null}</>}</div>
             {message.role === 'assistant' && <footer className="ai-response-actions">
               <button type="button" onClick={() => void copyResponse(message.content,index)} aria-label="Copy AI response" title="Copy response">{copiedIndex === index ? <Check size={14}/> : <Copy size={14}/>}<span>{copiedIndex === index ? 'Copied' : 'Copy'}</span></button>
               <button type="button" onClick={() => void shareResponse(message.content,index)} aria-label="Share AI response" title="Share response"><Share2 size={14}/><span>Share</span></button>
@@ -297,10 +291,6 @@ export function AIChatRoom() {
         </article>)}
         {loading && <article className="ai-chat-message assistant"><div className="ai-chat-avatar"><Bot size={17}/></div><div className="ai-chat-message-body"><div className="ai-chat-bubble"><span>HASHEE AI</span><p className="ai-chat-typing">Thinking…</p></div></div></article>}
       </div>
-      {(generatedImages.length > 0 || generatedDocuments.length > 0) && <div className="ai-chat-generated-results" aria-label="Generated files">
-        {generatedImages.map((item, index) => <article className="ai-chat-generated-item" key={'image-' + index}><img src={'data:' + item.mimeType + ';base64,' + item.data} alt={item.prompt}/><div><strong>Generated image</strong><small>{item.model}</small><a href={'data:' + item.mimeType + ';base64,' + item.data} download={'hashee-generated-image-' + (index + 1) + '.png'}>Download image</a></div></article>)}
-        {generatedDocuments.map((item, index) => <article className="ai-chat-generated-document" key={'document-' + index}><FileDown size={18}/><span><strong>{item.name}</strong><small>Generated document</small></span><a href={'data:' + item.mimeType + ';base64,' + item.data} download={item.name}>Download</a></article>)}
-      </div>}
       {error && <p className="thermo-error ai-chat-error" role="alert">{error}</p>}
       {generationLoading && <p className="ai-chat-feedback" role="status">Generating your file…</p>}
       {feedback && <p className="ai-chat-feedback" role="status">{feedback}</p>}
