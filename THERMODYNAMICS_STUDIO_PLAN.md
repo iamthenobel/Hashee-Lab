@@ -19,11 +19,12 @@ A dedicated physical-chemistry workspace. Deterministic TypeScript calculation m
 - Bond enthalpy estimates with explicit average-bond-energy caveats.
 - Unit-aware inputs, stepwise derivations, sign conventions, and energy-profile plots.
 
-### Phase 3 — Thermodynamics
-- Entropy changes and standard molar entropy calculations.
-- Gibbs energy, ΔG = ΔH − TΔS, spontaneity and equilibrium relationships.
-- Temperature-dependent thermodynamic calculations with strict Kelvin handling.
-- State clearly when constant-ΔH/ΔS approximations are being used.
+### Phase 3 — Thermodynamics (implemented)
+- Standard reaction entropy from stoichiometrically weighted standard molar entropies.
+- Standard Gibbs energy, ΔrG° = ΔrH° − TΔrS°, with explicit J-to-kJ conversion.
+- Standard-state forward/reverse favourability assessment and the positive temperature where ΔrG° = 0, when one exists.
+- Positive-Kelvin validation, display-only significant-figure rounding, derivation steps and regression tests.
+- Temperature calculations assume constant ΔrH° and ΔrS°; actual mixture direction requires ΔrG = ΔrG° + RT ln Q and is deferred to Phase 4.
 
 ### Phase 4 — Chemical equilibrium
 - Kc, Kp, Q, Kp/Kc conversion and reaction-quotient direction checks.
