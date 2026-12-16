@@ -73,7 +73,7 @@ export function AIResponse({ content }: { content: string }) {
       continue;
     }
     if (line.trim() === '$$' || line.trim() === '\\[') {
-      const closing = line.trim() === '$$' ? '$' : '\\]';
+      const closing = line.trim() === '$$' ? '$$' : '\\]';
       i++;
       const math: string[] = [];
       while (i < lines.length && lines[i].trim() !== closing) math.push(lines[i++]);
