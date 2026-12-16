@@ -45,5 +45,6 @@ describe('thermodynamic state functions', () => {
     expect(() => calculateReactionEntropy([], [{ coefficient: 1, standardEntropyJPerMolK: 1 }])).toThrow();
     expect(() => calculateReactionEntropy([{ coefficient: -1, standardEntropyJPerMolK: 1 }], [{ coefficient: 1, standardEntropyJPerMolK: 1 }])).toThrow();
     expect(() => calculateGibbsEnergy(1, Number.NaN, 300)).toThrow(/finite/);
+    expect(() => calculateGibbsEnergy(1e308, 1e308, 1e308)).toThrow(/finite/);
   });
 });
