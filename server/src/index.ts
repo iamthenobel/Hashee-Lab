@@ -10,6 +10,8 @@ import { analyzeReaction } from './reaction-ai';
 import { analyzeSpectrum, type SpectroscopyEvidence } from './spectroscopy-ai';
 import { chatWithAssistant, type ChatImage, type ChatMessage } from './chat-ai';
 import { extractDocument, type ExtractedDocument } from './document-extract';
+import { generateImage } from './image-generate';
+import { generateDocument } from './document-generate';
 import { classifyCompoundQuery, localCompoundReference } from './compound-search';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -258,6 +260,25 @@ app.post('/api/chat/documents/extract', limitAiRequests, async (req, res) => {
   catch (error) { return res.status(422).json({ message: error instanceof Error ? error.message : 'Document extraction failed.' }); }
 });
 
+app.post('/api/chat/generate-image', limitAiRequests, async (req, res) => {
+  const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+  if (!prompt || prompt.length > 3000) return res.status(400).json({ message: 'Provide an image prompt between 1 and 3,000 characters.' });
+  try { return res.json(await generateImage(prompt)); }
+  catch (error) { return res.status(502).json({ message: error instanceof Error ? error.message : 'Image generation failed.' }); }
+});
+
+app.post('/api/chat/generate-document', limitAiRequests, async (req, res) => {
+  const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+  const format = req.body?.format;
+  if (!prompt || prompt.length > 6000) return res.status(400).json({ message: 'Provide a document request between 1 and 6,000 characters.' });
+  if (!['docx', 'pdf', 'md', 'txt'].includes(format)) return res.status(400).json({ message: 'Choose DOCX, PDF, Markdown or TXT format.' });
+  try {
+    const result = await chatWithAssistant([{ role: 'user', content: 'Create a complete, well-structured document based on this request. Return only the document body in clean Markdown, without prefatory commentary or a code fence. Use accurate information, clear headings and useful tables where appropriate. Request: ' + prompt }]);
+    const file = generateDocument(result.reply, format);
+    const base = prompt.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'hashee-ai-document';
+    return res.json({ name: base + '.' + file.extension, mimeType: file.mimeType, data: file.buffer.toString('base64'), provider: result.provider });
+  } catch (error) { return res.status(502).json({ message: error instanceof Error ? error.message : 'Document generation failed.' }); }
+});
 app.post('/api/chat', limitAiRequests, async (req, res) => {
   const raw = req.body?.messages;
   if (!Array.isArray(raw) || raw.length < 1 || raw.length > 20) {
