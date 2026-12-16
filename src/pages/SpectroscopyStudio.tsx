@@ -262,7 +262,7 @@ export function SpectroscopyStudio() {
       const advice = await analyzeSpectrum({
         technique, xUnit,
         peaks: peaks.slice(0, 80).map(peak => ({ x: peak.x, y: peak.y, kind: peak.kind, assignment: assignments[peak.index] ?? '' })),
-        ...(referencePositions.length ? { reference: { label: referenceLabel.trim() || 'User-supplied reference', tolerance: Number(referenceTolerance), matches } } : {}),
+        ...(referencePositions.length ? { reference: { label: referenceLabel.trim() || 'User-supplied reference', tolerance: Number(referenceTolerance), positions: referencePositions, matches } } : {}),
         ruleBasedHints,
         processing: [baseline === 'linear' ? 'Linear endpoint baseline subtraction' : 'No baseline correction', smoothing > 1 ? `Moving-average smoothing (${smoothing} points)` : 'No smoothing', normalization === 'none' ? 'No normalization' : normalization === 'max' ? 'Maximum-absolute normalization' : 'Min–max normalization']
       });
