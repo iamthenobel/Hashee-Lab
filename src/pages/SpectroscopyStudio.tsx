@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import { Activity, BarChart3, FileUp, FlaskConical, Info, Upload, X, ZoomIn, ZoomOut, RotateCcw, ChevronLeft, ChevronRight } from 'lucide-react';
 import { PageHeader } from '../components/layout/AppShell';
@@ -8,7 +8,7 @@ import type { SpectroscopyAdvice } from '../api';
 type Technique = 'FTIR' | 'UV-Vis' | '¹H NMR' | '¹³C NMR' | 'Mass spectrometry';
 type Point = { x: number; y: number };
 type Peak = Point & { index: number; kind: 'maximum' | 'minimum' };
-function detectPeaks(points: Point[], kind: 'maximum' | 'minimum', threshold: number): Peak[] {
+export function detectPeaks(points: Point[], kind: 'maximum' | 'minimum', threshold: number): Peak[] {
   if (points.length < 3) return [];
   const values = points.map(p => p.y);
   const low = Math.min(...values), high = Math.max(...values);
@@ -76,7 +76,7 @@ function findNMRAssignments(features: Peak[], carbon: boolean): { band: NMRShift
   const ranges = carbon ? carbonShifts : protonShifts;
   return features.flatMap(feature => ranges.filter(range => feature.x >= range.min && feature.x <= range.max).map(band => ({ band, feature })));
 }
-function integrateNMRRegion(points: Point[], start: number, end: number): number | null {
+export function integrateNMRRegion(points: Point[], start: number, end: number): number | null {
   const low = Math.min(start, end), high = Math.max(start, end);
   const region = points.filter(point => point.x >= low && point.x <= high);
   if (region.length < 2) return null;
@@ -93,7 +93,7 @@ const techniques: Technique[] = ['FTIR', 'UV-Vis', '¹H NMR', '¹³C NMR', 'Mass
 function parseReferencePositions(value: string): number[] {
   return value.split(/[,;\s]+/).map(item => item.trim()).filter(Boolean).map(Number).filter(value => Number.isFinite(value)).slice(0, 80);
 }
-function parseSpectrum(text: string): Point[] {
+export function parseSpectrum(text: string): Point[] {
   return text.replace(/^\uFEFF/, '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).flatMap(line => {
     const cells = line.split(/[;,\t ]+/);
     if (cells.length < 2) return [];
@@ -101,7 +101,7 @@ function parseSpectrum(text: string): Point[] {
     return Number.isFinite(x) && Number.isFinite(y) ? [{ x, y }] : [];
   }).sort((a, b) => a.x - b.x);
 }
-function processSpectrum(points: Point[], baseline: 'none' | 'linear', smoothing: number, normalization: 'none' | 'max' | 'minmax'): Point[] {
+export function processSpectrum(points: Point[], baseline: 'none' | 'linear', smoothing: number, normalization: 'none' | 'max' | 'minmax'): Point[] {
   if (!points.length) return [];
   let result = points.map(point => ({ ...point }));
   if (baseline === 'linear' && result.length > 1) {
@@ -189,6 +189,27 @@ function SpectrumPlot({ points, xUnit, peaks }: { points: Point[]; xUnit: string
     <p className="spectroscopy-plot-hint">Hover over the trace to inspect coordinates. Use the controls to zoom and pan.</p>
   </div>;
 }
+
+type SavedAnalysis = {
+  id: string; name: string; savedAt: string; technique: Technique; raw: string; fileName: string;
+  peakKind: 'maximum' | 'minimum'; threshold: number; assignments: Record<number, string>;
+  baseline: 'none' | 'linear'; smoothing: number; normalization: 'none' | 'max' | 'minmax';
+  uvMode: 'concentration' | 'absorbance'; uvAbsorbance: string; uvEpsilon: string; uvPath: string; uvConcentration: string;
+  nmrRegionStart: string; nmrRegionEnd: string; referenceLabel: string; referencePeaksText: string; referenceTolerance: string;
+  aiAdvice?: SpectroscopyAdvice;
+};
+const SPECTROSCOPY_STORAGE_KEY = 'hashee-lab:spectroscopy-saved:v1';
+function downloadTextFile(filename: string, content: string, type: string) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url; anchor.download = filename; anchor.click();
+  URL.revokeObjectURL(url);
+}
+function escapeReportHtml(value: unknown): string {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char);
+}
+
 export function SpectroscopyStudio() {
   const [technique, setTechnique] = useState<Technique>('FTIR');
   const [raw, setRaw] = useState(''); const [fileName, setFileName] = useState('');
@@ -212,6 +233,15 @@ export function SpectroscopyStudio() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');
   const [aiAdvice, setAiAdvice] = useState<{ advice: SpectroscopyAdvice; evidenceKey: string } | null>(null);
+  const [savedAnalyses, setSavedAnalyses] = useState<SavedAnalysis[]>(() => {
+    try {
+      const stored = localStorage.getItem(SPECTROSCOPY_STORAGE_KEY);
+      const parsed = stored ? JSON.parse(stored) : [];
+      return Array.isArray(parsed) ? parsed.filter(item => item && typeof item.id === 'string' && typeof item.raw === 'string') : [];
+    } catch { return []; }
+  });
+  const [saveName, setSaveName] = useState('');
+  const [saveMessage, setSaveMessage] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const points = useMemo(() => parseSpectrum(raw), [raw]);
   const processedPoints = useMemo(() => processSpectrum(points, baseline, smoothing, normalization), [points, baseline, smoothing, normalization]);
@@ -251,6 +281,76 @@ export function SpectroscopyStudio() {
   const xUnit = technique === 'FTIR' ? 'cm⁻¹' : technique.includes('NMR') ? 'ppm' : technique === 'UV-Vis' ? 'nm' : 'm/z';
   const aiEvidenceKey = JSON.stringify({ technique, peaks: peaks.slice(0, 80).map(peak => ({ x: peak.x, y: peak.y, kind: peak.kind, assignment: assignments[peak.index] ?? '' })), referenceLabel, referencePositions, referenceTolerance, baseline, smoothing, normalization, uvResult });
   const currentAiAdvice = aiAdvice?.evidenceKey === aiEvidenceKey ? aiAdvice.advice : null;
+  useEffect(() => {
+    try { localStorage.setItem(SPECTROSCOPY_STORAGE_KEY, JSON.stringify(savedAnalyses)); }
+    catch { setSaveMessage('Browser storage is full or unavailable. Export a JSON backup before leaving this page.'); }
+  }, [savedAnalyses]);
+  const duplicateXCount = useMemo(() => {
+    let duplicates = 0;
+    for (let i = 1; i < points.length; i++) if (points[i].x === points[i - 1].x) duplicates++;
+    return duplicates;
+  }, [points]);
+  const spacingStats = useMemo(() => {
+    if (points.length < 3) return null;
+    const gaps = points.slice(1).map((point, index) => Math.abs(point.x - points[index].x)).filter(gap => gap > 0);
+    if (gaps.length < 2) return null;
+    const mean = gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length;
+    const variance = gaps.reduce((sum, gap) => sum + (gap - mean) ** 2, 0) / gaps.length;
+    return { mean, cv: mean ? Math.sqrt(variance) / mean : 0 };
+  }, [points]);
+  const qualityWarnings = [
+    duplicateXCount ? `${duplicateXCount} repeated X coordinate(s) detected.` : '',
+    spacingStats && spacingStats.cv > 0.05 ? 'X-axis spacing is non-uniform; algorithms that assume uniform sampling may need resampling.' : '',
+    points.length > 0 && points.length < 10 ? 'Very few data points are available; peak analysis may be unreliable.' : '',
+    points.length > 0 && new Set(points.map(point => point.y)).size === 1 ? 'The Y signal is constant; no meaningful peaks can be detected.' : ''
+  ].filter(Boolean);
+
+  function saveCurrentAnalysis() {
+    if (points.length < 3) { setSaveMessage('Load at least three valid X/Y pairs before saving.'); return; }
+    const name = saveName.trim() || fileName || `${technique} analysis`;
+    const snapshot: SavedAnalysis = {
+      id: `spectrum-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name, savedAt: new Date().toISOString(),
+      technique, raw, fileName, peakKind, threshold, assignments, baseline, smoothing, normalization,
+      uvMode, uvAbsorbance, uvEpsilon, uvPath, uvConcentration, nmrRegionStart, nmrRegionEnd,
+      referenceLabel, referencePeaksText, referenceTolerance, ...(currentAiAdvice ? { aiAdvice: currentAiAdvice } : {})
+    };
+    setSavedAnalyses(current => [snapshot, ...current.filter(item => item.name !== name)].slice(0, 30));
+    setSaveMessage(`Saved “${name}” in this browser.`);
+  }
+  function loadSavedAnalysis(item: SavedAnalysis) {
+    setTechnique(item.technique); setRaw(item.raw); setFileName(item.fileName); setPeakKind(item.peakKind);
+    setThreshold(item.threshold); setAssignments(item.assignments ?? {}); setBaseline(item.baseline);
+    setSmoothing(item.smoothing); setNormalization(item.normalization); setUvMode(item.uvMode);
+    setUvAbsorbance(item.uvAbsorbance); setUvEpsilon(item.uvEpsilon); setUvPath(item.uvPath);
+    setUvConcentration(item.uvConcentration); setNmrRegionStart(item.nmrRegionStart); setNmrRegionEnd(item.nmrRegionEnd);
+    setReferenceLabel(item.referenceLabel); setReferencePeaksText(item.referencePeaksText); setReferenceTolerance(item.referenceTolerance);
+    setAiAdvice(null); setAiError(''); setError(''); setSaveMessage(`Loaded “${item.name}”. Rerun AI analysis to refresh its interpretation.`);
+  }
+  function exportAnalysisJson() {
+    if (points.length < 3) return;
+    const report = { schemaVersion: 1, exportedAt: new Date().toISOString(), technique, fileName, xUnit, rawPoints: points, processedPoints, processing: { baseline, smoothing, normalization }, peakSettings: { peakKind, threshold }, peaks, assignments, reference: { label: referenceLabel, tolerance: Number(referenceTolerance), positions: referencePositions, matches: referenceMatches }, qualityWarnings, uvResult, nmrIntegration: isNMR && !isCarbonNMR ? { start: nmrRegionStart, end: nmrRegionEnd, area: nmrIntegral } : undefined, aiInterpretation: currentAiAdvice ?? undefined };
+    downloadTextFile(`hashee-spectrum-${Date.now()}.json`, JSON.stringify(report, null, 2), 'application/json');
+  }
+  function exportSpectrumCsv() {
+    if (points.length < 3) return;
+    const rows = [['X (' + xUnit + ')', 'Raw Y', 'Processed Y', 'Peak type', 'Assignment']];
+    const byIndex = new Map(peaks.map(peak => [peak.index, peak]));
+    points.forEach((point, index) => {
+      const peak = byIndex.get(index);
+      rows.push([String(point.x), String(point.y), String(processedPoints[index]?.y ?? ''), peak?.kind ?? '', assignments[index] ?? '']);
+    });
+    const csv = rows.map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\n');
+    downloadTextFile(`hashee-spectrum-${Date.now()}.csv`, csv, 'text/csv;charset=utf-8');
+  }
+  function exportReportHtml() {
+    if (points.length < 3) return;
+    const peakRows = peaks.map((peak, index) => `<tr><td>${index + 1}</td><td>${peak.x}</td><td>${peak.y}</td><td>${escapeReportHtml(peak.kind)}</td><td>${escapeReportHtml(assignments[peak.index] ?? '')}</td></tr>`).join('');
+    const warningRows = qualityWarnings.length ? qualityWarnings.map(item => `<li>${escapeReportHtml(item)}</li>`).join('') : '<li>No automated data-quality warnings.</li>';
+    const aiBlock = currentAiAdvice ? `<h2>AI interpretation · ${escapeReportHtml(currentAiAdvice.provider)}</h2><p>${escapeReportHtml(currentAiAdvice.summary)}</p><ul>${currentAiAdvice.observations.map(item => `<li><strong>${escapeReportHtml(item.claim)}</strong> (${item.confidence}): ${escapeReportHtml(item.evidence)}</li>`).join('')}</ul><p><em>AI output is a hypothesis, not a confirmed identification.</em></p>` : '';
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Hashee Lab · Spectrum report</title><style>body{font:14px/1.5 system-ui,sans-serif;max-width:900px;margin:40px auto;padding:0 24px;color:#18212b}h1,h2{margin-bottom:8px}table{border-collapse:collapse;width:100%;margin:16px 0}th,td{border:1px solid #ccd3da;padding:7px;text-align:left}th{background:#f1f4f7}.muted{color:#586574}@media print{body{margin:12mm;max-width:none}}</style></head><body><h1>Hashee Lab · Spectroscopy report</h1><p class="muted">Generated ${new Date().toLocaleString()} · ${escapeReportHtml(technique)} · ${escapeReportHtml(fileName || 'Pasted spectrum')}</p><h2>Dataset</h2><p>${points.length} valid points; X range ${points[0].x}–${points[points.length-1].x} ${escapeReportHtml(xUnit)}. Detected features: ${peaks.length}.</p><p>Processing: ${baseline === 'linear' ? 'linear endpoint baseline' : 'no baseline correction'}; ${smoothing > 1 ? `moving average (${smoothing})` : 'no smoothing'}; ${normalization} normalization.</p><h2>Data quality checks</h2><ul>${warningRows}</ul><h2>Detected features and annotations</h2><table><thead><tr><th>#</th><th>X</th><th>Y</th><th>Type</th><th>Assignment</th></tr></thead><tbody>${peakRows || '<tr><td colspan="5">No features detected.</td></tr>'}</tbody></table><h2>Reference matching</h2><p>${referenceMatches.filter(match => match.observedX !== null).length} of ${referenceMatches.length} supplied reference positions matched within tolerance ${escapeReportHtml(referenceTolerance)} ${escapeReportHtml(xUnit)}.</p>${uvResult ? `<h2>Beer–Lambert calculation</h2><p>${escapeReportHtml(uvResult.equation)} = ${uvResult.value.toExponential(5)} ${escapeReportHtml(uvResult.unit)}</p>` : ''}${isNMR && !isCarbonNMR ? `<h2>¹H integration</h2><p>Window ${escapeReportHtml(nmrRegionStart)}–${escapeReportHtml(nmrRegionEnd)} ppm; area ${nmrIntegral === null ? 'unavailable' : nmrIntegral.toPrecision(6)} intensity·ppm.</p>` : ''}${aiBlock}<p class="muted">This report contains automated candidate features and approximate reference-region suggestions. Verify results against instrument metadata, validated references and chemical context. It is not a certified analytical result.</p></body></html>`;
+    downloadTextFile(`hashee-spectrum-report-${Date.now()}.html`, html, 'text/html;charset=utf-8');
+  }
+
   async function requestAiInterpretation() {
     if (!peaks.length) return;
     if (referencePositions.length && (!Number.isFinite(Number(referenceTolerance)) || Number(referenceTolerance) <= 0)) { setAiError('Reference tolerance must be a positive number.'); return; }
@@ -282,7 +382,7 @@ export function SpectroscopyStudio() {
   }
   function clear() { setRaw(''); setFileName(''); setError(''); if (fileRef.current) fileRef.current.value = ''; }
   return <div className="spectroscopy-page">
-    <PageHeader eyebrow="ANALYTICAL WORKSPACE" title="Spectroscopy Studio" description="Import experimental spectra, inspect numerical data and prepare it for analysis." action={<span className="spectroscopy-status"><i/> PHASE 7 · REFERENCE + AI</span>} />
+    <PageHeader eyebrow="ANALYTICAL WORKSPACE" title="Spectroscopy Studio" description="Import experimental spectra, inspect numerical data and prepare it for analysis." action={<span className="spectroscopy-status"><i/> PHASE 8 · REPORTS + QA</span>} />
     <div className="spectroscopy-techniques" role="tablist" aria-label="Spectroscopy technique">{techniques.map(t => <button key={t} role="tab" aria-selected={technique === t} className={technique === t ? 'active' : ''} onClick={() => { setTechnique(t); setReferenceTolerance(t === 'FTIR' ? '10' : t.includes('NMR') ? '0.1' : t === 'UV-Vis' ? '5' : '0.2'); }}>{t}</button>)}</div>
     <div className="spectroscopy-intro card"><Activity size={20}/><div><strong>{technique} workspace</strong><p>{technique === 'FTIR' ? 'Infrared wavenumber and signal intensity.' : technique === 'UV-Vis' ? 'Absorbance or transmittance against wavelength.' : technique.includes('NMR') ? 'Chemical-shift data for NMR analysis.' : 'Mass-to-charge ratio against ion intensity.'}</p></div></div>
     <div className="spectroscopy-grid">
@@ -376,6 +476,28 @@ export function SpectroscopyStudio() {
         {currentAiAdvice.limitations.length > 0 && <div className="spectroscopy-ai-list"><strong>Limitations</strong><ul>{currentAiAdvice.limitations.map((item,index) => <li key={index}>{item}</li>)}</ul></div>}
       </div>}
     </section>}
-    <section className="card spectroscopy-roadmap"><span className="section-eyebrow">IMPLEMENTATION ROADMAP</span><h2>Development progress</h2><div className="spectroscopy-progress"><div><span style={{width:'87.5%'}}/></div><strong>7 / 8 segments · 87.5%</strong></div><ol><li className="done">Workspace and data intake</li><li className="done">Interactive spectrum visualization</li><li className="done">Peak detection and annotations</li><li className="done">Signal processing tools</li><li className="done">FTIR and UV-Vis interpretation</li><li className="done">NMR analysis</li><li className="done">Reference matching and AI assistant</li><li>Reports, persistence and QA</li></ol></section>
+
+    <section className="card spectroscopy-panel spectroscopy-processing-panel">
+      <div className="spectroscopy-heading"><div><span className="section-eyebrow">08 / REPORT + QA</span><h2>Save, export and quality checks</h2></div><FileUp size={18}/></div>
+      <p className="spectroscopy-note">Saved analyses are stored locally in this browser only. They are not synchronized to an account or uploaded to the server. Export a JSON backup to move work between devices.</p>
+      <div className="spectroscopy-reference-grid">
+        <label>Analysis name<input value={saveName} onChange={event => setSaveName(event.target.value)} placeholder={fileName || `${technique} analysis`}/></label>
+        <div className="spectroscopy-ai-action"><button className="primary-button" onClick={saveCurrentAnalysis} disabled={points.length < 3}>Save analysis</button><span>{savedAnalyses.length} saved locally · maximum 30</span></div>
+      </div>
+      <div className="spectroscopy-processing-controls">
+        <button className="secondary-button" onClick={exportReportHtml} disabled={points.length < 3}>Export HTML report</button>
+        <button className="secondary-button" onClick={exportAnalysisJson} disabled={points.length < 3}>Export JSON data</button>
+        <button className="secondary-button" onClick={exportSpectrumCsv} disabled={points.length < 3}>Export CSV</button>
+      </div>
+      {saveMessage && <p className="spectroscopy-note" role="status">{saveMessage}</p>}
+      <div className="spectroscopy-band-list">
+        <div className="spectroscopy-band-row"><div><strong>Data integrity</strong><span>{points.length.toLocaleString()} valid points · {duplicateXCount} repeated X coordinates · original imported values preserved</span></div></div>
+        <div className="spectroscopy-band-row"><div><strong>Sampling interval</strong><span>{spacingStats ? `Mean ΔX ${spacingStats.mean.toPrecision(5)} · coefficient of variation ${(spacingStats.cv * 100).toFixed(2)}%` : 'Load at least three points to assess sampling.'}</span></div></div>
+        {qualityWarnings.length ? qualityWarnings.map((warning, index) => <div className="spectroscopy-band-row" key={index}><div><strong>Review required</strong><span>{warning}</span></div></div>) : points.length >= 3 ? <div className="spectroscopy-band-row"><div><strong>Automated checks</strong><span>No duplicate-coordinate, irregular-spacing or low-point-count warnings detected.</span></div></div> : null}
+      </div>
+      {savedAnalyses.length > 0 && <div className="spectroscopy-band-list"><strong>Saved analyses</strong>{savedAnalyses.map(item => <div className="spectroscopy-band-row" key={item.id}><div><strong>{item.name}</strong><span>{item.technique} · {new Date(item.savedAt).toLocaleString()} · {parseSpectrum(item.raw).length} points</span></div><div className="spectroscopy-ai-action"><button className="secondary-button" onClick={() => loadSavedAnalysis(item)}>Load</button><button className="secondary-button" onClick={() => setSavedAnalyses(current => current.filter(saved => saved.id !== item.id))}>Delete</button></div></div>)}</div>}
+    </section>
+
+    <section className="card spectroscopy-roadmap"><span className="section-eyebrow">IMPLEMENTATION ROADMAP</span><h2>Development progress</h2><div className="spectroscopy-progress"><div><span style={{width:'100%'}}/></div><strong>8 / 8 segments · 100%</strong></div><ol><li className="done">Workspace and data intake</li><li className="done">Interactive spectrum visualization</li><li className="done">Peak detection and annotations</li><li className="done">Signal processing tools</li><li className="done">FTIR and UV-Vis interpretation</li><li className="done">NMR analysis</li><li className="done">Reference matching and AI assistant</li><li className="done">Reports, persistence and QA</li></ol></section>
   </div>;
 }
