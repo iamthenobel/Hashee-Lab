@@ -68,3 +68,30 @@ export async function fetchElements(): Promise<ElementRecord[]> {
   if (!response.ok) throw new Error('Element reference data could not be loaded.');
   return response.json() as Promise<ElementRecord[]>;
 }
+
+export type SpectroscopyEvidence = {
+  technique: 'FTIR' | 'UV-Vis' | '¹H NMR' | '¹³C NMR' | 'Mass spectrometry';
+  xUnit: string;
+  peaks: Array<{ x: number; y: number; kind: 'maximum' | 'minimum'; assignment?: string }>;
+  reference?: { label: string; tolerance: number; positions: number[] };
+  ruleBasedHints: string[];
+  processing: string[];
+};
+
+export type SpectroscopyAdvice = {
+  summary: string;
+  observations: Array<{ claim: string; evidence: string; confidence: 'high' | 'medium' | 'low' }>;
+  nextSteps: string[];
+  limitations: string[];
+  provider: string;
+};
+
+export async function analyzeSpectrum(evidence: SpectroscopyEvidence): Promise<SpectroscopyAdvice> {
+  const response = await fetch('/api/spectroscopy/analyze', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(evidence)
+  });
+  if (!response.ok) throw new Error((await response.json().catch(() => null))?.message ?? 'Spectroscopy analysis failed.');
+  return response.json();
+}
