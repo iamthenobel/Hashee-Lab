@@ -21,12 +21,12 @@ describe('thermodynamic state functions', () => {
     const result = calculateGibbsEnergy(-100, -200, 298.15);
     expect(result.entropyTermKJPerMol).toBeCloseTo(-59.63, 2);
     expect(result.gibbsKJPerMol).toBeCloseTo(-40.37, 2);
-    expect(result.spontaneity).toBe('spontaneous');
+    expect(result.spontaneity).toBe('standard-state-forward-favoured');
   });
 
   it('classifies positive and zero Gibbs energy', () => {
-    expect(calculateGibbsEnergy(20, 10, 300).spontaneity).toBe('non-spontaneous');
-    expect(calculateGibbsEnergy(0, 0, 300).spontaneity).toBe('at-equilibrium');
+    expect(calculateGibbsEnergy(20, 10, 300).spontaneity).toBe('standard-state-reverse-favoured');
+    expect(calculateGibbsEnergy(0, 0, 300).spontaneity).toBe('standard-state-zero');
   });
 
   it('returns a positive crossover temperature when physically meaningful', () => {
