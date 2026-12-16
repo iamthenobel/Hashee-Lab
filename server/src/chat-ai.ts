@@ -53,7 +53,7 @@ export async function chatWithAssistant(messages: ChatMessage[], images: ChatIma
         : await fetch(provider.endpoint, {
             method: 'POST',
             headers: { 'content-type': 'application/json', authorization: `Bearer ${provider.key}` },
-            body: JSON.stringify({ model: selectedModel, messages: [{ role: 'system', content: system }, ...messages.map((message, index) => images.length && index === messages.length - 1 ? { role: message.role, content: [{ type: 'text', text: message.content }, ...images.map(image => ({ type: 'image_url', image_url: { url: `data:${image.mimeType};base64,${image.data}`, detail: 'high' } }))] } : message)], max_tokens: 1800, temperature: 0.25 }),
+            body: JSON.stringify({ model: selectedModel, messages: [{ role: 'system', content: system }, ...messages.map((message, index) => images.length && index === messages.length - 1 ? { role: message.role, content: [{ type: 'text', text: message.content }, ...images.map(image => ({ type: 'image_url', image_url: { url: `data:${image.mimeType};base64,${image.data}` } }))] } : message)], max_tokens: 1800, temperature: 0.25 }),
             signal: AbortSignal.timeout(30000)
           });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
