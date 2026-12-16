@@ -225,3 +225,13 @@
 .spectroscopy-uv-result span{color:var(--muted);font:11px 'IBM Plex Mono',monospace}
 .spectroscopy-uv-result strong{color:var(--accent);font:600 14px 'IBM Plex Mono',monospace;text-align:right;overflow-wrap:anywhere}
 @media(max-width:650px){.spectroscopy-band-list,.spectroscopy-uv-grid{grid-template-columns:1fr}.spectroscopy-uv-result{align-items:flex-start;flex-direction:column}.spectroscopy-uv-result strong{text-align:left}}
+
+
+/* Spectroscopy Studio — phase 6 NMR analysis */
+.spectroscopy-nmr-panel{min-width:0}
+.spectroscopy-nmr-integration{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.spectroscopy-nmr-integration>div:first-child strong{display:block;font-size:12px;margin-top:5px}
+.spectroscopy-nmr-window{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:8px}
+.spectroscopy-nmr-window label{display:grid;gap:7px;min-width:0;font-size:11px;font-weight:600}
+.spectroscopy-nmr-window input{width:100%;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);color:var(--text);font:12px 'IBM Plex Mono',monospace}
+@media(max-width:520px){.spectroscopy-nmr-window{grid-template-columns:1fr}}
