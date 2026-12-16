@@ -34,11 +34,12 @@ A dedicated physical-chemistry workspace. Deterministic TypeScript calculation m
 - Input/domain validation and regression tests for quotient, conversion, direction and ICE calculations.
 - Scope is one independent reaction at constant volume with ideal concentration activities; coupled reactions, non-ideal activities and gas-mixture fugacities remain out of scope.
 
-### Phase 5 — Advanced equilibrium
-- Le Chatelier perturbation explorer and equilibrium response plots.
-- Coupled equilibria and acid/base equilibrium extensions beyond the existing pH calculator.
-- Activity/fugacity limitations and ideal-solution / ideal-gas assumptions.
-- Sensitivity analysis and numerical conditioning diagnostics.
+### Phase 5 — Advanced equilibrium (implemented)
+- Le Chatelier perturbation explorer for concentration changes, volume changes and temperature shifts; temperature-dependent K estimated with the van ’t Hoff relation.
+- Weak monoprotic-acid speciation coupled to water autoionization, solved from charge balance with a bracketed numerical method.
+- Ionic strength, Davies activity coefficients and activity-based reaction quotient for dissolved aqueous species.
+- Local equilibrium-extent sensitivity to ln K using central finite differences.
+- Explicit validity notes: Davies is an approximate 25 °C model (usual working range up to ~0.5 mol L⁻¹); van ’t Hoff assumes constant ΔrH°; acid-base model assumes one monoprotic weak acid and an ideal dilute solution; equilibrium solver remains one independent reaction. Gas fugacity and general multi-reaction solvers are not implemented.
 
 ### Phase 6 — Kinetics
 - Arrhenius equation, activation energy and temperature-dependent rate constants.
