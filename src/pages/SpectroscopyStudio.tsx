@@ -250,10 +250,7 @@ export function SpectroscopyStudio() {
         {fileName && <div className="spectroscopy-file"><FileUp size={15}/><span>{fileName}</span><button onClick={clear} aria-label="Remove file"><X size={15}/></button></div>}
         <p className="spectroscopy-note"><Info size={15}/> Two numeric columns are required: X coordinate and Y intensity. Header rows are allowed. Original values are preserved.</p>
         <label htmlFor="spectrum-data">Or paste X/Y data</label>
-        <textarea id="spectrum-data" rows={7} value={raw} onChange={e => { setRaw(e.target.value); setFileName('Pasted spectrum data'); setError(''); }} placeholder={'Wavenumber,Transmittance
-4000,98.2
-3990,97.8
-3980,96.5'}/>
+        <textarea id="spectrum-data" rows={7} value={raw} onChange={e => { setRaw(e.target.value); setFileName('Pasted spectrum data'); setError(''); }} placeholder={'Wavenumber,Transmittance\n4000,98.2\n3990,97.8\n3980,96.5'}/>
         <div className="spectroscopy-actions"><button className="secondary-button" onClick={clear} disabled={!raw}>Clear data</button><span>{points.length.toLocaleString()} valid points</span></div>
       </section>
       <section className="card spectroscopy-panel spectroscopy-visual-panel">
