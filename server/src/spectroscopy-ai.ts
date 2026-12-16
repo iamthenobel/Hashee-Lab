@@ -2,7 +2,7 @@ export type SpectroscopyEvidence = {
   technique: 'FTIR' | 'UV-Vis' | '¹H NMR' | '¹³C NMR' | 'Mass spectrometry';
   xUnit: string;
   peaks: Array<{ x: number; y: number; kind: 'maximum' | 'minimum'; assignment?: string }>;
-  reference?: { label: string; tolerance: number; matches: Array<{ referenceX: number; observedX: number; delta: number }> };
+  reference?: { label: string; tolerance: number; positions: number[]; matches: Array<{ referenceX: number; observedX: number; delta: number }> };
   ruleBasedHints: string[];
   processing: string[];
 };
