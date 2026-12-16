@@ -378,3 +378,7 @@
 .thermo-kinetics-plots svg{display:block;width:100%;height:auto;max-height:180px}
 @media(max-width:760px){.thermo-kinetics-plots{grid-template-columns:1fr}}
 @media(max-width:520px){.thermo-kinetics-fit-grid{grid-template-columns:1fr}}
+
+.thermo-fit-inputs{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:12px;align-items:end}
+.thermo-time-unit{min-width:0}
+@media(max-width:520px){.thermo-fit-inputs{grid-template-columns:1fr}}
