@@ -67,8 +67,8 @@ async function extractPdf(buffer: Buffer): Promise<string> {
     isEvalSupported: false,
     stopAtErrors: false
   });
-  const pdf = await loadingTask.promise;
   try {
+    const pdf = await loadingTask.promise;
     if (pdf.numPages > 300) throw new Error('This PDF has too many pages to analyze (maximum 300).');
     const pages: string[] = [];
     let remaining = MAX_EXTRACTED_CHARS;
@@ -94,7 +94,7 @@ async function extractPdf(buffer: Buffer): Promise<string> {
     if (text.length < 20) throw new Error('No selectable text was found. This PDF may be scanned or image-only; OCR is not supported yet.');
     return text;
   } finally {
-    await pdf.destroy();
+    await loadingTask.destroy();
   }
 }
 
