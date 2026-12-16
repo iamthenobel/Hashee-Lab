@@ -1526,9 +1526,10 @@ packages:
     resolution: {integrity: sha512-vg8Pw1x+AFKy4AMDvhuWl5cOYV8d698UoEANoFFhc79hqXDnZQqnOXoxw3HG907WHOg1JYOvLhP756boddFxpA==}
     engines: {node: '>=22.13.0 || >=24'}
 
-  pdfjs-dist@6.5.438: {}
 
 snapshots:
+
+  pdfjs-dist@6.5.438: {}
 
   '@asamuzakjp/css-color@3.2.0':
     dependencies:
