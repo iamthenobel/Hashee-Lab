@@ -49,7 +49,8 @@ function isTableDivider(line: string) {
 function CodeBlock({ source, language }: { source: string; language: string }) {
   const [copied, setCopied] = useState(false);
   const [preview, setPreview] = useState(false);
-  const looksLikeHtml = /<!doctype\\s+html|<html(?:\\s|>)|<(?:head|body|main|section|article|div|header|footer|nav|h[1-6])(?:\\s|>)/i.test(source);\n  const canPreview = /^(html?|xhtml|html5|markup)(?:[-+].*)?$/i.test(language) || looksLikeHtml;
+  const looksLikeHtml = /<!doctype\s+html|<html(?:\s|>)|<(?:head|body|main|section|article|div|header|footer|nav|h[1-6])(?:\s|>)/i.test(source);
+  const canPreview = /^(html?|xhtml|html5|markup)(?:[-+].*)?$/i.test(language) || looksLikeHtml;
   const copyCode = async () => {
     try {
       await navigator.clipboard.writeText(source);
