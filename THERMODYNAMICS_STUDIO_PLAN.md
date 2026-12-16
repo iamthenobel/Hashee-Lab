@@ -41,10 +41,12 @@ A dedicated physical-chemistry workspace. Deterministic TypeScript calculation m
 - Local equilibrium-extent sensitivity to ln K using central finite differences.
 - Explicit validity notes: Davies is an approximate 25 °C model (usual working range up to ~0.5 mol L⁻¹); van ’t Hoff assumes constant ΔrH°; acid-base model assumes one monoprotic weak acid and an ideal dilute solution; equilibrium solver remains one independent reaction. Gas fugacity and general multi-reaction solvers are not implemented.
 
-### Phase 6 — Kinetics
-- Arrhenius equation, activation energy and temperature-dependent rate constants.
-- Integrated rate laws and reaction-order fitting from experimental data.
-- Linearized and nonlinear fit diagnostics; uncertainty and residual plots.
+### Phase 6 — Kinetics (implemented)
+- Arrhenius temperature correction for rate constants with activation-energy and absolute-temperature validation.
+- Zero-, first- and second-order integrated rate laws, instantaneous rates and half-lives.
+- Experimental reaction-order comparison using linearized diagnostics and nonlinear concentration-space least-squares fits.
+- Model comparison by concentration-space R² and RMSE, approximate rate-constant standard error, fitted-versus-observed and residual plots.
+- Fit assumptions: one reactant concentration follows one integrated rate law, first observation fixes [A]₀, and temperature/volume remain constant. Experimental time units are retained as entered; users must use consistent units.
 
 ### Phase 7 — AI chemistry assistant
 - Server-side provider integration using the existing AI provider configuration pattern.
