@@ -269,11 +269,15 @@ app.post('/api/chat/generate-image', limitAiRequests, async (req, res) => {
 
 app.post('/api/chat/generate-document', limitAiRequests, async (req, res) => {
   const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
-  const format = req.body?.format;
   if (!prompt || prompt.length > 6000) return res.status(400).json({ message: 'Provide a document request between 1 and 6,000 characters.' });
-  if (!['docx', 'pdf', 'md', 'txt'].includes(format)) return res.status(400).json({ message: 'Choose DOCX, PDF, Markdown or TXT format.' });
+  const normalizedPrompt = prompt.toLowerCase();
+  const format: 'docx' | 'pdf' | 'md' | 'txt' =
+    /\\b(pdf|portable document format)\\b/.test(normalizedPrompt) ? 'pdf'
+    : /\\b(markdown|\\.md|md file)\\b/.test(normalizedPrompt) ? 'md'
+    : /\\b(plain text|txt file|text file)\\b/.test(normalizedPrompt) ? 'txt'
+    : 'docx';
   try {
-    const result = await chatWithAssistant([{ role: 'user', content: 'Create a complete, well-structured document based on this request. Return only the document body in clean Markdown, without prefatory commentary or a code fence. Use accurate information, clear headings and useful tables where appropriate. Request: ' + prompt }]);
+    const result = await chatWithAssistant([{ role: 'user', content: 'Create a complete, well-structured document based on this request. Infer the requested output format from the user prompt: PDF when requested, Markdown when requested, plain text when requested, otherwise an editable Word DOCX. Return only the document body in clean Markdown, without prefatory commentary or a code fence. Use accurate information, clear headings and useful tables where appropriate. Request: ' + prompt }]);
     const file = generateDocument(result.reply, format);
     const base = prompt.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'hashee-ai-document';
     return res.json({ name: base + '.' + file.extension, mimeType: file.mimeType, data: file.buffer.toString('base64'), provider: result.provider });
