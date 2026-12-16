@@ -34,7 +34,6 @@ export function AIChatRoom() {
   const [preparingFiles, setPreparingFiles] = useState(false);
   const [documentContext, setDocumentContext] = useState<DocumentContext[]>([]);
   const [generationLoading, setGenerationLoading] = useState(false);
-  const [documentFormat, setDocumentFormat] = useState<'docx' | 'pdf' | 'md' | 'txt'>('docx');
   const [generatedImages, setGeneratedImages] = useState<{ data: string; mimeType: string; prompt: string; model: string }[]>([]);
   const [generatedDocuments, setGeneratedDocuments] = useState<{ data: string; mimeType: string; name: string }[]>([]);
   const [uploadError, setUploadError] = useState('');
@@ -150,7 +149,7 @@ export function AIChatRoom() {
     if (!prompt || loading || generationLoading) return;
     setGenerationLoading(true); setError('');
     try {
-      const response = await fetch('/api/chat/generate-document', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt, format: documentFormat }) });
+      const response = await fetch('/api/chat/generate-document', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt }) });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.message ?? 'Document generation failed.');
       if (typeof payload.data !== 'string' || !payload.data || typeof payload.name !== 'string') throw new Error('The document service returned an invalid file.');
@@ -252,7 +251,6 @@ export function AIChatRoom() {
         <input type="file" id="ai-chat-image-input" disabled={preparingFiles || preparingImages || loading} className="ai-chat-file-input" accept="image/png,image/jpeg,image/webp" multiple onChange={event => { void addImages(event.target.files); event.currentTarget.value = ''; }} aria-label="Attach images" />
         <label htmlFor="ai-chat-image-input" className="ai-chat-attach-button" title="Attach images"><ImagePlus size={17}/><span>Images</span></label>
         <button type="button" className="ai-chat-attach-button ai-chat-generate-button" onClick={() => void generateImageFromDraft()} disabled={loading || generationLoading || !draft.trim()} title="Generate an image from your prompt"><Sparkles size={16}/><span>{generationLoading ? 'Working…' : 'Image'}</span></button>
-        <select className="ai-chat-format-select" aria-label="Document format" value={documentFormat} onChange={event => setDocumentFormat(event.target.value as 'docx' | 'pdf' | 'md' | 'txt')} disabled={loading || generationLoading}><option value="docx">DOCX</option><option value="pdf">PDF</option><option value="md">Markdown</option><option value="txt">TXT</option></select>
         <button type="button" className="ai-chat-attach-button ai-chat-generate-button" onClick={() => void generateDocumentFromDraft()} disabled={loading || generationLoading || !draft.trim()} title="Generate a document from your prompt"><FileDown size={16}/><span>Document</span></button>
         <textarea value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(); } }} placeholder="Message Hashee AI…" rows={2} maxLength={8000} aria-label="Message Hashee AI" />
         <button type="submit" className="btn btn-primary" disabled={loading || generationLoading || preparingFiles || preparingImages || attachments.some(item => !item.extracted) || images.some(item => !item.data) || (!draft.trim() && !attachments.length && !images.length)} aria-label="Send message"><Send size={16}/><span>{preparingFiles || preparingImages ? 'Preparing…' : loading ? 'Sending…' : 'Send'}</span></button>
