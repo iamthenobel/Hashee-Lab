@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Atom, Beaker, BookOpen, Calculator, FlaskConical, LayoutDashboard, Moon, Settings, Sun, Table2, Workflow, PanelLeftClose, PanelLeftOpen, X, ChartNoAxesCombined, Sigma, Activity, Thermometer } from 'lucide-react';
+import { Atom, Beaker, BookOpen, Calculator, FlaskConical, LayoutDashboard, Moon, Settings, Sun, Table2, Workflow, PanelLeftClose, PanelLeftOpen, X, ChartNoAxesCombined, Sigma, Activity, Thermometer, MessageCircle } from 'lucide-react';
 
 const navItems = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -12,7 +12,8 @@ const navItems = [
   { to: '/symmetry', label: 'Symmetry Calculator', icon: Sigma },
   { to: '/reactions', label: 'Reaction Laboratory', icon: Workflow },
   { to: '/spectroscopy', label: 'Spectroscopy Studio', icon: Activity },
-  { to: '/thermodynamics', label: 'Thermodynamics Studio', icon: Thermometer }
+  { to: '/thermodynamics', label: 'Thermodynamics Studio', icon: Thermometer },
+  { to: '/ai-chat', label: 'AI Chat Room', icon: MessageCircle }
 ];
 
 const utilityItems = [
