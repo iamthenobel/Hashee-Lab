@@ -228,7 +228,7 @@ export function SpectroscopyStudio() {
     if (!Number.isFinite(tolerance) || tolerance <= 0) return [];
     return referencePositions.map(referenceX => {
       let best: Peak | undefined;
-      for (const peak of peaks) if (!used.has(peak.index) && (!best || Math.abs(peak.x - referenceX) < Math.abs(best.x - referenceX))) best = peak;
+      for (const peak of peaks.slice(0, 80)) if (!used.has(peak.index) && (!best || Math.abs(peak.x - referenceX) < Math.abs(best.x - referenceX))) best = peak;
       if (!best || Math.abs(best.x - referenceX) > tolerance) return { referenceX, observedX: null, delta: null };
       used.add(best.index);
       return { referenceX, observedX: best.x, delta: best.x - referenceX };
@@ -258,11 +258,10 @@ export function SpectroscopyStudio() {
         ? ftirAssignments.map(({band,feature}) => `${band.label}: observed ${feature.x.toFixed(2)} ${xUnit}; ${band.note}`)
         : isNMR ? nmrAssignments.map(({band,feature}) => `${band.label}: observed ${feature.x.toFixed(3)} ppm; ${band.note}`)
         : technique === 'UV-Vis' && uvResult ? [`Beer–Lambert calculation: ${uvResult.equation}; result ${uvResult.value} ${uvResult.unit}`] : [];
-      const matches = referenceMatches.filter(match => match.observedX !== null && match.delta !== null).map(match => ({ referenceX: match.referenceX, observedX: match.observedX as number, delta: match.delta as number }));
       const advice = await analyzeSpectrum({
         technique, xUnit,
         peaks: peaks.slice(0, 80).map(peak => ({ x: peak.x, y: peak.y, kind: peak.kind, assignment: assignments[peak.index] ?? '' })),
-        ...(referencePositions.length ? { reference: { label: referenceLabel.trim() || 'User-supplied reference', tolerance: Number(referenceTolerance), positions: referencePositions, matches } } : {}),
+        ...(referencePositions.length ? { reference: { label: referenceLabel.trim() || 'User-supplied reference', tolerance: Number(referenceTolerance), positions: referencePositions } } : {}),
         ruleBasedHints,
         processing: [baseline === 'linear' ? 'Linear endpoint baseline subtraction' : 'No baseline correction', smoothing > 1 ? `Moving-average smoothing (${smoothing} points)` : 'No smoothing', normalization === 'none' ? 'No normalization' : normalization === 'max' ? 'Maximum-absolute normalization' : 'Min–max normalization']
       });
