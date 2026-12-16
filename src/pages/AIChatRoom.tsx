@@ -29,6 +29,7 @@ export function AIChatRoom() {
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   const [images, setImages] = useState<ImageAttachment[]>([]);
+  const [imageContext, setImageContext] = useState<ImageAttachment[]>([]);
   const [preparingImages, setPreparingImages] = useState(false);
   const imagePreviewUrls = useRef<string[]>([]);
   const [preparingFiles, setPreparingFiles] = useState(false);
@@ -157,9 +158,9 @@ export function AIChatRoom() {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          messages: next.slice(-20),
+          messages: next.slice(-20).map(({ role, content }) => ({ role, content })),
           documents: sentAttachments.map(({ extracted }) => extracted),
-          images: sentImages.map(({ file, data }) => ({ name: file.name, mimeType: file.type, data })),
+          images: (sentImages.length ? sentImages : imageContext).map(({ file, data }) => ({ name: file.name, mimeType: file.type, data })),
           documentContext
         })
       });
@@ -176,6 +177,7 @@ export function AIChatRoom() {
       if (typeof payload.reply !== 'string' || !payload.reply.trim()) throw new Error('The AI service returned an empty reply.');
       setMessages(current => [...current, { role: 'assistant', content: payload.reply }]);
       if (Array.isArray(payload.documentContext)) setDocumentContext(payload.documentContext);
+      if (sentImages.length) setImageContext(sentImages);
       setAttachments([]);
       setProvider(payload.provider ?? '');
     } catch (e) {
@@ -191,7 +193,7 @@ export function AIChatRoom() {
     <div className="ai-chat-shell card">
       <header className="ai-chat-heading">
         <div className="ai-chat-heading-copy"><span className="card-kicker">HASHEE LAB INTELLIGENCE</span><h1>AI Chat Room</h1><p>Ask about chemistry, experiments, calculations and the tools across Hashee Lab.</p></div>
-        <button type="button" className="icon-button" onClick={() => { setMessages([]); setError(''); setProvider(''); setFeedback(''); setAttachments([]); setImages([]); imagePreviewUrls.current.forEach(url => URL.revokeObjectURL(url)); imagePreviewUrls.current = []; setDocumentContext([]); setUploadError(''); }} disabled={!messages.length || loading} aria-label="Clear conversation" title="Clear conversation"><Trash2 size={16}/></button>
+        <button type="button" className="icon-button" onClick={() => { setMessages([]); setError(''); setProvider(''); setFeedback(''); setAttachments([]); setImages([]); setImageContext([]); imagePreviewUrls.current.forEach(url => URL.revokeObjectURL(url)); imagePreviewUrls.current = []; setDocumentContext([]); setUploadError(''); }} disabled={!messages.length || loading} aria-label="Clear conversation" title="Clear conversation"><Trash2 size={16}/></button>
       </header>
       <div className="ai-chat-transcript" ref={transcriptRef} aria-live="polite" aria-label="Conversation">
         {!messages.length && <div className="ai-chat-welcome"><div className="ai-chat-avatar"><Bot size={22}/></div><h2>How can I help?</h2><p>Explore chemistry, understand results, troubleshoot calculations or ask how to use Hashee Lab.</p><div className="ai-chat-starters">{starters.map(item => <button key={item} type="button" onClick={() => void send(item)} disabled={loading}>{item}</button>)}</div></div>}
@@ -212,6 +214,7 @@ export function AIChatRoom() {
       {uploadError && <p className="thermo-error ai-chat-error" role="alert">{uploadError}</p>}
       {attachments.length > 0 && <div className="ai-chat-attachments" aria-label="Selected documents">{attachments.map((item, index) => <div className="ai-chat-attachment" key={item.file.name + item.file.lastModified + index}><FileText size={15}/><span>{item.file.name}<small>{!item.extracted ? 'Extracting…' : `${(item.file.size / 1024).toFixed(0)} KB · Text ready`}</small></span><button type="button" onClick={() => setAttachments(current => current.filter((_, i) => i !== index))} aria-label={'Remove ' + item.file.name} disabled={loading}><X size={14}/></button></div>)}</div>}
       {images.length > 0 && <div className="ai-chat-images" aria-label="Selected images">{images.map((item, index) => <div className="ai-chat-image-attachment" key={item.file.name + item.file.lastModified + index}><img src={item.preview} alt={item.file.name}/><span>{item.file.name}<small>{!item.data ? 'Preparing…' : `${(item.file.size / 1024).toFixed(0)} KB · Image ready`}</small></span><button type="button" onClick={() => { URL.revokeObjectURL(item.preview); imagePreviewUrls.current = imagePreviewUrls.current.filter(url => url !== item.preview); setImages(current => current.filter((_, i) => i !== index)); }} aria-label={'Remove ' + item.file.name} disabled={loading}><X size={14}/></button></div>)}</div>}
+      {imageContext.length > 0 && <p className="ai-chat-document-context" role="status">Image context retained: {imageContext.map(item => item.file.name).join(', ')}. Attach a new image to replace it or clear the conversation to remove it.</p>}
       {documentContext.length > 0 && <p className="ai-chat-document-context" role="status">Document context retained: {documentContext.map(item => item.name).join(', ')}. Clear the conversation to remove it.</p>}
       <form className="ai-chat-composer" onSubmit={event => { event.preventDefault(); void send(); }}>
         <input type="file" id="ai-chat-file-input" disabled={preparingFiles || preparingImages || loading} className="ai-chat-file-input" accept=".pdf,.docx,.txt,.md,.csv,.tsv,.json,.xml" multiple onChange={event => { void addFiles(event.target.files); event.currentTarget.value = ''; }} aria-label="Attach documents" />
