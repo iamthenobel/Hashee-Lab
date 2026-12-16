@@ -29,6 +29,29 @@ function detectPeaks(points: Point[], kind: 'maximum' | 'minimum', threshold: nu
   }
   return selected;
 }
+
+type FTIRBand = { label: string; min: number; max: number; note: string };
+const ftirBands: FTIRBand[] = [
+  { label: 'O–H stretch (alcohol / phenol)', min: 3200, max: 3600, note: 'Usually broad; hydrogen bonding affects shape and position.' },
+  { label: 'O–H stretch (carboxylic acid)', min: 2500, max: 3300, note: 'Very broad; overlaps C–H stretches.' },
+  { label: 'N–H stretch', min: 3300, max: 3500, note: 'Primary amines may show two bands; secondary amines one.' },
+  { label: '≡C–H stretch', min: 3260, max: 3300, note: 'Sharp band characteristic of terminal alkynes.' },
+  { label: '=C–H stretch (alkene / aromatic)', min: 3000, max: 3100, note: 'Typically just above 3000 cm⁻¹.' },
+  { label: 'C–H stretch (alkane)', min: 2850, max: 3000, note: 'Common aliphatic C–H stretching region.' },
+  { label: 'C≡N stretch (nitrile)', min: 2210, max: 2260, note: 'Often a distinct, relatively sharp absorption.' },
+  { label: 'C≡C stretch (alkyne)', min: 2100, max: 2260, note: 'Can be weak or absent for symmetrical alkynes.' },
+  { label: 'C=O stretch (carbonyl)', min: 1650, max: 1800, note: 'Position varies with functional group and conjugation.' },
+  { label: 'C=C stretch (alkene)', min: 1600, max: 1680, note: 'May be weak; interpret with other evidence.' },
+  { label: 'Aromatic ring vibrations', min: 1450, max: 1600, note: 'Often multiple bands; confirm with fingerprint features.' },
+  { label: 'NO₂ asymmetric stretch', min: 1500, max: 1570, note: 'Pair with the symmetric nitro stretch.' },
+  { label: 'NO₂ symmetric stretch', min: 1300, max: 1370, note: 'Pair with the asymmetric nitro stretch.' },
+  { label: 'C–O stretch', min: 1000, max: 1300, note: 'Common in alcohols, ethers, esters and related groups.' },
+  { label: 'C–Cl stretch', min: 600, max: 800, note: 'Fingerprint region; use supporting evidence.' },
+];
+function findFtirAssignments(features: Peak[]): { band: FTIRBand; feature: Peak }[] {
+  return features.flatMap(feature => ftirBands.filter(band => feature.x >= band.min && feature.x <= band.max).map(band => ({ band, feature })));
+}
+
 const techniques: Technique[] = ['FTIR', 'UV-Vis', '¹H NMR', '¹³C NMR', 'Mass spectrometry'];
 function parseSpectrum(text: string): Point[] {
   return text.replace(/^\uFEFF/, '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).flatMap(line => {
@@ -136,11 +159,27 @@ export function SpectroscopyStudio() {
   const [baseline, setBaseline] = useState<'none' | 'linear'>('none');
   const [smoothing, setSmoothing] = useState(1);
   const [normalization, setNormalization] = useState<'none' | 'max' | 'minmax'>('none');
+  const [uvMode, setUvMode] = useState<'concentration' | 'absorbance'>('concentration');
+  const [uvAbsorbance, setUvAbsorbance] = useState('0.650');
+  const [uvEpsilon, setUvEpsilon] = useState('15000');
+  const [uvPath, setUvPath] = useState('1');
+  const [uvConcentration, setUvConcentration] = useState('0.0000433');
   const fileRef = useRef<HTMLInputElement>(null);
   const points = useMemo(() => parseSpectrum(raw), [raw]);
   const processedPoints = useMemo(() => processSpectrum(points, baseline, smoothing, normalization), [points, baseline, smoothing, normalization]);
   const processingActive = baseline !== 'none' || smoothing > 1 || normalization !== 'none';
   const peaks = useMemo(() => detectPeaks(processedPoints, peakKind, threshold), [processedPoints, peakKind, threshold]);
+  const ftirAssignments = useMemo(() => findFtirAssignments(peaks), [peaks]);
+  const uvResult = useMemo(() => {
+    const epsilon = Number(uvEpsilon), path = Number(uvPath);
+    if (!Number.isFinite(epsilon) || epsilon <= 0 || !Number.isFinite(path) || path <= 0) return null;
+    if (uvMode === 'concentration') {
+      const absorbance = Number(uvAbsorbance);
+      return Number.isFinite(absorbance) && absorbance >= 0 ? { value: absorbance / (epsilon * path), unit: 'mol/L', equation: 'c = A / (ε × l)' } : null;
+    }
+    const concentration = Number(uvConcentration);
+    return Number.isFinite(concentration) && concentration >= 0 ? { value: epsilon * path * concentration, unit: 'absorbance units', equation: 'A = ε × l × c' } : null;
+  }, [uvMode, uvAbsorbance, uvEpsilon, uvPath, uvConcentration]);
   const xUnit = technique === 'FTIR' ? 'cm⁻¹' : technique.includes('NMR') ? 'ppm' : technique === 'UV-Vis' ? 'nm' : 'm/z';
   async function importFile(file?: File) {
     if (!file) return;
@@ -153,7 +192,7 @@ export function SpectroscopyStudio() {
   }
   function clear() { setRaw(''); setFileName(''); setError(''); if (fileRef.current) fileRef.current.value = ''; }
   return <div className="spectroscopy-page">
-    <PageHeader eyebrow="ANALYTICAL WORKSPACE" title="Spectroscopy Studio" description="Import experimental spectra, inspect numerical data and prepare it for analysis." action={<span className="spectroscopy-status"><i/> PHASE 4 · SIGNAL PROCESSING</span>} />
+    <PageHeader eyebrow="ANALYTICAL WORKSPACE" title="Spectroscopy Studio" description="Import experimental spectra, inspect numerical data and prepare it for analysis." action={<span className="spectroscopy-status"><i/> PHASE 5 · INTERPRETATION</span>} />
     <div className="spectroscopy-techniques" role="tablist" aria-label="Spectroscopy technique">{techniques.map(t => <button key={t} role="tab" aria-selected={technique === t} className={technique === t ? 'active' : ''} onClick={() => setTechnique(t)}>{t}</button>)}</div>
     <div className="spectroscopy-intro card"><Activity size={20}/><div><strong>{technique} workspace</strong><p>{technique === 'FTIR' ? 'Infrared wavenumber and signal intensity.' : technique === 'UV-Vis' ? 'Absorbance or transmittance against wavelength.' : technique.includes('NMR') ? 'Chemical-shift data for NMR analysis.' : 'Mass-to-charge ratio against ion intensity.'}</p></div></div>
     <div className="spectroscopy-grid">
@@ -197,6 +236,26 @@ export function SpectroscopyStudio() {
       {peaks.length ? <div className="spectroscopy-peak-list">{peaks.slice(0,50).map((peak,i) => <div className="spectroscopy-peak-row" key={peak.index}><span className="spectroscopy-peak-number">{i+1}</span><span className="spectroscopy-peak-coordinate">{peak.x.toPrecision(6)} {xUnit}<small>Y {peak.y.toPrecision(5)}</small></span><input aria-label={`Assignment for feature ${i+1}`} value={assignments[peak.index] ?? ''} onChange={e => setAssignments(current => ({...current,[peak.index]:e.target.value}))} placeholder="Add assignment / note"/></div>)}</div> : <div className="spectroscopy-empty spectroscopy-peak-empty"><strong>No features detected at this threshold</strong><span>Try lowering the threshold or switching between maxima and minima.</span></div>}
       {peaks.length > 50 && <p className="spectroscopy-plot-hint">Showing the first 50 of {peaks.length} detected features.</p>}
     </section>}
-    <section className="card spectroscopy-roadmap"><span className="section-eyebrow">IMPLEMENTATION ROADMAP</span><h2>Development progress</h2><div className="spectroscopy-progress"><div><span style={{width:'50%'}}/></div><strong>4 / 8 segments · 50%</strong></div><ol><li className="done">Workspace and data intake</li><li className="done">Interactive spectrum visualization</li><li className="done">Peak detection and annotations</li><li className="done">Signal processing tools</li><li>FTIR and UV-Vis interpretation</li><li>NMR analysis</li><li>Reference matching and AI assistant</li><li>Reports, persistence and QA</li></ol></section>
+
+    {technique === 'FTIR' && points.length >= 3 && <section className="card spectroscopy-panel spectroscopy-interpretation-panel">
+      <div className="spectroscopy-heading"><div><span className="section-eyebrow">05 / INTERPRET</span><h2>FTIR band suggestions</h2></div><FlaskConical size={18}/></div>
+      <p className="spectroscopy-note">Candidate functional-group regions are matched against detected features in the processed spectrum. For transmittance data, select local minima in Peak Analysis; for absorbance data, select maxima. Confirm assignments using band shape, companion bands and sample context.</p>
+      {ftirAssignments.length ? <div className="spectroscopy-band-list">{ftirAssignments.map(({band,feature}) => <div className="spectroscopy-band-row" key={band.label + feature.index}><div><strong>{band.label}</strong><span>{band.min}–{band.max} cm⁻¹ · observed {feature.x.toFixed(1)} cm⁻¹</span><small>{band.note}</small></div></div>)}</div> : <div className="spectroscopy-empty spectroscopy-peak-empty"><strong>No reference-region matches</strong><span>Try the opposite feature type or adjust the detection threshold. No functional-group conclusion can be drawn from an unmatched spectrum.</span></div>}
+      <p className="spectroscopy-note">Reference ranges are approximate and may shift with molecular environment, phase, solvent and instrument conditions. Overlapping ranges are possible; these suggestions are not a compound identification.</p>
+    </section>}
+    {technique === 'UV-Vis' && <section className="card spectroscopy-panel spectroscopy-interpretation-panel">
+      <div className="spectroscopy-heading"><div><span className="section-eyebrow">05 / QUANTIFY</span><h2>Beer–Lambert calculator</h2></div><FlaskConical size={18}/></div>
+      <p className="spectroscopy-note">Use A = εlc for a single absorbing species under conditions where Beer–Lambert linearity is valid. Enter ε in L·mol⁻¹·cm⁻¹, path length in cm, and concentration in mol/L.</p>
+      <div className="spectroscopy-uv-mode"><button className={uvMode === 'concentration' ? 'active' : ''} onClick={() => setUvMode('concentration')}>Calculate concentration</button><button className={uvMode === 'absorbance' ? 'active' : ''} onClick={() => setUvMode('absorbance')}>Calculate absorbance</button></div>
+      <div className="spectroscopy-uv-grid">
+        {uvMode === 'concentration' ? <label>Measured absorbance (A)<input type="number" min="0" step="any" value={uvAbsorbance} onChange={e => setUvAbsorbance(e.target.value)}/></label> : <label>Concentration (mol/L)<input type="number" min="0" step="any" value={uvConcentration} onChange={e => setUvConcentration(e.target.value)}/></label>}
+        <label>Molar absorptivity ε (L·mol⁻¹·cm⁻¹)<input type="number" min="0" step="any" value={uvEpsilon} onChange={e => setUvEpsilon(e.target.value)}/></label>
+        <label>Path length l (cm)<input type="number" min="0" step="any" value={uvPath} onChange={e => setUvPath(e.target.value)}/></label>
+      </div>
+      <div className="spectroscopy-uv-result"><span>{uvResult?.equation ?? 'Check inputs: ε and path length must be positive; other values must be non-negative.'}</span><strong>{uvResult ? uvResult.value.toExponential(5) + ' ' + uvResult.unit : '—'}</strong></div>
+      <p className="spectroscopy-note">This is a calculation, not a calibration curve. Quantitative use requires a validated ε or calibration standards, suitable blank correction, linear response, and control of chemical/speciation and instrumental effects.</p>
+    </section>}
+
+    <section className="card spectroscopy-roadmap"><span className="section-eyebrow">IMPLEMENTATION ROADMAP</span><h2>Development progress</h2><div className="spectroscopy-progress"><div><span style={{width:'62.5%'}}/></div><strong>5 / 8 segments · 62.5%</strong></div><ol><li className="done">Workspace and data intake</li><li className="done">Interactive spectrum visualization</li><li className="done">Peak detection and annotations</li><li className="done">Signal processing tools</li><li className="done">FTIR and UV-Vis interpretation</li><li>NMR analysis</li><li>Reference matching and AI assistant</li><li>Reports, persistence and QA</li></ol></section>
   </div>;
 }
