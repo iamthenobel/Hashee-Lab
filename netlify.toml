@@ -3,3 +3,9 @@
   to = "https://hashee-lab.onrender.com/api/:splat"
   status = 200
   force = true
+
+# Serve the Vite SPA for React Router routes on direct requests and refreshes.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
