@@ -251,6 +251,7 @@ export function SpectroscopyStudio() {
   const xUnit = technique === 'FTIR' ? 'cm⁻¹' : technique.includes('NMR') ? 'ppm' : technique === 'UV-Vis' ? 'nm' : 'm/z';
   async function requestAiInterpretation() {
     if (!peaks.length) return;
+    if (referencePositions.length && (!Number.isFinite(Number(referenceTolerance)) || Number(referenceTolerance) <= 0)) { setAiError('Reference tolerance must be a positive number.'); return; }
     setAiLoading(true); setAiError('');
     try {
       const ruleBasedHints = technique === 'FTIR'
@@ -363,7 +364,7 @@ export function SpectroscopyStudio() {
         <strong>{referenceMatches.filter(match => match.observedX !== null).length} / {referenceMatches.length} reference positions matched</strong>
         {referenceMatches.map((match,index) => <div key={index}><span>{match.referenceX.toPrecision(6)} {xUnit}</span><span>{match.observedX === null ? 'No match within tolerance' : `Observed ${match.observedX.toPrecision(6)} · Δ ${(match.delta as number) > 0 ? '+' : ''}${(match.delta as number).toPrecision(4)}`}</span></div>)}
       </div>}
-      <div className="spectroscopy-ai-action"><button className="primary-button" onClick={() => void requestAiInterpretation()} disabled={aiLoading || peaks.length === 0}>{aiLoading ? 'Analyzing evidence…' : 'Analyze with AI'}</button><span>Server-side provider · API keys remain on the backend</span></div>
+      <div className="spectroscopy-ai-action"><button className="primary-button" onClick={() => void requestAiInterpretation()} disabled={aiLoading || peaks.length === 0 || (referencePositions.length > 0 && (!Number.isFinite(Number(referenceTolerance)) || Number(referenceTolerance) <= 0))}>{aiLoading ? 'Analyzing evidence…' : 'Analyze with AI'}</button><span>Server-side provider · API keys remain on the backend</span></div>
       {aiError && <p className="spectroscopy-error" role="alert">{aiError}</p>}
       {aiAdvice && <div className="spectroscopy-ai-result">
         <div className="spectroscopy-ai-summary"><span className="section-eyebrow">AI SUMMARY · {aiAdvice.provider}</span><p>{aiAdvice.summary}</p></div>
