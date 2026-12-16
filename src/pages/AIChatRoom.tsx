@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bot, Check, Copy, FileText, Paperclip, Send, Share2, Trash2, User, X } from 'lucide-react';
+import { Bot, Check, Copy, FileText, ImagePlus, Paperclip, Send, Share2, Trash2, User, X } from 'lucide-react';
 import { AIResponse } from '../components/AIResponse';
 
-type ChatMessage = { role: 'user' | 'assistant'; content: string; attachments?: { name: string; size: number }[] };
+type ChatMessage = { role: 'user' | 'assistant'; content: string; attachments?: { name: string; size: number; kind: 'document' | 'image'; preview?: string }[] };
 type DocumentContext = { name: string; text: string };
 type ChatAttachment = { file: File; extracted?: DocumentContext };
+type ImageAttachment = { file: File; data: string; preview: string };
+const allowedImageTypes = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const maxImageBytes = 4 * 1024 * 1024;
+const maxCombinedImageBytes = 6 * 1024 * 1024;
 const allowedExtensions = /\.(pdf|docx|txt|md|csv|tsv|json|xml)$/i;
 const maxFileBytes = 5 * 1024 * 1024;
 const maxCombinedBytes = 8 * 1024 * 1024;
@@ -24,6 +28,9 @@ export function AIChatRoom() {
   const [feedback, setFeedback] = useState('');
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
+  const [images, setImages] = useState<ImageAttachment[]>([]);
+  const [imageContext, setImageContext] = useState<ImageAttachment[]>([]);
+  const [preparingImages, setPreparingImages] = useState(false);
   const [preparingFiles, setPreparingFiles] = useState(false);
   const [documentContext, setDocumentContext] = useState<DocumentContext[]>([]);
   const [uploadError, setUploadError] = useState('');
@@ -68,9 +75,9 @@ export function AIChatRoom() {
     setUploadError('');
     const incoming = Array.from(selected);
     const combined = [...attachments, ...incoming.map(file => ({ file }))];
-    if (combined.length > 3) { setUploadError('Attach up to 3 documents at a time.'); return; }
+    if (combined.length + images.length > 3) { setUploadError('Attach up to 3 files at a time.'); return; }
     if (incoming.some(file => !allowedExtensions.test(file.name))) { setUploadError('Supported files: PDF, DOCX, TXT, MD, CSV, TSV, JSON and XML.'); return; }
-    if (incoming.some(file => file.size > maxFileBytes) || combined.reduce((sum, item) => sum + item.file.size, 0) > maxCombinedBytes) { setUploadError('Each file must be 5 MB or smaller; combined uploads must not exceed 8 MB.'); return; }
+    if (incoming.some(file => file.size > maxFileBytes) || [...combined.map(item => item.file), ...images.map(item => item.file)].reduce((sum, file) => sum + file.size, 0) > maxCombinedBytes) { setUploadError('Each document must be 5 MB or smaller; all attachments must not exceed 8 MB.'); return; }
     setPreparingFiles(true);
     setAttachments(combined);
     try {
@@ -100,14 +107,41 @@ export function AIChatRoom() {
     } finally { setPreparingFiles(false); }
   };
 
+  const addImages = async (selected: FileList | null) => {
+    if (!selected) return;
+    setUploadError('');
+    const incoming = Array.from(selected);
+    if (attachments.length + images.length + incoming.length > 3) { setUploadError('Attach up to 3 files at a time.'); return; }
+    if (incoming.some(file => !allowedImageTypes.has(file.type))) { setUploadError('Supported images: PNG, JPEG and WEBP.'); return; }
+    const totalBytes = [...attachments.map(item => item.file), ...images.map(item => item.file), ...incoming].reduce((sum, file) => sum + file.size, 0);
+    if (incoming.some(file => file.size > maxImageBytes) || totalBytes > maxCombinedBytes || [...images.map(item => item.file), ...incoming].reduce((sum, file) => sum + file.size, 0) > maxCombinedImageBytes) { setUploadError('Each image must be 4 MB or smaller; images must total 6 MB or less and all attachments 8 MB or less.'); return; }
+    const combined = [...images, ...incoming.map(file => ({ file, data: '', preview: '' }))];
+    setPreparingImages(true);
+    setImages(combined);
+    try {
+      const prepared = await Promise.all(incoming.map(async file => { const data = await encodeFile(file); return { file, data, preview: `data:${file.type};base64,${data}` }; }));
+      setImages(current => current.map(item => prepared.find(candidate => candidate.file === item.file) ?? item));
+    } catch {
+      setImages(current => current.filter(item => !incoming.includes(item.file)));
+      setUploadError('An image could not be read. Remove it and try again.');
+    } finally { setPreparingImages(false); }
+  };
+
   const send = async (text = draft) => {
-    const content = text.trim() || (attachments.length ? 'Please analyze the attached document(s).' : '');
-    if ((!content && !attachments.length) || loading || preparingFiles || attachments.some(item => !item.extracted)) return;
+    const hasAttachments = attachments.length > 0 || images.length > 0;
+    const defaultPrompt = attachments.length && images.length ? 'Please analyze the attached documents and images.' : attachments.length ? 'Please analyze the attached document(s).' : 'Please analyze the attached image(s).';
+    const content = text.trim() || (hasAttachments ? defaultPrompt : '');
+    if ((!content && !hasAttachments) || loading || preparingFiles || preparingImages || attachments.some(item => !item.extracted) || images.some(item => !item.data)) return;
     const sentAttachments = attachments;
-    const messageAttachments = sentAttachments.map(({ file }) => ({ name: file.name, size: file.size }));
+    const sentImages = images;
+    const messageAttachments = [
+      ...sentAttachments.map(({ file }) => ({ name: file.name, size: file.size, kind: 'document' as const })),
+      ...sentImages.map(({ file, preview }) => ({ name: file.name, size: file.size, kind: 'image' as const, preview }))
+    ];
     const next = [...messages, { role: 'user' as const, content, attachments: messageAttachments }];
     setMessages(next);
     setAttachments([]);
+    setImages([]);
     setDraft('');
     setError('');
     setFeedback('');
@@ -118,8 +152,9 @@ export function AIChatRoom() {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          messages: next.slice(-20),
+          messages: next.slice(-20).map(({ role, content }) => ({ role, content })),
           documents: sentAttachments.map(({ extracted }) => extracted),
+          images: (sentImages.length ? sentImages : imageContext).map(({ file, data }) => ({ name: file.name, mimeType: file.type, data })),
           documentContext
         })
       });
@@ -136,10 +171,12 @@ export function AIChatRoom() {
       if (typeof payload.reply !== 'string' || !payload.reply.trim()) throw new Error('The AI service returned an empty reply.');
       setMessages(current => [...current, { role: 'assistant', content: payload.reply }]);
       if (Array.isArray(payload.documentContext)) setDocumentContext(payload.documentContext);
+      if (sentImages.length) setImageContext(sentImages);
       setAttachments([]);
       setProvider(payload.provider ?? '');
     } catch (e) {
       if (sentAttachments.length) setAttachments(current => current.length ? current : sentAttachments);
+      if (sentImages.length) setImages(current => current.length ? current : sentImages);
       setError(e instanceof Error ? e.message : 'Unable to send your message.');
     } finally {
       setLoading(false);
@@ -150,14 +187,14 @@ export function AIChatRoom() {
     <div className="ai-chat-shell card">
       <header className="ai-chat-heading">
         <div className="ai-chat-heading-copy"><span className="card-kicker">HASHEE LAB INTELLIGENCE</span><h1>AI Chat Room</h1><p>Ask about chemistry, experiments, calculations and the tools across Hashee Lab.</p></div>
-        <button type="button" className="icon-button" onClick={() => { setMessages([]); setError(''); setProvider(''); setFeedback(''); setAttachments([]); setDocumentContext([]); setUploadError(''); }} disabled={!messages.length || loading} aria-label="Clear conversation" title="Clear conversation"><Trash2 size={16}/></button>
+        <button type="button" className="icon-button" onClick={() => { setMessages([]); setError(''); setProvider(''); setFeedback(''); setAttachments([]); setImages([]); setImageContext([]); setDocumentContext([]); setUploadError(''); }} disabled={!messages.length || loading} aria-label="Clear conversation" title="Clear conversation"><Trash2 size={16}/></button>
       </header>
       <div className="ai-chat-transcript" ref={transcriptRef} aria-live="polite" aria-label="Conversation">
         {!messages.length && <div className="ai-chat-welcome"><div className="ai-chat-avatar"><Bot size={22}/></div><h2>How can I help?</h2><p>Explore chemistry, understand results, troubleshoot calculations or ask how to use Hashee Lab.</p><div className="ai-chat-starters">{starters.map(item => <button key={item} type="button" onClick={() => void send(item)} disabled={loading}>{item}</button>)}</div></div>}
         {messages.map((message, index) => <article className={`ai-chat-message ${message.role}`} key={index}>
           <div className="ai-chat-avatar">{message.role === 'assistant' ? <Bot size={17}/> : <User size={17}/>}</div>
           <div className="ai-chat-message-body">
-            <div className="ai-chat-bubble"><span>{message.role === 'assistant' ? 'HASHEE AI' : 'YOU'}</span>{message.role === 'assistant' ? <AIResponse content={message.content}/> : <><p className="ai-user-text">{message.content}</p>{message.attachments?.length ? <div className="ai-chat-sent-attachments" aria-label="Attached files sent with this message">{message.attachments.map((attachment, attachmentIndex) => <div className="ai-chat-sent-attachment" key={attachment.name + attachmentIndex}><FileText size={14}/><span>{attachment.name}<small>{(attachment.size / 1024).toFixed(0)} KB · Sent</small></span></div>)}</div> : null}</>}</div>
+            <div className="ai-chat-bubble"><span>{message.role === 'assistant' ? 'HASHEE AI' : 'YOU'}</span>{message.role === 'assistant' ? <AIResponse content={message.content}/> : <><p className="ai-user-text">{message.content}</p>{message.attachments?.length ? <div className="ai-chat-sent-attachments" aria-label="Attached files sent with this message">{message.attachments.map((attachment, attachmentIndex) => <div className="ai-chat-sent-attachment" key={attachment.name + attachmentIndex}>{attachment.kind === 'image' && attachment.preview ? <img src={attachment.preview} alt={attachment.name}/> : <FileText size={14}/>}<span>{attachment.name}<small>{(attachment.size / 1024).toFixed(0)} KB · Sent</small></span></div>)}</div> : null}</>}</div>
             {message.role === 'assistant' && <footer className="ai-response-actions">
               <button type="button" onClick={() => void copyResponse(message.content,index)} aria-label="Copy AI response" title="Copy response">{copiedIndex === index ? <Check size={14}/> : <Copy size={14}/>}<span>{copiedIndex === index ? 'Copied' : 'Copy'}</span></button>
               <button type="button" onClick={() => void shareResponse(message.content,index)} aria-label="Share AI response" title="Share response"><Share2 size={14}/><span>Share</span></button>
@@ -170,12 +207,16 @@ export function AIChatRoom() {
       {feedback && <p className="ai-chat-feedback" role="status">{feedback}</p>}
       {uploadError && <p className="thermo-error ai-chat-error" role="alert">{uploadError}</p>}
       {attachments.length > 0 && <div className="ai-chat-attachments" aria-label="Selected documents">{attachments.map((item, index) => <div className="ai-chat-attachment" key={item.file.name + item.file.lastModified + index}><FileText size={15}/><span>{item.file.name}<small>{!item.extracted ? 'Extracting…' : `${(item.file.size / 1024).toFixed(0)} KB · Text ready`}</small></span><button type="button" onClick={() => setAttachments(current => current.filter((_, i) => i !== index))} aria-label={'Remove ' + item.file.name} disabled={loading}><X size={14}/></button></div>)}</div>}
+      {images.length > 0 && <div className="ai-chat-images" aria-label="Selected images">{images.map((item, index) => <div className="ai-chat-image-attachment" key={item.file.name + item.file.lastModified + index}><img src={item.preview} alt={item.file.name}/><span>{item.file.name}<small>{!item.data ? 'Preparing…' : `${(item.file.size / 1024).toFixed(0)} KB · Image ready`}</small></span><button type="button" onClick={() => { setImages(current => current.filter((_, i) => i !== index)); }} aria-label={'Remove ' + item.file.name} disabled={loading}><X size={14}/></button></div>)}</div>}
+      {imageContext.length > 0 && <p className="ai-chat-document-context" role="status">Image context retained: {imageContext.map(item => item.file.name).join(', ')}. Attach a new image to replace it or clear the conversation to remove it.</p>}
       {documentContext.length > 0 && <p className="ai-chat-document-context" role="status">Document context retained: {documentContext.map(item => item.name).join(', ')}. Clear the conversation to remove it.</p>}
       <form className="ai-chat-composer" onSubmit={event => { event.preventDefault(); void send(); }}>
-        <input type="file" id="ai-chat-file-input" disabled={preparingFiles || loading} className="ai-chat-file-input" accept=".pdf,.docx,.txt,.md,.csv,.tsv,.json,.xml" multiple onChange={event => { void addFiles(event.target.files); event.currentTarget.value = ''; }} aria-label="Attach documents" />
+        <input type="file" id="ai-chat-file-input" disabled={preparingFiles || preparingImages || loading} className="ai-chat-file-input" accept=".pdf,.docx,.txt,.md,.csv,.tsv,.json,.xml" multiple onChange={event => { void addFiles(event.target.files); event.currentTarget.value = ''; }} aria-label="Attach documents" />
         <label htmlFor="ai-chat-file-input" className="ai-chat-attach-button" title="Attach documents"><Paperclip size={17}/><span>Attach</span></label>
+        <input type="file" id="ai-chat-image-input" disabled={preparingFiles || preparingImages || loading} className="ai-chat-file-input" accept="image/png,image/jpeg,image/webp" multiple onChange={event => { void addImages(event.target.files); event.currentTarget.value = ''; }} aria-label="Attach images" />
+        <label htmlFor="ai-chat-image-input" className="ai-chat-attach-button" title="Attach images"><ImagePlus size={17}/><span>Images</span></label>
         <textarea value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(); } }} placeholder="Message Hashee AI…" rows={2} maxLength={8000} aria-label="Message Hashee AI" />
-        <button type="submit" className="btn btn-primary" disabled={loading || preparingFiles || attachments.some(item => !item.extracted) || (!draft.trim() && !attachments.length)} aria-label="Send message"><Send size={16}/><span>{preparingFiles ? 'Preparing…' : loading ? 'Sending…' : 'Send'}</span></button>
+        <button type="submit" className="btn btn-primary" disabled={loading || preparingFiles || preparingImages || attachments.some(item => !item.extracted) || images.some(item => !item.data) || (!draft.trim() && !attachments.length && !images.length)} aria-label="Send message"><Send size={16}/><span>{preparingFiles || preparingImages ? 'Preparing…' : loading ? 'Sending…' : 'Send'}</span></button>
       </form>
       <footer className="ai-chat-footnote">{provider ? `Powered by ${provider} · ` : ''}AI responses can contain errors. Verify important scientific claims and calculations.</footer>
     </div>
