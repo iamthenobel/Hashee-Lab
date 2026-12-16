@@ -8,7 +8,7 @@ import type { SpectroscopyAdvice } from '../api';
 type Technique = 'FTIR' | 'UV-Vis' | '¹H NMR' | '¹³C NMR' | 'Mass spectrometry';
 type Point = { x: number; y: number };
 type Peak = Point & { index: number; kind: 'maximum' | 'minimum' };
-function detectPeaks(points: Point[], kind: 'maximum' | 'minimum', threshold: number): Peak[] {
+export function detectPeaks(points: Point[], kind: 'maximum' | 'minimum', threshold: number): Peak[] {
   if (points.length < 3) return [];
   const values = points.map(p => p.y);
   const low = Math.min(...values), high = Math.max(...values);
@@ -76,7 +76,7 @@ function findNMRAssignments(features: Peak[], carbon: boolean): { band: NMRShift
   const ranges = carbon ? carbonShifts : protonShifts;
   return features.flatMap(feature => ranges.filter(range => feature.x >= range.min && feature.x <= range.max).map(band => ({ band, feature })));
 }
-function integrateNMRRegion(points: Point[], start: number, end: number): number | null {
+export function integrateNMRRegion(points: Point[], start: number, end: number): number | null {
   const low = Math.min(start, end), high = Math.max(start, end);
   const region = points.filter(point => point.x >= low && point.x <= high);
   if (region.length < 2) return null;
@@ -93,7 +93,7 @@ const techniques: Technique[] = ['FTIR', 'UV-Vis', '¹H NMR', '¹³C NMR', 'Mass
 function parseReferencePositions(value: string): number[] {
   return value.split(/[,;\s]+/).map(item => item.trim()).filter(Boolean).map(Number).filter(value => Number.isFinite(value)).slice(0, 80);
 }
-function parseSpectrum(text: string): Point[] {
+export function parseSpectrum(text: string): Point[] {
   return text.replace(/^\uFEFF/, '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).flatMap(line => {
     const cells = line.split(/[;,\t ]+/);
     if (cells.length < 2) return [];
@@ -101,7 +101,7 @@ function parseSpectrum(text: string): Point[] {
     return Number.isFinite(x) && Number.isFinite(y) ? [{ x, y }] : [];
   }).sort((a, b) => a.x - b.x);
 }
-function processSpectrum(points: Point[], baseline: 'none' | 'linear', smoothing: number, normalization: 'none' | 'max' | 'minmax'): Point[] {
+export function processSpectrum(points: Point[], baseline: 'none' | 'linear', smoothing: number, normalization: 'none' | 'max' | 'minmax'): Point[] {
   if (!points.length) return [];
   let result = points.map(point => ({ ...point }));
   if (baseline === 'linear' && result.length > 1) {
