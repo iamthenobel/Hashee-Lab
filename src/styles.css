@@ -427,6 +427,7 @@
 .ai-chat-composer{display:flex;align-items:flex-end;gap:10px;padding:16px 20px;border-top:1px solid var(--border)}
 .ai-chat-composer textarea{flex:1;min-width:0;resize:vertical;min-height:48px;max-height:160px;padding:12px 13px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font:inherit;font-size:13px;line-height:1.5}
 .ai-chat-composer .btn{min-height:46px;display:flex;align-items:center;gap:7px}
+.ai-chat-composer .btn:disabled{background:var(--surface-2);border-color:var(--line);color:var(--muted);opacity:1;cursor:not-allowed;box-shadow:none}
 .ai-chat-footnote{padding:0 20px 14px;color:var(--muted);font-size:10px;line-height:1.5}
 .ai-chat-error{margin:0 20px 12px}
 @media(max-width:600px){.ai-chat-shell{min-height:calc(100vh - 190px)}.ai-chat-heading{padding:17px}.ai-chat-transcript{padding:16px;max-height:calc(100vh - 410px)}.ai-chat-starters{grid-template-columns:1fr}.ai-chat-composer{padding:12px;gap:7px}.ai-chat-composer .btn span{display:none}.ai-chat-message{max-width:100%}}
