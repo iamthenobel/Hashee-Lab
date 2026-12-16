@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';\nimport { Check, Copy, Eye, EyeOff } from 'lucide-react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 
@@ -45,6 +45,32 @@ function isTableDivider(line: string) {
   return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line);
 }
 
+function CodeBlock({ source, language }: { source: string; language: string }) {
+  const [copied, setCopied] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const canPreview = /^(html?|xhtml)$/i.test(language);
+  const copyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(source);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return <section className="ai-code-wrap">
+    <header className="ai-code-toolbar">
+      <span className="ai-code-label">{language || 'code'}</span>
+      <div className="ai-code-tools">
+        {canPreview && <button type="button" onClick={() => setPreview(value => !value)} title={preview ? 'Hide preview' : 'Preview HTML'} aria-label={preview ? 'Hide HTML preview' : 'Preview HTML'}>{preview ? <EyeOff size={14}/> : <Eye size={14}/>}<span>{preview ? 'Hide preview' : 'Preview'}</span></button>}
+        <button type="button" onClick={() => void copyCode()} title="Copy code" aria-label="Copy code">{copied ? <Check size={14}/> : <Copy size={14}/>}<span>{copied ? 'Copied' : 'Copy'}</span></button>
+      </div>
+    </header>
+    <pre className="ai-code"><code>{source}</code></pre>
+    {preview && canPreview && <div className="ai-code-preview"><div className="ai-code-preview-title">Live HTML preview · sandboxed</div><iframe title="Generated HTML preview" sandbox="allow-scripts" srcDoc={source}/></div>}
+  </section>;
+}
+
 function ChartBlock({ source }: { source: string }) {
   try {
     const chart = JSON.parse(source) as { type?: string; title?: string; labels?: string[]; values?: number[]; xLabel?: string; yLabel?: string };
@@ -74,7 +100,7 @@ export function AIResponse({ content }: { content: string }) {
       while (i < lines.length && !lines[i].trim().startsWith('```')) code.push(lines[i++]);
       if (i < lines.length) i++;
       const source = code.join('\n');
-      blocks.push(language === 'chart' || language === 'json-chart' ? <ChartBlock key={blocks.length} source={source}/> : <div className="ai-code-wrap" key={blocks.length}><div className="ai-code-label">{language || 'code'}</div><pre className="ai-code"><code>{source}</code></pre></div>);
+      blocks.push(language === 'chart' || language === 'json-chart' ? <ChartBlock key={blocks.length} source={source}/> : <CodeBlock key={blocks.length} source={source} language={language}/>);
       continue;
     }
     if (line.trim() === '$$' || line.trim() === '\\[') {
