@@ -6,7 +6,7 @@ type ChatMessage = { role: 'user' | 'assistant'; content: string; attachments?: 
 type DocumentContext = { name: string; text: string };
 type ChatAttachment = { file: File; extracted?: DocumentContext };
 type ImageAttachment = { file: File; data: string; preview: string };
-const allowedImageTypes = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+const allowedImageTypes = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const maxImageBytes = 4 * 1024 * 1024;
 const maxCombinedImageBytes = 6 * 1024 * 1024;
 const allowedExtensions = /\.(pdf|docx|txt|md|csv|tsv|json|xml)$/i;
@@ -115,7 +115,7 @@ export function AIChatRoom() {
     setUploadError('');
     const incoming = Array.from(selected);
     if (attachments.length + images.length + incoming.length > 3) { setUploadError('Attach up to 3 files at a time.'); return; }
-    if (incoming.some(file => !allowedImageTypes.has(file.type))) { setUploadError('Supported images: PNG, JPEG, WEBP and GIF.'); return; }
+    if (incoming.some(file => !allowedImageTypes.has(file.type))) { setUploadError('Supported images: PNG, JPEG and WEBP.'); return; }
     const totalBytes = [...attachments.map(item => item.file), ...images.map(item => item.file), ...incoming].reduce((sum, file) => sum + file.size, 0);
     if (incoming.some(file => file.size > maxImageBytes) || totalBytes > maxCombinedBytes || [...images.map(item => item.file), ...incoming].reduce((sum, file) => sum + file.size, 0) > maxCombinedImageBytes) { setUploadError('Each image must be 4 MB or smaller; images must total 6 MB or less and all attachments 8 MB or less.'); return; }
     const combined = [...images, ...incoming.map(file => { const preview = URL.createObjectURL(file); imagePreviewUrls.current.push(preview); return { file, data: '', preview }; })];
