@@ -235,3 +235,31 @@
 .spectroscopy-nmr-window label{display:grid;gap:7px;min-width:0;font-size:11px;font-weight:600}
 .spectroscopy-nmr-window input{width:100%;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);color:var(--text);font:12px 'IBM Plex Mono',monospace}
 @media(max-width:520px){.spectroscopy-nmr-window{grid-template-columns:1fr}}
+
+/* Spectroscopy Studio — phase 7 reference matching and AI */
+.spectroscopy-ai-panel{min-width:0}
+.spectroscopy-reference-grid{display:grid;grid-template-columns:1fr 2fr 1fr;gap:12px;margin-top:14px}
+.spectroscopy-reference-grid label{display:grid;gap:7px;min-width:0;font-size:11px;font-weight:600}
+.spectroscopy-reference-grid input,.spectroscopy-reference-grid textarea{width:100%;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);color:var(--text);font:12px 'IBM Plex Mono',monospace;resize:vertical}
+.spectroscopy-reference-results{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2)}
+.spectroscopy-reference-results>strong{display:block;margin-bottom:8px;font-size:12px;color:var(--accent)}
+.spectroscopy-reference-results>div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line);font:10px 'IBM Plex Mono',monospace}
+.spectroscopy-reference-results>div span:first-child{color:var(--text)}
+.spectroscopy-reference-results>div span:last-child{color:var(--muted);text-align:right}
+.spectroscopy-ai-action{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px}
+.spectroscopy-ai-action button{padding:10px 14px;border:1px solid var(--accent);border-radius:6px;background:var(--accent);color:white;font-size:11px;font-weight:700;cursor:pointer}
+.spectroscopy-ai-action button:disabled{opacity:.55;cursor:not-allowed}
+.spectroscopy-ai-action>span{color:var(--muted);font-size:10px}
+.spectroscopy-ai-result{display:grid;gap:16px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.spectroscopy-ai-summary p{margin:8px 0 0;color:var(--text);font-size:13px;line-height:1.6}
+.spectroscopy-ai-observations,.spectroscopy-ai-list{display:grid;gap:10px}
+.spectroscopy-ai-observations>strong,.spectroscopy-ai-list>strong{font-size:12px}
+.spectroscopy-ai-observations article{padding:11px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2)}
+.spectroscopy-ai-observations article>div{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.spectroscopy-ai-observations article>div>strong{font-size:12px;line-height:1.5}
+.spectroscopy-ai-observations article p{margin:7px 0 0;color:var(--muted);font-size:11px;line-height:1.55}
+.spectroscopy-confidence{flex:none;padding:3px 6px;border:1px solid var(--line);border-radius:4px;color:var(--muted);font:9px 'IBM Plex Mono',monospace;text-transform:uppercase}
+.spectroscopy-confidence.confidence-high{color:var(--success,var(--accent))}
+.spectroscopy-ai-list ul{margin:0;padding-left:18px;color:var(--muted);font-size:11px;line-height:1.65}
+@media(max-width:760px){.spectroscopy-reference-grid{grid-template-columns:1fr 1fr}.spectroscopy-reference-grid label:nth-child(2){grid-column:1/-1}}
+@media(max-width:520px){.spectroscopy-reference-grid{grid-template-columns:1fr}.spectroscopy-reference-grid label:nth-child(2){grid-column:auto}.spectroscopy-reference-results>div{align-items:flex-start;flex-direction:column}.spectroscopy-reference-results>div span:last-child{text-align:left}.spectroscopy-ai-observations article>div{align-items:flex-start;flex-direction:column}}
