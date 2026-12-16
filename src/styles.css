@@ -263,3 +263,44 @@
 .spectroscopy-ai-list ul{margin:0;padding-left:18px;color:var(--muted);font-size:11px;line-height:1.65}
 @media(max-width:760px){.spectroscopy-reference-grid{grid-template-columns:1fr 1fr}.spectroscopy-reference-grid label:nth-child(2){grid-column:1/-1}}
 @media(max-width:520px){.spectroscopy-reference-grid{grid-template-columns:1fr}.spectroscopy-reference-grid label:nth-child(2){grid-column:auto}.spectroscopy-reference-results>div{align-items:flex-start;flex-direction:column}.spectroscopy-reference-results>div span:last-child{text-align:left}.spectroscopy-ai-observations article>div{align-items:flex-start;flex-direction:column}}
+
+
+/* Thermochemistry & Chemical Equilibrium Studio */
+.math-equation { display:flex; align-items:center; justify-content:center; min-width:0; color:var(--text); overflow-x:auto; }
+.math-equation.is-display { padding:12px 16px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); }
+.math-equation .katex-display { margin:0; }
+.math-equation .katex { font-size:1.08em; }
+.thermo-workspace { display:flex; flex-direction:column; gap:16px; }
+.thermo-topic-nav { display:flex; flex-wrap:wrap; gap:7px; padding:7px; border:1px solid var(--line); border-radius:10px; background:var(--surface); }
+.thermo-topic-nav button { display:flex; align-items:center; gap:8px; min-height:36px; padding:0 12px; border:1px solid transparent; border-radius:7px; color:var(--muted); background:transparent; font-size:12px; cursor:pointer; }
+.thermo-topic-nav button:hover,.thermo-topic-nav button.active { color:var(--text); border-color:var(--line); background:var(--surface-3); }
+.thermo-topic-nav button.active { color:var(--accent); }
+.thermo-overview-grid { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(270px,.85fr); gap:16px; align-items:start; }
+.thermo-main-panel { padding:22px; min-height:420px; }
+.thermo-heading-row { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; margin:12px 0 22px; }
+.thermo-heading-row h2 { margin:0 0 7px; font-size:21px; letter-spacing:-.5px; }
+.thermo-heading-row p { max-width:600px; margin:0; color:var(--muted); font-size:12px; line-height:1.7; }
+.thermo-heading-icon { display:grid; place-items:center; width:42px; height:42px; flex:0 0 auto; border:1px solid var(--line); border-radius:10px; color:var(--accent); background:var(--surface-2); }
+.thermo-domain-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.thermo-domain-grid button { display:flex; flex-direction:column; align-items:flex-start; gap:9px; min-height:132px; padding:17px; border:1px solid var(--line); border-radius:9px; color:var(--text); text-align:left; background:var(--surface-2); cursor:pointer; transition:border-color .15s,transform .15s; }
+.thermo-domain-grid button:hover { border-color:var(--accent-dim); transform:translateY(-1px); }
+.thermo-domain-grid button svg { color:var(--accent); }
+.thermo-domain-grid button strong { font-size:13px; }
+.thermo-domain-grid button span { color:var(--muted); font-size:11px; line-height:1.5; }
+.thermo-side-stack { display:flex; flex-direction:column; gap:16px; }
+.thermo-constants-panel,.thermo-conventions-panel { padding:19px; }
+.thermo-constant { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:13px 0; border-bottom:1px solid var(--line); }
+.thermo-constant:last-child { border-bottom:0; padding-bottom:0; }
+.thermo-constant div { display:flex; flex-direction:column; gap:4px; }
+.thermo-constant span { font-size:11px; }
+.thermo-constant small { color:var(--muted); font-size:10px; }
+.thermo-constant strong { font-family:'IBM Plex Mono',monospace; font-size:11px; font-weight:500; text-align:right; }
+.thermo-convention { display:flex; align-items:flex-start; gap:10px; padding-top:14px; color:var(--muted); font-size:11px; line-height:1.6; }
+.thermo-convention svg { flex:0 0 auto; color:var(--accent); }
+.thermo-reference-list { display:flex; flex-direction:column; gap:10px; }
+.thermo-equation-card { display:grid; grid-template-columns:minmax(0,1fr) minmax(180px,.8fr); align-items:center; gap:14px; padding:14px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); }
+.thermo-equation-card strong { font-size:12px; }
+.thermo-equation-card p { margin:5px 0 0; color:var(--muted); font-size:10px; line-height:1.6; }
+.thermo-module-note { padding:12px 14px; border-left:2px solid var(--accent-dim); color:var(--muted); background:var(--surface-2); font-size:11px; line-height:1.6; }
+@media(max-width:1000px) { .thermo-overview-grid { grid-template-columns:1fr; } .thermo-side-stack { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:640px) { .thermo-main-panel { padding:16px; } .thermo-side-stack { grid-template-columns:1fr; } .thermo-domain-grid { grid-template-columns:1fr; } .thermo-equation-card { grid-template-columns:1fr; } .thermo-topic-nav { gap:4px; } .thermo-topic-nav button { padding:0 9px; font-size:11px; } }
