@@ -72,8 +72,8 @@ export function AIResponse({ content }: { content: string }) {
       blocks.push(language === 'chart' || language === 'json-chart' ? <ChartBlock key={blocks.length} source={source}/> : <div className="ai-code-wrap" key={blocks.length}><div className="ai-code-label">{language || 'code'}</div><pre className="ai-code"><code>{source}</code></pre></div>);
       continue;
     }
-    if (line.trim() === '$' || line.trim() === '\\[') {
-      const closing = line.trim() === '$' ? '$' : '\\]';
+    if (line.trim() === '$$' || line.trim() === '\\[') {
+      const closing = line.trim() === '$$' ? '$' : '\\]';
       i++;
       const math: string[] = [];
       while (i < lines.length && lines[i].trim() !== closing) math.push(lines[i++]);
