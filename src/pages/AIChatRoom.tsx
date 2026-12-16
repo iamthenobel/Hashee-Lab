@@ -87,6 +87,7 @@ export function AIChatRoom() {
         return ready ? { ...item, extracted: ready.extracted } : item;
       }));
     } catch (e) {
+      setAttachments(current => current.filter(item => !incoming.includes(item.file)));
       setUploadError(e instanceof Error ? e.message : 'A document could not be extracted. Remove it and try again.');
     } finally { setPreparingFiles(false); }
   };
