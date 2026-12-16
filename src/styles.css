@@ -304,3 +304,17 @@
 .thermo-module-note { padding:12px 14px; border-left:2px solid var(--accent-dim); color:var(--muted); background:var(--surface-2); font-size:11px; line-height:1.6; }
 @media(max-width:1000px) { .thermo-overview-grid { grid-template-columns:1fr; } .thermo-side-stack { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:640px) { .thermo-main-panel { padding:16px; } .thermo-side-stack { grid-template-columns:1fr; } .thermo-domain-grid { grid-template-columns:1fr; } .thermo-equation-card { grid-template-columns:1fr; } .thermo-topic-nav { gap:4px; } .thermo-topic-nav button { padding:0 9px; font-size:11px; } }
+
+
+/* Thermochemistry Phase 2 */
+.thermo-calculator-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,.9fr);gap:16px;align-items:start}
+.thermo-input-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+.thermo-unit{display:block;color:var(--faint);font:10px 'IBM Plex Mono',monospace;margin-top:4px}
+.thermo-action-row{display:flex;align-items:end;justify-content:space-between;gap:14px;margin-top:20px}
+.thermo-sigfig{max-width:150px}.thermo-result-value{font-size:clamp(27px,3vw,39px);font-weight:650;letter-spacing:-.05em;margin:18px 0;color:var(--accent);overflow-wrap:anywhere}.thermo-result-value small{font-size:13px;color:var(--muted);letter-spacing:0}
+.thermo-steps{display:grid;gap:10px;margin-top:18px}.thermo-steps p{font-size:11px;line-height:1.65;color:var(--muted)}.thermo-steps b{color:var(--accent);margin-right:6px}
+.thermo-footnote,.thermo-diagram p{font-size:10px;color:var(--faint);line-height:1.6;margin-top:12px}
+.thermo-diagram{border-top:1px solid var(--line);margin-top:20px;padding-top:16px}.thermo-diagram svg{width:100%;max-width:420px;height:auto;margin-top:10px}
+.thermo-error{color:var(--red);font-size:11px;margin-top:14px;line-height:1.5}.thermo-result-panel .math-equation{overflow-x:auto;max-width:100%}
+@media(max-width:1050px){.thermo-calculator-layout{grid-template-columns:1fr}}
+@media(max-width:600px){.thermo-input-grid{grid-template-columns:1fr}.thermo-action-row{align-items:stretch;flex-direction:column}.thermo-sigfig{max-width:none}}
