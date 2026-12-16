@@ -1,5 +1,5 @@
 export type ChatMessage = { role: 'user' | 'assistant'; content: string };
-export type ChatImage = { name: string; mimeType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'; data: string };
+export type ChatImage = { name: string; mimeType: 'image/png' | 'image/jpeg' | 'image/webp'; data: string };
 
 function extractText(payload: any): string {
   const choices = payload?.choices;
@@ -21,6 +21,7 @@ export async function chatWithAssistant(messages: ChatMessage[], images: ChatIma
     'Render mathematics with LaTeX delimiters: use \\( ... \\) inline and \\[ ... \\] for display equations. Use fenced code blocks with an appropriate language tag for code or structured data. Do not emit raw HTML.',
     'Always format chemical formulae, reaction equations, ionic charges, oxidation states, isotopes, and scientific subscripts/superscripts with LaTeX inside math delimiters (for example \\(\\mathrm{S_N2}\\), \\(\\mathrm{H_2O}\\), \\(\\mathrm{SO_4^{2-}}\\), and display-mode reaction equations). Never leave literal <sub> or <sup> tags in the response. Keep equations on their own display-math block when they are central to the explanation.',
     'When a graph materially helps and the underlying numeric data is supplied or calculated transparently, emit a fenced chart block containing valid JSON with keys type (bar or line), title, labels (string array), values (number array), and optional xLabel and yLabel. Never invent data to populate a chart.',
+    'When images are attached, inspect the visible content directly. Distinguish observations from inferences, transcribe readable labels accurately, and state when details are too small, obscured or ambiguous. Never invent image details.',
     'Explain clearly at the user’s level. Use correct chemical notation and units. Show equations and concise derivations when useful.',
     'Never invent experimental data, citations, tool results, compound properties, or calculations. If required information is missing, ask a focused follow-up question.',
     'Distinguish established facts, assumptions, estimates and uncertainty. For numerical work, state assumptions and show enough working to be checked.',
@@ -30,7 +31,7 @@ export async function chatWithAssistant(messages: ChatMessage[], images: ChatIma
 
   const openAiKey = process.env.AI_OPENAI_API_KEY ?? process.env.OPENAI_API_KEY;
   const providers = [
-    process.env.BUILT_IN_FORGE_API_KEY && process.env.BUILT_IN_FORGE_API_URL ? { name: 'Manus built-in LLM', endpoint: `${process.env.BUILT_IN_FORGE_API_URL.replace(/\/$/, '')}/v1/chat/completions`, key: process.env.BUILT_IN_FORGE_API_KEY, model: process.env.AI_BUILTIN_MODEL ?? 'gpt-4o-mini', visionModel: process.env.AI_BUILTIN_VISION_MODEL ?? 'gpt-4.1-mini', kind: 'openai' as const } : null,
+    process.env.BUILT_IN_FORGE_API_KEY && process.env.BUILT_IN_FORGE_API_URL ? { name: 'Manus built-in LLM', endpoint: `${process.env.BUILT_IN_FORGE_API_URL.replace(/\/$/, '')}/v1/chat/completions`, key: process.env.BUILT_IN_FORGE_API_KEY, model: process.env.AI_BUILTIN_MODEL ?? 'gpt-4o-mini', visionModel: process.env.AI_BUILTIN_VISION_MODEL ?? 'gpt-4o-mini', kind: 'openai' as const } : null,
     openAiKey ? { name: 'OpenAI', endpoint: `${process.env.AI_OPENAI_BASE_URL ?? 'https://api.openai.com/v1'}/chat/completions`, key: openAiKey, model: process.env.AI_OPENAI_MODEL ?? 'gpt-4o-mini', visionModel: process.env.AI_OPENAI_VISION_MODEL ?? 'gpt-4.1-mini', kind: 'openai' as const } : null,
     process.env.AI_GROQ_API_KEY ? { name: 'Groq', endpoint: `${process.env.AI_GROQ_BASE_URL ?? 'https://api.groq.com/openai/v1'}/chat/completions`, key: process.env.AI_GROQ_API_KEY, model: process.env.AI_GROQ_MODEL ?? 'llama-3.3-70b-versatile', visionModel: process.env.AI_GROQ_VISION_MODEL ?? 'qwen/qwen3.8-27b', kind: 'openai' as const } : null,
     process.env.AI_OPENROUTER_API_KEY ? { name: 'OpenRouter', endpoint: `${process.env.AI_OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1'}/chat/completions`, key: process.env.AI_OPENROUTER_API_KEY, model: process.env.AI_OPENROUTER_MODEL ?? 'openai/gpt-4o-mini', visionModel: process.env.AI_OPENROUTER_VISION_MODEL ?? 'openai/gpt-4.1-mini', kind: 'openai' as const } : null,
