@@ -204,12 +204,13 @@ app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, async (req, res
   if (!allowedTechniques.includes(body.technique)) return res.status(400).json({ message: 'Select a supported spectroscopy technique.' });
   if (typeof body.xUnit !== 'string' || body.xUnit.length > 20) return res.status(400).json({ message: 'A valid X-axis unit is required.' });
   if (!Array.isArray(body.peaks) || body.peaks.length < 1 || body.peaks.length > 80) return res.status(400).json({ message: 'Provide between 1 and 80 detected spectral features.' });
-  const peaks = body.peaks.map((peak: any) => ({
+  if (body.peaks.some((peak: any) => !['maximum', 'minimum'].includes(peak?.kind))) return res.status(400).json({ message: 'Each feature must be classified as a maximum or minimum.' });
+  const peaks: SpectroscopyEvidence['peaks'] = body.peaks.map((peak: any) => ({
     x: Number(peak?.x), y: Number(peak?.y),
-    kind: peak?.kind === 'minimum' ? 'minimum' as const : peak?.kind === 'maximum' ? 'maximum' as const : null,
+    kind: peak.kind,
     assignment: typeof peak?.assignment === 'string' ? peak.assignment.slice(0, 160) : undefined
   }));
-  if (peaks.some((peak: any) => !Number.isFinite(peak.x) || !Number.isFinite(peak.y) || !peak.kind)) return res.status(400).json({ message: 'Each feature must include finite X/Y values and a maximum/minimum type.' });
+  if (peaks.some(peak => !Number.isFinite(peak.x) || !Number.isFinite(peak.y))) return res.status(400).json({ message: 'Each feature must include finite X and Y values.' });
   const reference = body.reference && typeof body.reference === 'object' ? {
     label: String(body.reference.label ?? 'User reference').slice(0, 120),
     tolerance: Number(body.reference.tolerance),
