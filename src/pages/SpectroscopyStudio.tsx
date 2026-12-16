@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
-import { Activity, BarChart3, FileUp, FlaskConical, Info, Upload, X, ZoomIn, ZoomOut, RotateCcw, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Activity, BarChart3, FileUp, FlaskConical, Info, Upload, X, ZoomIn, ZoomOut, RotateCcw, ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { PageHeader } from '../components/layout/AppShell';
 import { analyzeSpectrum } from '../api';
 import type { SpectroscopyAdvice } from '../api';
@@ -164,6 +164,85 @@ function SpectrumPlot({ points, xUnit, peaks }: { points: Point[]; xUnit: string
     setHover({ index: best, px: px(visible[best].x), py: py(visible[best].y) });
   }
   const active = hover ? visible[hover.index] : null;
+  function downloadPng() {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    clone.setAttribute('width', String(width * 2));
+    clone.setAttribute('height', String(height * 2));
+    const originals = Array.from(svg.querySelectorAll('*'));
+    const copies = Array.from(clone.querySelectorAll('*'));
+    originals.forEach((element, index) => {
+      const computed = getComputedStyle(element);
+      const copy = copies[index] as SVGElement | undefined;
+      if (!copy) return;
+      ['fill', 'stroke', 'stroke-width', 'font-family', 'font-size', 'font-weight', 'stroke-dasharray', 'opacity'].forEach(property => {
+        const value = computed.getPropertyValue(property);
+        if (value) copy.style.setProperty(property, value);
+      });
+    });
+    const computedSvg = getComputedStyle(svg);
+    clone.style.background = computedSvg.backgroundColor === 'rgba(0, 0, 0, 0)' ? '#ffffff' : computedSvg.backgroundColor;
+    const source = new XMLSerializer().serializeToString(clone);
+    const image = new Image();
+    const url = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml;charset=utf-8' }));
+    image.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = width * 2; canvas.height = height * 2;
+      const context = canvas.getContext('2d');
+      if (context) {
+        context.fillStyle = '#ffffff'; context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(blob => { if (blob) downloadBlob(blob, 'hashee-spectrum.png'); URL.revokeObjectURL(url); }, 'image/png');
+      } else URL.revokeObjectURL(url);
+    };
+    image.onerror = () => URL.revokeObjectURL(url);
+    image.src = url;
+  }
+  function downloadPdf() {
+    const pageWidth = 842, pageHeight = 595, plotLeft = 72, plotRight = 800, plotTop = 105, plotBottom = 500;
+    const yValues = visible.map(point => point.y);
+    const low = Math.min(...yValues), high = Math.max(...yValues), span = high - low || 1;
+    const xMin = visible[0]?.x ?? 0, xMax = visible[visible.length - 1]?.x ?? 1, xRange = xMax - xMin || 1;
+    const xPos = (x: number) => plotLeft + (x - xMin) / xRange * (plotRight - plotLeft);
+    const yPos = (y: number) => plotBottom - (y - low) / span * (plotBottom - plotTop);
+    const commands = ['0.15 0.18 0.22 rg', 'BT /F1 18 Tf 72 550 Td (Hashee Lab - Spectrum) Tj ET',
+      `BT /F1 10 Tf 72 530 Td (${pdfText(xUnit)} | ${points.length} data points) Tj ET`,
+      '0.82 0.85 0.88 RG 0.7 w'];
+    for (let i = 0; i <= 4; i++) {
+      const y = plotTop + i * (plotBottom - plotTop) / 4;
+      commands.push(`${plotLeft} ${y.toFixed(2)} m ${plotRight} ${y.toFixed(2)} l S`);
+      const value = high - i * span / 4;
+      commands.push(`BT /F1 8 Tf 35 ${(y - 3).toFixed(2)} Td (${pdfText(Number(value.toPrecision(4)).toString())}) Tj ET`);
+    }
+    commands.push('0.25 0.29 0.34 RG 1.8 w');
+    visible.forEach((point, index) => commands.push(`${xPos(point.x).toFixed(2)} ${yPos(point.y).toFixed(2)} ${index ? 'l' : 'm'}`));
+    commands.push('S', '0.20 0.48 0.30 RG 1 w');
+    peaks.filter(peak => peak.x >= Math.min(xMin, xMax) && peak.x <= Math.max(xMin, xMax)).forEach(peak => {
+      const x = xPos(peak.x), y = yPos(peak.y), r = 3, k = 1.656854 * r;
+      commands.push(`${(x+r).toFixed(2)} ${y.toFixed(2)} m ${(x+r).toFixed(2)} ${(y+k).toFixed(2)} ${(x+k).toFixed(2)} ${(y+r).toFixed(2)} ${x.toFixed(2)} ${(y+r).toFixed(2)} c ${(x-k).toFixed(2)} ${(y+r).toFixed(2)} ${(x-r).toFixed(2)} ${(y+k).toFixed(2)} ${(x-r).toFixed(2)} ${y.toFixed(2)} c ${(x-r).toFixed(2)} ${(y-k).toFixed(2)} ${(x-k).toFixed(2)} ${(y-r).toFixed(2)} ${x.toFixed(2)} ${(y-r).toFixed(2)} c ${(x+k).toFixed(2)} ${(y-r).toFixed(2)} ${(x+r).toFixed(2)} ${(y-k).toFixed(2)} ${(x+r).toFixed(2)} ${y.toFixed(2)} c S`);
+    });
+    commands.push(`BT /F1 9 Tf 360 55 Td (${pdfText(xUnit)}) Tj ET`);
+    commands.push(`BT /F1 8 Tf 72 80 Td (${pdfText(xMin.toPrecision(5))}) Tj ET`);
+    commands.push(`BT /F1 8 Tf 750 80 Td (${pdfText(xMax.toPrecision(5))}) Tj ET`);
+    commands.push('BT /F1 8 Tf 72 35 Td (Hashee Lab - Spectroscopy Studio) Tj ET');
+    const stream = commands.join('\n');
+    const objects = [
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>`,
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+      `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`
+    ];
+    let pdf = '%PDF-1.4\n', offsets = [0];
+    objects.forEach((object, index) => { offsets.push(pdf.length); pdf += `${index + 1} 0 obj\n${object}\nendobj\n`; });
+    const xref = pdf.length;
+    pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+    offsets.slice(1).forEach(offset => { pdf += `${String(offset).padStart(10, '0')} 00000 n \n`; });
+    pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    downloadBlob(new Blob([pdf], { type: 'application/pdf' }), 'hashee-spectrum.pdf');
+  }
   const canZoom = windowSize > 12;
   return <div className="spectroscopy-plot">
     <div className="spectroscopy-plot-toolbar">
@@ -174,6 +253,8 @@ function SpectrumPlot({ points, xUnit, peaks }: { points: Point[]; xUnit: string
         <button title="Pan left" aria-label="Pan left" disabled={start <= 0} onClick={() => setStart(Math.max(0, start - Math.max(1, Math.floor(windowSize * .2))))}><ChevronLeft size={15}/></button>
         <button title="Pan right" aria-label="Pan right" disabled={start + windowSize >= points.length} onClick={() => setStart(Math.min(points.length - windowSize, start + Math.max(1, Math.floor(windowSize * .2))))}><ChevronRight size={15}/></button>
         <button title="Reset view" aria-label="Reset view" onClick={() => { setWindowSize(points.length); setStart(0); setHover(null); }}><RotateCcw size={14}/></button>
+        <button title="Download PNG" aria-label="Download spectrum as PNG" onClick={downloadPng}><Download size={14}/></button>
+        <button title="Download PDF" aria-label="Download spectrum as PDF" onClick={downloadPdf}><FileUp size={14}/></button>
       </div>
     </div>
     <svg ref={svgRef} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Interactive spectrum plot with X axis in ${xUnit} and Y axis intensity`} onPointerMove={inspect} onPointerLeave={() => setHover(null)}>
@@ -199,12 +280,17 @@ type SavedAnalysis = {
   aiAdvice?: SpectroscopyAdvice;
 };
 const SPECTROSCOPY_STORAGE_KEY = 'hashee-lab:spectroscopy-saved:v1';
-function downloadTextFile(filename: string, content: string, type: string) {
-  const blob = new Blob([content], { type });
+function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url; anchor.download = filename; anchor.click();
   URL.revokeObjectURL(url);
+}
+function downloadTextFile(filename: string, content: string, type: string) {
+  downloadBlob(new Blob([content], { type }), filename);
+}
+function pdfText(value: string): string {
+  return value.replace(/[^\x20-\x7E]/g, '?').replace(/[\\()]/g, char => `\\${char}`);
 }
 function escapeReportHtml(value: unknown): string {
   return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char);
@@ -382,12 +468,12 @@ export function SpectroscopyStudio() {
   }
   function clear() { setRaw(''); setFileName(''); setError(''); if (fileRef.current) fileRef.current.value = ''; }
   return <div className="spectroscopy-page">
-    <PageHeader eyebrow="ANALYTICAL WORKSPACE" title="Spectroscopy Studio" description="Import experimental spectra, inspect numerical data and prepare it for analysis." action={<span className="spectroscopy-status"><i/> PHASE 8 · REPORTS + QA</span>} />
+    <PageHeader eyebrow="ANALYTICAL WORKSPACE" title="Spectroscopy Studio" description="Import experimental spectra, inspect numerical data and prepare it for analysis."  />
     <div className="spectroscopy-techniques" role="tablist" aria-label="Spectroscopy technique">{techniques.map(t => <button key={t} role="tab" aria-selected={technique === t} className={technique === t ? 'active' : ''} onClick={() => { setTechnique(t); setReferenceTolerance(t === 'FTIR' ? '10' : t.includes('NMR') ? '0.1' : t === 'UV-Vis' ? '5' : '0.2'); }}>{t}</button>)}</div>
     <div className="spectroscopy-intro card"><Activity size={20}/><div><strong>{technique} workspace</strong><p>{technique === 'FTIR' ? 'Infrared wavenumber and signal intensity.' : technique === 'UV-Vis' ? 'Absorbance or transmittance against wavelength.' : technique.includes('NMR') ? 'Chemical-shift data for NMR analysis.' : 'Mass-to-charge ratio against ion intensity.'}</p></div></div>
     <div className="spectroscopy-grid">
       <section className="card spectroscopy-panel">
-        <div className="spectroscopy-heading"><div><span className="section-eyebrow">01 / IMPORT</span><h2>Upload spectrum data</h2></div><FileUp size={18}/></div>
+        <div className="spectroscopy-heading"><div><h2>Upload spectrum data</h2></div><FileUp size={18}/></div>
         <input ref={fileRef} hidden type="file" accept=".csv,.txt,.dat,.xy" onChange={e => void importFile(e.target.files?.[0])}/>
         <button className={`spectroscopy-dropzone ${dragging ? 'dragging' : ''}`} onClick={() => fileRef.current?.click()} onDragOver={e => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={e => { e.preventDefault(); setDragging(false); void importFile(e.dataTransfer.files?.[0]); }}>
           <Upload size={23}/><strong>Drop a spectrum file here</strong><span>or click to browse your device</span><small>CSV · TXT · DAT · XY · Maximum 10 MB</small>
@@ -400,12 +486,12 @@ export function SpectroscopyStudio() {
         <div className="spectroscopy-actions"><button className="secondary-button" onClick={clear} disabled={!raw}>Clear data</button><span>{points.length.toLocaleString()} valid points</span></div>
       </section>
       <section className="card spectroscopy-panel spectroscopy-visual-panel">
-        <div className="spectroscopy-heading"><div><span className="section-eyebrow">02 / VISUALIZE</span><h2>Interactive spectrum</h2></div><BarChart3 size={18}/></div>
+        <div className="spectroscopy-heading"><div><h2>Interactive spectrum</h2></div><BarChart3 size={18}/></div>
         {points.length >= 3 ? <><div className="spectroscopy-metrics"><div><span>DATA POINTS</span><strong>{processedPoints.length.toLocaleString()}</strong></div><div><span>X RANGE ({xUnit})</span><strong>{processedPoints[0].x} – {processedPoints[processedPoints.length-1].x}</strong></div><div><span>PROCESSED Y RANGE</span><strong>{Math.min(...processedPoints.map(p=>p.y)).toPrecision(4)} – {Math.max(...processedPoints.map(p=>p.y)).toPrecision(4)}</strong></div></div><SpectrumPlot points={processedPoints} xUnit={xUnit} peaks={peaks}/><div className="spectroscopy-table-wrap spectroscopy-data-table"><table><thead><tr><th>#</th><th>X ({xUnit})</th><th>Raw Y</th><th>Processed Y</th></tr></thead><tbody>{points.slice(0, 8).map((p, i) => <tr key={i}><td>{i + 1}</td><td>{p.x}</td><td>{p.y}</td><td>{processedPoints[i]?.y.toPrecision(6)}</td></tr>)}</tbody></table></div><p className="spectroscopy-success"><FlaskConical size={15}/> {processingActive ? 'Processed trace plotted. Imported values remain unchanged.' : 'Original trace plotted. No processing transforms are active.'}</p></> : <div className="spectroscopy-empty"><BarChart3 size={28}/><strong>No spectrum loaded</strong><span>Upload a file or paste at least three X/Y pairs to render the spectrum.</span></div>}
       </section>
     </div>
     {points.length >= 3 && <section className="card spectroscopy-panel spectroscopy-processing-panel">
-      <div className="spectroscopy-heading"><div><span className="section-eyebrow">03 / PROCESS</span><h2>Signal processing</h2></div><Activity size={18}/></div>
+      <div className="spectroscopy-heading"><div><h2>Signal processing</h2></div><Activity size={18}/></div>
       <div className="spectroscopy-processing-controls">
         <label>Baseline correction<select value={baseline} onChange={e => setBaseline(e.target.value as 'none' | 'linear')}><option value="none">Off</option><option value="linear">Linear endpoint baseline</option></select></label>
         <label>Smoothing window<select value={smoothing} onChange={e => setSmoothing(Number(e.target.value))}><option value={1}>Off</option>{[3,5,7,9,11,15,21].map(size => <option key={size} value={size}>{size} points · moving average</option>)}</select></label>
@@ -413,10 +499,10 @@ export function SpectroscopyStudio() {
         <button className="secondary-button" onClick={() => { setBaseline('none'); setSmoothing(1); setNormalization('none'); }}>Reset processing</button>
       </div>
       <p className="spectroscopy-note">Transforms are applied in order: linear endpoint baseline subtraction, moving-average smoothing, then normalization. Processing is non-destructive: imported X/Y values remain intact. Linear baseline correction is a simple endpoint model and may not suit curved or sloping backgrounds.</p>
-      <div className="spectroscopy-processing-status"><span>{processingActive ? 'Processed view' : 'Original view'}</span><strong>{baseline === 'linear' ? 'Baseline corrected' : 'Baseline unchanged'} · {smoothing > 1 ? `Smoothed (${smoothing} points)` : 'Unsmoothed'} · {normalization === 'max' ? 'Max normalized' : normalization === 'minmax' ? 'Min–max normalized' : 'Unnormalized'}</strong></div>
+      <div className="spectroscopy-processing-status"><span>{processingActive ? 'Processed' : 'Original'}</span><strong>{[baseline === 'linear' ? 'Baseline corrected' : '', smoothing > 1 ? `Smoothed · ${smoothing} points` : '', normalization === 'max' ? 'Max normalized' : normalization === 'minmax' ? 'Min–max normalized' : ''].filter(Boolean).join(' · ') || 'No processing applied'}</strong></div>
     </section>}
     {points.length >= 3 && <section className="card spectroscopy-panel spectroscopy-peak-panel">
-      <div className="spectroscopy-heading"><div><span className="section-eyebrow">04 / PEAK ANALYSIS</span><h2>Peak detection and assignments</h2></div><Activity size={18}/></div>
+      <div className="spectroscopy-heading"><div><h2>Peak detection and assignments</h2></div><Activity size={18}/></div>
       <div className="spectroscopy-peak-controls">
         <label>Feature type<select value={peakKind} onChange={e => setPeakKind(e.target.value as 'maximum' | 'minimum')}><option value="maximum">Local maxima (peaks)</option><option value="minimum">Local minima (valleys)</option></select></label>
         <label>Relative threshold <strong>{threshold}%</strong><input type="range" min="1" max="40" value={threshold} onChange={e => setThreshold(Number(e.target.value))}/></label>
@@ -428,19 +514,19 @@ export function SpectroscopyStudio() {
     </section>}
 
     {technique === 'FTIR' && points.length >= 3 && <section className="card spectroscopy-panel spectroscopy-interpretation-panel">
-      <div className="spectroscopy-heading"><div><span className="section-eyebrow">05 / INTERPRET</span><h2>FTIR band suggestions</h2></div><FlaskConical size={18}/></div>
+      <div className="spectroscopy-heading"><div><h2>FTIR band suggestions</h2></div><FlaskConical size={18}/></div>
       <p className="spectroscopy-note">Candidate functional-group regions are matched against detected features in the processed spectrum. For transmittance data, select local minima in Peak Analysis; for absorbance data, select maxima. Confirm assignments using band shape, companion bands and sample context.</p>
       {ftirAssignments.length ? <div className="spectroscopy-band-list">{ftirAssignments.map(({band,feature}) => <div className="spectroscopy-band-row" key={band.label + feature.index}><div><strong>{band.label}</strong><span>{band.min}–{band.max} cm⁻¹ · observed {feature.x.toFixed(1)} cm⁻¹</span><small>{band.note}</small></div></div>)}</div> : <div className="spectroscopy-empty spectroscopy-peak-empty"><strong>No reference-region matches</strong><span>Try the opposite feature type or adjust the detection threshold. No functional-group conclusion can be drawn from an unmatched spectrum.</span></div>}
       <p className="spectroscopy-note">Reference ranges are approximate and may shift with molecular environment, phase, solvent and instrument conditions. Overlapping ranges are possible; these suggestions are not a compound identification.</p>
     </section>}
     {isNMR && points.length >= 3 && <section className="card spectroscopy-panel spectroscopy-interpretation-panel spectroscopy-nmr-panel">
-      <div className="spectroscopy-heading"><div><span className="section-eyebrow">06 / NMR ANALYSIS</span><h2>{isCarbonNMR ? '¹³C' : '¹H'} chemical-shift assignments</h2></div><Activity size={18}/></div>
+      <div className="spectroscopy-heading"><div><h2>{isCarbonNMR ? '¹³C' : '¹H'} chemical-shift assignments</h2></div><Activity size={18}/></div>
       <p className="spectroscopy-note">Detected local maxima are compared with approximate chemical-shift regions. These ranges are qualitative guides; solvent, reference standard, pH, temperature, concentration and molecular environment affect shifts. Confirm assignments using multiplicity, coupling, integration and molecular context.</p>
       {nmrAssignments.length ? <div className="spectroscopy-band-list">{nmrAssignments.map(({band,feature}) => <div className="spectroscopy-band-row" key={band.label + feature.index}><div><strong>{band.label}</strong><span>{band.min}–{band.max} ppm · observed {feature.x.toFixed(3)} ppm</span><small>{band.note}</small></div></div>)}</div> : <div className="spectroscopy-empty spectroscopy-peak-empty"><strong>No shift-region matches</strong><span>Adjust the peak threshold or review the imported X/Y scale and reference.</span></div>}
       {isCarbonNMR ? <p className="spectroscopy-note">¹³C integrations are generally not quantitative in routine broadband-decoupled spectra because relaxation and nuclear Overhauser enhancement affect signal areas. Integration is therefore provided for ¹H NMR only.</p> : <div className="spectroscopy-nmr-integration"><div><span className="section-eyebrow">BASIC ¹H INTEGRATION</span><strong>Approximate area within a selected ppm window</strong></div><div className="spectroscopy-nmr-window"><label>Start (ppm)<input type="number" step="any" value={nmrRegionStart} onChange={e => setNmrRegionStart(e.target.value)}/></label><label>End (ppm)<input type="number" step="any" value={nmrRegionEnd} onChange={e => setNmrRegionEnd(e.target.value)}/></label></div><div className="spectroscopy-uv-result"><span>Baseline-offset trapezoidal area · processed trace</span><strong>{nmrIntegral === null ? 'Insufficient points in selected window' : nmrIntegral.toPrecision(6) + ' intensity·ppm'}</strong></div><p className="spectroscopy-note">This is a numerical area, not an automatically calibrated proton count. Quantitative integration requires phase/baseline correction, appropriate acquisition parameters and calibration against a known reference. Adjust the window to include the full resonance.</p></div>}
     </section>}
     {technique === 'UV-Vis' && <section className="card spectroscopy-panel spectroscopy-interpretation-panel">
-      <div className="spectroscopy-heading"><div><span className="section-eyebrow">05 / QUANTIFY</span><h2>Beer–Lambert calculator</h2></div><FlaskConical size={18}/></div>
+      <div className="spectroscopy-heading"><div><h2>Beer–Lambert calculator</h2></div><FlaskConical size={18}/></div>
       <p className="spectroscopy-note">Use A = εlc for a single absorbing species under conditions where Beer–Lambert linearity is valid. Enter ε in L·mol⁻¹·cm⁻¹, path length in cm, and concentration in mol/L.</p>
       <div className="spectroscopy-uv-mode"><button className={uvMode === 'concentration' ? 'active' : ''} onClick={() => setUvMode('concentration')}>Calculate concentration</button><button className={uvMode === 'absorbance' ? 'active' : ''} onClick={() => setUvMode('absorbance')}>Calculate absorbance</button></div>
       <div className="spectroscopy-uv-grid">
@@ -454,8 +540,8 @@ export function SpectroscopyStudio() {
 
 
     {points.length >= 3 && <section className="card spectroscopy-panel spectroscopy-ai-panel">
-      <div className="spectroscopy-heading"><div><span className="section-eyebrow">07 / REFERENCE + AI</span><h2>Reference matching and AI assistant</h2></div><Activity size={18}/></div>
-      <p className="spectroscopy-note">Paste peak positions from a known reference spectrum. Matching is deterministic and uses a one-to-one nearest-peak comparison within your tolerance. The AI receives observed features, manual assignments, rule-based hints and these match results; it does not access a hidden spectral database. Rerun the analysis after changing the data or processing settings.</p>
+      <div className="spectroscopy-heading"><div><h2>Reference matching and AI assistant</h2></div><Activity size={18}/></div>
+      <p className="spectroscopy-note">Matches use only the reference positions you provide. AI suggestions are evidence-based hypotheses, not confirmed identifications.</p>
       <div className="spectroscopy-reference-grid">
         <label>Reference label<input value={referenceLabel} onChange={e => setReferenceLabel(e.target.value)} placeholder="e.g. candidate A / literature spectrum"/></label>
         <label>Reference peak positions ({xUnit})<textarea rows={3} value={referencePeaksText} onChange={e => setReferencePeaksText(e.target.value)} placeholder="Paste numeric positions separated by commas, spaces or new lines"/></label>
@@ -465,7 +551,7 @@ export function SpectroscopyStudio() {
         <strong>{referenceMatches.filter(match => match.observedX !== null).length} / {referenceMatches.length} reference positions matched</strong>
         {referenceMatches.map((match,index) => <div key={index}><span>{match.referenceX.toPrecision(6)} {xUnit}</span><span>{match.observedX === null ? 'No match within tolerance' : `Observed ${match.observedX.toPrecision(6)} · Δ ${(match.delta as number) > 0 ? '+' : ''}${(match.delta as number).toPrecision(4)}`}</span></div>)}
       </div>}
-      <div className="spectroscopy-ai-action"><button className="primary-button" onClick={() => void requestAiInterpretation()} disabled={aiLoading || peaks.length === 0 || (referencePositions.length > 0 && (!Number.isFinite(Number(referenceTolerance)) || Number(referenceTolerance) <= 0))}>{aiLoading ? 'Analyzing evidence…' : 'Analyze with AI'}</button><span>Server-side provider · API keys remain on the backend</span></div>
+      <div className="spectroscopy-ai-action"><button className="primary-button" onClick={() => void requestAiInterpretation()} disabled={aiLoading || peaks.length === 0 || (referencePositions.length > 0 && (!Number.isFinite(Number(referenceTolerance)) || Number(referenceTolerance) <= 0))}>{aiLoading ? 'Analyzing evidence…' : 'Analyze with AI'}</button></div>
       {aiError && <p className="spectroscopy-error" role="alert">{aiError}</p>}
       {currentAiAdvice && <div className="spectroscopy-ai-result">
         <div className="spectroscopy-ai-summary"><span className="section-eyebrow">AI SUMMARY · {currentAiAdvice.provider}</span><p>{currentAiAdvice.summary}</p></div>
@@ -478,11 +564,11 @@ export function SpectroscopyStudio() {
     </section>}
 
     <section className="card spectroscopy-panel spectroscopy-processing-panel">
-      <div className="spectroscopy-heading"><div><span className="section-eyebrow">08 / REPORT + QA</span><h2>Save, export and quality checks</h2></div><FileUp size={18}/></div>
-      <p className="spectroscopy-note">Saved analyses are stored locally in this browser only. They are not synchronized to an account or uploaded to the server. Export a JSON backup to move work between devices.</p>
+      <div className="spectroscopy-heading"><div><h2>Save, export and quality checks</h2></div><FileUp size={18}/></div>
+      <p className="spectroscopy-note">Saved analyses stay in this browser. Export JSON to back them up or move them.</p>
       <div className="spectroscopy-reference-grid">
         <label>Analysis name<input value={saveName} onChange={event => setSaveName(event.target.value)} placeholder={fileName || `${technique} analysis`}/></label>
-        <div className="spectroscopy-ai-action"><button className="primary-button" onClick={saveCurrentAnalysis} disabled={points.length < 3}>Save analysis</button><span>{savedAnalyses.length} saved locally · maximum 30</span></div>
+        <div className="spectroscopy-ai-action"><button className="primary-button" onClick={saveCurrentAnalysis} disabled={points.length < 3}>Save analysis</button><span>{savedAnalyses.length} saved</span></div>
       </div>
       <div className="spectroscopy-processing-controls">
         <button className="secondary-button" onClick={exportReportHtml} disabled={points.length < 3}>Export HTML report</button>
@@ -498,6 +584,6 @@ export function SpectroscopyStudio() {
       {savedAnalyses.length > 0 && <div className="spectroscopy-band-list"><strong>Saved analyses</strong>{savedAnalyses.map(item => <div className="spectroscopy-band-row" key={item.id}><div><strong>{item.name}</strong><span>{item.technique} · {new Date(item.savedAt).toLocaleString()} · {parseSpectrum(item.raw).length} points</span></div><div className="spectroscopy-ai-action"><button className="secondary-button" onClick={() => loadSavedAnalysis(item)}>Load</button><button className="secondary-button" onClick={() => setSavedAnalyses(current => current.filter(saved => saved.id !== item.id))}>Delete</button></div></div>)}</div>}
     </section>
 
-    <section className="card spectroscopy-roadmap"><span className="section-eyebrow">IMPLEMENTATION ROADMAP</span><h2>Development progress</h2><div className="spectroscopy-progress"><div><span style={{width:'100%'}}/></div><strong>8 / 8 segments · 100%</strong></div><ol><li className="done">Workspace and data intake</li><li className="done">Interactive spectrum visualization</li><li className="done">Peak detection and annotations</li><li className="done">Signal processing tools</li><li className="done">FTIR and UV-Vis interpretation</li><li className="done">NMR analysis</li><li className="done">Reference matching and AI assistant</li><li className="done">Reports, persistence and QA</li></ol></section>
+
   </div>;
 }
