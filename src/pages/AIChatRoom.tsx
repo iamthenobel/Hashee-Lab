@@ -130,8 +130,8 @@ export function AIChatRoom() {
     } finally { setPreparingImages(false); }
   };
 
-  const generateImageFromDraft = async () => {
-    const prompt = draft.trim();
+  const generateImageFromDraft = async (request = draft) => {
+    const prompt = request.trim();
     if (!prompt || loading || generationLoading) return;
     setGenerationLoading(true); setError('');
     try {
@@ -144,8 +144,8 @@ export function AIChatRoom() {
     finally { setGenerationLoading(false); }
   };
 
-  const generateDocumentFromDraft = async () => {
-    const prompt = draft.trim();
+  const generateDocumentFromDraft = async (request = draft) => {
+    const prompt = request.trim();
     if (!prompt || loading || generationLoading) return;
     setGenerationLoading(true); setError('');
     try {
@@ -161,7 +161,18 @@ export function AIChatRoom() {
     const hasAttachments = attachments.length > 0 || images.length > 0;
     const defaultPrompt = attachments.length && images.length ? 'Please analyze the attached documents and images.' : attachments.length ? 'Please analyze the attached document(s).' : 'Please analyze the attached image(s).';
     const content = text.trim() || (hasAttachments ? defaultPrompt : '');
-    if ((!content && !hasAttachments) || loading || preparingFiles || preparingImages || attachments.some(item => !item.extracted) || images.some(item => !item.data)) return;
+    if ((!content && !hasAttachments) || loading || generationLoading || preparingFiles || preparingImages || attachments.some(item => !item.extracted) || images.some(item => !item.data)) return;
+    const imageRequest = !hasAttachments && /\\b(generate|create|draw|design|make)\\b[\\s\\S]{0,100}\\b(image|picture|illustration|artwork|logo|graphic)\\b/i.test(content);
+    const documentRequest = !hasAttachments && /\\b(generate|create|prepare|write|draft|make)\\b[\\s\\S]{0,120}\\b(document|report|essay|letter|proposal|resume|cv|pdf|docx|markdown|text file)\\b/i.test(content);
+    if (imageRequest || documentRequest) {
+      setMessages(current => [...current, { role: 'user' as const, content }]);
+      setDraft('');
+      setError('');
+      setFeedback('');
+      if (imageRequest) await generateImageFromDraft(content);
+      else await generateDocumentFromDraft(content);
+      return;
+    }
     const sentAttachments = attachments;
     const sentImages = images;
     const messageAttachments = [
@@ -250,8 +261,6 @@ export function AIChatRoom() {
         <label htmlFor="ai-chat-file-input" className="ai-chat-attach-button" title="Attach documents"><Paperclip size={17}/><span>Attach</span></label>
         <input type="file" id="ai-chat-image-input" disabled={preparingFiles || preparingImages || loading} className="ai-chat-file-input" accept="image/png,image/jpeg,image/webp" multiple onChange={event => { void addImages(event.target.files); event.currentTarget.value = ''; }} aria-label="Attach images" />
         <label htmlFor="ai-chat-image-input" className="ai-chat-attach-button" title="Attach images"><ImagePlus size={17}/><span>Images</span></label>
-        <button type="button" className="ai-chat-attach-button ai-chat-generate-button" onClick={() => void generateImageFromDraft()} disabled={loading || generationLoading || !draft.trim()} title="Generate an image from your prompt"><Sparkles size={16}/><span>{generationLoading ? 'Working…' : 'Image'}</span></button>
-        <button type="button" className="ai-chat-attach-button ai-chat-generate-button" onClick={() => void generateDocumentFromDraft()} disabled={loading || generationLoading || !draft.trim()} title="Generate a document from your prompt"><FileDown size={16}/><span>Document</span></button>
         <textarea value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(); } }} placeholder="Message Hashee AI…" rows={2} maxLength={8000} aria-label="Message Hashee AI" />
         <button type="submit" className="btn btn-primary" disabled={loading || generationLoading || preparingFiles || preparingImages || attachments.some(item => !item.extracted) || images.some(item => !item.data) || (!draft.trim() && !attachments.length && !images.length)} aria-label="Send message"><Send size={16}/><span>{preparingFiles || preparingImages ? 'Preparing…' : loading ? 'Sending…' : 'Send'}</span></button>
       </form>
