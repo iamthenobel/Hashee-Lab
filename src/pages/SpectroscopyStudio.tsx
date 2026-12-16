@@ -206,12 +206,12 @@ function SpectrumPlot({ points, xUnit, peaks }: { points: Point[]; xUnit: string
     const low = Math.min(...yValues), high = Math.max(...yValues), span = high - low || 1;
     const xMin = visible[0]?.x ?? 0, xMax = visible[visible.length - 1]?.x ?? 1, xRange = xMax - xMin || 1;
     const xPos = (x: number) => plotLeft + (x - xMin) / xRange * (plotRight - plotLeft);
-    const yPos = (y: number) => plotBottom - (y - low) / span * (plotBottom - plotTop);
+    const yPos = (y: number) => plotTop + (y - low) / span * (plotBottom - plotTop);
     const commands = ['0.15 0.18 0.22 rg', 'BT /F1 18 Tf 72 550 Td (Hashee Lab - Spectrum) Tj ET',
       `BT /F1 10 Tf 72 530 Td (${pdfText(xUnit)} | ${points.length} data points) Tj ET`,
       '0.82 0.85 0.88 RG 0.7 w'];
     for (let i = 0; i <= 4; i++) {
-      const y = plotTop + i * (plotBottom - plotTop) / 4;
+      const y = plotBottom - i * (plotBottom - plotTop) / 4;
       commands.push(`${plotLeft} ${y.toFixed(2)} m ${plotRight} ${y.toFixed(2)} l S`);
       const value = high - i * span / 4;
       commands.push(`BT /F1 8 Tf 35 ${(y - 3).toFixed(2)} Td (${pdfText(Number(value.toPrecision(4)).toString())}) Tj ET`);
