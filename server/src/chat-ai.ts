@@ -1,4 +1,5 @@
 export type ChatMessage = { role: 'user' | 'assistant'; content: string };
+export type ChatImage = { name: string; mimeType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'; data: string };
 
 function extractText(payload: any): string {
   const choices = payload?.choices;
@@ -12,7 +13,7 @@ function extractText(payload: any): string {
   throw new Error('AI provider returned an empty response.');
 }
 
-export async function chatWithAssistant(messages: ChatMessage[]): Promise<{ reply: string; provider: string }> {
+export async function chatWithAssistant(messages: ChatMessage[], images: ChatImage[] = []): Promise<{ reply: string; provider: string }> {
   const system = [
     'You are Hashee AI, the general chemistry assistant for Hashee Lab.',
     'Help with chemistry concepts, periodic trends, compounds, molecular structures, formula calculations, analytical chemistry, symmetry, reaction balancing and interpretation, spectroscopy, thermodynamics, equilibrium, and kinetics.',
@@ -29,28 +30,29 @@ export async function chatWithAssistant(messages: ChatMessage[]): Promise<{ repl
 
   const openAiKey = process.env.AI_OPENAI_API_KEY ?? process.env.OPENAI_API_KEY;
   const providers = [
-    process.env.BUILT_IN_FORGE_API_KEY && process.env.BUILT_IN_FORGE_API_URL ? { name: 'Manus built-in LLM', endpoint: `${process.env.BUILT_IN_FORGE_API_URL.replace(/\/$/, '')}/v1/chat/completions`, key: process.env.BUILT_IN_FORGE_API_KEY, model: process.env.AI_BUILTIN_MODEL ?? 'gpt-4o-mini', kind: 'openai' as const } : null,
-    openAiKey ? { name: 'OpenAI', endpoint: `${process.env.AI_OPENAI_BASE_URL ?? 'https://api.openai.com/v1'}/chat/completions`, key: openAiKey, model: process.env.AI_OPENAI_MODEL ?? 'gpt-4o-mini', kind: 'openai' as const } : null,
-    process.env.AI_GROQ_API_KEY ? { name: 'Groq', endpoint: `${process.env.AI_GROQ_BASE_URL ?? 'https://api.groq.com/openai/v1'}/chat/completions`, key: process.env.AI_GROQ_API_KEY, model: process.env.AI_GROQ_MODEL ?? 'llama-3.3-70b-versatile', kind: 'openai' as const } : null,
-    process.env.AI_OPENROUTER_API_KEY ? { name: 'OpenRouter', endpoint: `${process.env.AI_OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1'}/chat/completions`, key: process.env.AI_OPENROUTER_API_KEY, model: process.env.AI_OPENROUTER_MODEL ?? 'openai/gpt-4o-mini', kind: 'openai' as const } : null,
-    process.env.AI_GEMINI_API_KEY ? { name: 'Gemini', endpoint: process.env.AI_GEMINI_BASE_URL ?? 'https://generativelanguage.googleapis.com/v1beta', key: process.env.AI_GEMINI_API_KEY, model: process.env.AI_GEMINI_MODEL ?? 'gemini-2.0-flash', kind: 'gemini' as const } : null
-  ].filter(Boolean) as Array<{ name: string; endpoint: string; key: string; model: string; kind: 'openai' | 'gemini' }>;
+    process.env.BUILT_IN_FORGE_API_KEY && process.env.BUILT_IN_FORGE_API_URL ? { name: 'Manus built-in LLM', endpoint: `${process.env.BUILT_IN_FORGE_API_URL.replace(/\/$/, '')}/v1/chat/completions`, key: process.env.BUILT_IN_FORGE_API_KEY, model: process.env.AI_BUILTIN_MODEL ?? 'gpt-4o-mini', visionModel: process.env.AI_BUILTIN_VISION_MODEL ?? 'gpt-4.1-mini', kind: 'openai' as const } : null,
+    openAiKey ? { name: 'OpenAI', endpoint: `${process.env.AI_OPENAI_BASE_URL ?? 'https://api.openai.com/v1'}/chat/completions`, key: openAiKey, model: process.env.AI_OPENAI_MODEL ?? 'gpt-4o-mini', visionModel: process.env.AI_OPENAI_VISION_MODEL ?? 'gpt-4.1-mini', kind: 'openai' as const } : null,
+    process.env.AI_GROQ_API_KEY ? { name: 'Groq', endpoint: `${process.env.AI_GROQ_BASE_URL ?? 'https://api.groq.com/openai/v1'}/chat/completions`, key: process.env.AI_GROQ_API_KEY, model: process.env.AI_GROQ_MODEL ?? 'llama-3.3-70b-versatile', visionModel: process.env.AI_GROQ_VISION_MODEL ?? 'qwen/qwen3.8-27b', kind: 'openai' as const } : null,
+    process.env.AI_OPENROUTER_API_KEY ? { name: 'OpenRouter', endpoint: `${process.env.AI_OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1'}/chat/completions`, key: process.env.AI_OPENROUTER_API_KEY, model: process.env.AI_OPENROUTER_MODEL ?? 'openai/gpt-4o-mini', visionModel: process.env.AI_OPENROUTER_VISION_MODEL ?? 'openai/gpt-4.1-mini', kind: 'openai' as const } : null,
+    process.env.AI_GEMINI_API_KEY ? { name: 'Gemini', endpoint: process.env.AI_GEMINI_BASE_URL ?? 'https://generativelanguage.googleapis.com/v1beta', key: process.env.AI_GEMINI_API_KEY, model: process.env.AI_GEMINI_MODEL ?? 'gemini-2.0-flash', visionModel: process.env.AI_GEMINI_VISION_MODEL ?? 'gemini-2.5-flash', kind: 'gemini' as const } : null
+  ].filter(Boolean) as Array<{ name: string; endpoint: string; key: string; model: string; visionModel: string; kind: 'openai' | 'gemini' }>;
 
   if (!providers.length) throw new Error('No AI provider is configured on the server.');
   const failures: string[] = [];
   for (const provider of providers) {
     try {
+      const selectedModel = images.length ? provider.visionModel : provider.model;
       const response = provider.kind === 'gemini'
         ? await fetch(`${provider.endpoint}/models/${provider.model}:generateContent`, {
             method: 'POST',
             headers: { 'content-type': 'application/json', 'x-goog-api-key': provider.key },
-            body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: messages.map(message => ({ role: message.role === 'assistant' ? 'model' : 'user', parts: [{ text: message.content }] })), generationConfig: { temperature: 0.25, maxOutputTokens: 1800 } }),
+            body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: messages.map((message, index) => ({ role: message.role === 'assistant' ? 'model' : 'user', parts: [{ text: message.content }, ...(images.length && index === messages.length - 1 ? images.map(image => ({ inlineData: { mimeType: image.mimeType, data: image.data } })) : [])] })), generationConfig: { temperature: 0.25, maxOutputTokens: 1800 } }),
             signal: AbortSignal.timeout(30000)
           })
         : await fetch(provider.endpoint, {
             method: 'POST',
             headers: { 'content-type': 'application/json', authorization: `Bearer ${provider.key}` },
-            body: JSON.stringify({ model: provider.model, messages: [{ role: 'system', content: system }, ...messages], max_tokens: 1800, temperature: 0.25 }),
+            body: JSON.stringify({ model: selectedModel, messages: [{ role: 'system', content: system }, ...messages.map((message, index) => images.length && index === messages.length - 1 ? { role: message.role, content: [{ type: 'text', text: message.content }, ...images.map(image => ({ type: 'image_url', image_url: { url: `data:${image.mimeType};base64,${image.data}`, detail: 'high' } }))] } : message)], max_tokens: 1800, temperature: 0.25 }),
             signal: AbortSignal.timeout(30000)
           });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
