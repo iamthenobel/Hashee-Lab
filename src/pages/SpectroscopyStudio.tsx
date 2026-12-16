@@ -91,7 +91,7 @@ function integrateNMRRegion(points: Point[], start: number, end: number): number
 
 const techniques: Technique[] = ['FTIR', 'UV-Vis', '¹H NMR', '¹³C NMR', 'Mass spectrometry'];
 function parseReferencePositions(value: string): number[] {
-  return value.split(/[,;\s]+/).map(item => item.trim()).filter(Boolean).map(Number).filter(value => Number.isFinite(value));
+  return value.split(/[,;\s]+/).map(item => item.trim()).filter(Boolean).map(Number).filter(value => Number.isFinite(value)).slice(0, 80);
 }
 function parseSpectrum(text: string): Point[] {
   return text.replace(/^\uFEFF/, '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).flatMap(line => {
