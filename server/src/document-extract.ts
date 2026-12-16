@@ -1,5 +1,4 @@
 import { inflateRawSync } from 'node:zlib';
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 export type ExtractedDocument = { name: string; text: string };
 
@@ -58,6 +57,9 @@ function extractDocx(buffer: Buffer): string {
 }
 
 async function extractPdf(buffer: Buffer): Promise<string> {
+  // Load PDF.js only when a PDF is actually uploaded. This keeps its optional
+  // canvas/polyfill initialization out of normal AI chat and code-generation startup.
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const loadingTask = getDocument({
     data: new Uint8Array(buffer),
     useSystemFonts: true,
