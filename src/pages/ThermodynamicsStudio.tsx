@@ -4,6 +4,7 @@ import { MathEquation } from '../components/shared/MathEquation';
 import { PageHeader } from '../components/layout/AppShell';
 import { PHYSICAL_CONSTANTS, formatSignificant } from '../chemistry/thermodynamics';
 import { calculateCalorimeterHeat, calculateFormationEnthalpy, calculateHeat, calculateHessEnthalpy, reactionEnthalpyFromCalorimetry } from '../chemistry/thermochemistry';
+import { calculateCrossoverTemperature, calculateGibbsEnergy, calculateReactionEntropy } from '../chemistry/thermodynamics-state';
 
 type Topic = 'overview' | 'thermochemistry' | 'thermodynamics' | 'equilibrium' | 'kinetics';
 type Mode = 'sample' | 'calorimeter' | 'formation' | 'hess';
@@ -58,8 +59,53 @@ export function ThermodynamicsStudio() {
     {error&&<p className="thermo-error" role="alert">{error}</p>}
    </section>
    <section className="card thermo-main-panel thermo-result-panel"><div className="card-kicker">CALCULATION RESULT</div>{result?<><h2>{result.title}</h2><div className="thermo-result-value">{formatSignificant(result.value,figures)} <small>{result.unit}</small></div><MathEquation expression={result.equation} label="Thermochemistry equation"/><div className="thermo-steps">{result.steps.map((s,i)=><p key={i}><b>{i+1}.</b> {s}</p>)}</div>{result.heatJ!==undefined&&<p className="thermo-footnote">Unrounded heat: {result.heatJ} J</p>}<div className="thermo-diagram"><div className="card-kicker">ENTHALPY PROFILE · SCHEMATIC</div><svg viewBox="0 0 320 120" role="img" aria-label={value<0?'Exothermic profile':'Endothermic profile'}><path d={`M28 ${levels.start} H112 L208 ${levels.end} H292`} fill="none" stroke="var(--accent)" strokeWidth="3"/><path d="M28 12 V100 H300" fill="none" stroke="var(--muted)"/><text x="30" y={levels.start-8} fill="var(--text)" fontSize="9">Reactants</text><text x="208" y={levels.end-8} fill="var(--text)" fontSize="9">Products</text><text x="28" y="114" fill="var(--muted)" fontSize="9">Reaction coordinate</text></svg><p>{value<0?'Exothermic: products lower in enthalpy.':'Endothermic: products higher in enthalpy.'} Schematic, not to scale.</p></div></>:<div className="empty-state"><Thermometer size={18}/><strong>Ready to calculate</strong><p>Enter measured quantities to obtain a result and derivation.</p></div>}</section>
-  </div>:<section className="card thermo-main-panel"><div className="card-kicker">{active.label.toUpperCase()}</div><h2>{active.label}</h2><p className="thermo-module-note">{topic==='overview'?'Thermochemistry calculators are available. Thermodynamic state functions, equilibrium solvers and kinetics are planned for later phases.':'This domain will be implemented in a later phase; no calculator is exposed here yet.'}</p></section>}
+  </div>:topic==='thermodynamics'?<ThermodynamicsPanel />:<section className="card thermo-main-panel"><div className="card-kicker">{active.label.toUpperCase()}</div><h2>{active.label}</h2><p className="thermo-module-note">{topic==='overview'?'Thermochemistry and thermodynamic state-function calculators are available. Equilibrium solvers and kinetics are planned for later phases.':'This domain will be implemented in a later phase; no calculator is exposed here yet.'}</p></section>}
   <aside className="card thermo-constants-panel"><div className="card-kicker">FUNDAMENTAL CONSTANTS</div><div className="thermo-constant"><div><span>Gas constant, R</span><small>J mol⁻¹ K⁻¹</small></div><strong>{PHYSICAL_CONSTANTS.gasConstant.toFixed(6)}</strong></div><div className="thermo-constant"><div><span>Faraday constant, F</span><small>C mol⁻¹</small></div><strong>{PHYSICAL_CONSTANTS.faradayConstant.toFixed(2)}</strong></div><div className="thermo-constant"><div><span>Avogadro constant, Nₐ</span><small>mol⁻¹</small></div><strong>{PHYSICAL_CONSTANTS.avogadroConstant.toExponential(5)}</strong></div><div className="thermo-constant"><div><span>Standard pressure, p°</span><small>Pa</small></div><strong>{PHYSICAL_CONSTANTS.standardPressure.toLocaleString('en-US')}</strong></div></aside>
   <section className="card thermo-conventions-panel"><div className="card-kicker">SCIENTIFIC CONVENTIONS</div><div className="thermo-convention"><Thermometer size={15}/><span>Temperature differences have the same numerical value in K and °C.</span></div><div className="thermo-convention"><Waves size={15}/><span>Heat into the defined system is positive; heat released is negative.</span></div><div className="thermo-convention"><Atom size={15}/><span>Display rounding does not change calculation precision.</span></div></section>
  </section></>;
+}
+
+type StateMode = 'gibbs' | 'entropy';
+function ThermodynamicsPanel() {
+ const [mode,setMode] = useState<StateMode>('gibbs');
+ const [enthalpy,setEnthalpy] = useState('-100');
+ const [entropy,setEntropy] = useState('-200');
+ const [temperature,setTemperature] = useState('298.15');
+ const [reactants,setReactants] = useState('260');
+ const [products,setProducts] = useState('210');
+ const [figures,setFigures] = useState(4);
+ const [result,setResult] = useState<{title:string;value:number;unit:string;equation:string;steps:string[];crossover?:number|null;classification?:string}|null>(null);
+ const [error,setError] = useState('');
+ const number = (value:string,label:string) => { if(!value.trim()) throw new RangeError('Enter '+label+'.'); const parsed=Number(value); if(!Number.isFinite(parsed)) throw new RangeError(label+' must be finite.'); return parsed; };
+ const calculate = () => {
+  try {
+   if(mode==='gibbs') {
+    const h=number(enthalpy,'reaction enthalpy'),s=number(entropy,'reaction entropy'),t=number(temperature,'temperature');
+    const g=calculateGibbsEnergy(h,s,t),cross=calculateCrossoverTemperature(h,s);
+    setResult({title:'Gibbs free-energy change',value:g.gibbsKJPerMol,unit:'kJ mol⁻¹',equation:'\\Delta_r G = \\Delta_r H - T\\Delta_r S',classification:g.spontaneity,crossover:cross,steps:['ΔH = '+h+' kJ mol⁻¹','TΔS = '+t+' × '+s+' / 1000 = '+g.entropyTermKJPerMol+' kJ mol⁻¹','ΔG = '+h+' − ('+g.entropyTermKJPerMol+') = '+g.gibbsKJPerMol+' kJ mol⁻¹',g.spontaneity==='spontaneous'?'ΔG < 0: thermodynamically favourable in the forward direction under the stated conditions.':g.spontaneity==='non-spontaneous'?'ΔG > 0: forward reaction is thermodynamically unfavourable under the stated conditions.':'ΔG = 0: the system is at equilibrium under the stated conditions.']});
+   } else {
+    const sr=number(reactants,'reactant entropy sum'),sp=number(products,'product entropy sum');
+    const x=calculateReactionEntropy([{coefficient:1,standardEntropyJPerMolK:sr}],[{coefficient:1,standardEntropyJPerMolK:sp}]);
+    setResult({title:'Standard reaction entropy',value:x.reactionEntropyJPerMolK,unit:'J mol⁻¹ K⁻¹',equation:'\\Delta_r S^\\circ = \\sum_i \\nu_i S_{m,i}^\\circ(\\mathrm{products}) - \\sum_i \\nu_i S_{m,i}^\\circ(\\mathrm{reactants})',steps:['Products sum = '+x.productSum+' J mol⁻¹ K⁻¹','Reactants sum = '+x.reactantSum+' J mol⁻¹ K⁻¹','ΔrS° = '+x.productSum+' − '+x.reactantSum+' = '+x.reactionEntropyJPerMolK+' J mol⁻¹ K⁻¹','Enter stoichiometrically weighted sums for each side of the balanced reaction.']});
+   }
+   setError('');
+  } catch(e) { setResult(null); setError(e instanceof Error?e.message:'Unable to calculate.'); }
+ };
+ return <div className="thermo-state-layout">
+  <section className="card thermo-main-panel">
+   <div className="card-kicker">THERMODYNAMIC STATE FUNCTIONS</div><h2>Entropy and Gibbs energy</h2>
+   <div className="thermo-mode-switch"><button type="button" className={mode==='gibbs'?'active':''} onClick={()=>{setMode('gibbs');setResult(null);setError('');}}>Gibbs free energy</button><button type="button" className={mode==='entropy'?'active':''} onClick={()=>{setMode('entropy');setResult(null);setError('');}}>Reaction entropy</button></div>
+   {mode==='gibbs'?<div className="thermo-input-grid">
+    <label className="form-label calc-field">Reaction enthalpy<span className="thermo-unit">kJ mol⁻¹</span><input className="data-input" type="number" step="any" value={enthalpy} onChange={e=>setEnthalpy(e.target.value)}/></label>
+    <label className="form-label calc-field">Reaction entropy<span className="thermo-unit">J mol⁻¹ K⁻¹</span><input className="data-input" type="number" step="any" value={entropy} onChange={e=>setEntropy(e.target.value)}/></label>
+    <label className="form-label calc-field">Absolute temperature<span className="thermo-unit">K</span><input className="data-input" type="number" min="0" step="any" value={temperature} onChange={e=>setTemperature(e.target.value)}/></label>
+   </div>:<div className="thermo-input-grid">
+    <label className="form-label calc-field">Σ νS° reactants<span className="thermo-unit">J mol⁻¹ K⁻¹</span><input className="data-input" type="number" min="0" step="any" value={reactants} onChange={e=>setReactants(e.target.value)}/></label>
+    <label className="form-label calc-field">Σ νS° products<span className="thermo-unit">J mol⁻¹ K⁻¹</span><input className="data-input" type="number" min="0" step="any" value={products} onChange={e=>setProducts(e.target.value)}/></label>
+   </div>}
+   <div className="thermo-action-row"><button type="button" className="btn btn-primary" onClick={calculate}>Calculate</button><label className="form-label thermo-sigfig">Significant figures<select className="analytics-select" value={figures} onChange={e=>setFigures(Number(e.target.value))}>{[3,4,5,6,7,8].map(x=><option key={x}>{x}</option>)}</select></label></div>
+   {error&&<p className="thermo-error" role="alert">{error}</p>}
+  </section>
+  <section className="card thermo-main-panel thermo-result-panel"><div className="card-kicker">CALCULATION RESULT</div>{result?<><h2>{result.title}</h2><div className="thermo-result-value">{formatSignificant(result.value,figures)} <small>{result.unit}</small></div><MathEquation expression={result.equation} label="Thermodynamic equation"/><div className="thermo-steps">{result.steps.map((step,index)=><p key={index}><b>{index+1}.</b> {step}</p>)}</div>{result.classification&&<div className="thermo-classification"><span>Thermodynamic assessment</span><strong>{result.classification.replace('-', ' ')}</strong></div>}{result.crossover!==undefined&&<p className="thermo-footnote">{result.crossover===null?'No positive finite crossover temperature for these ΔH and ΔS values.':'ΔG = 0 at '+formatSignificant(result.crossover,figures)+' K (assuming ΔH and ΔS are temperature-independent).'}</p>}</>:<div className="empty-state"><Activity size={18}/><strong>Ready to calculate</strong><p>Provide thermodynamic quantities to calculate ΔrS° or ΔrG.</p></div>}</section>
+ </div>;
 }
