@@ -608,3 +608,27 @@
   .thermo-equilibrium-layout>.thermo-main-panel{min-width:0;max-width:100%}
   .thermo-species-table,.thermo-ice-table{max-width:100%}
 }
+
+/* Keep mobile navigation scrolling independent from the page. */
+@media (max-width:720px) {
+  .sidebar {
+    height:100vh;
+    height:100dvh;
+    min-height:0;
+    overflow:hidden;
+    overscroll-behavior-y:contain;
+  }
+  .sidebar > nav[aria-label="Primary navigation"] {
+    flex:1 1 auto;
+    min-height:0;
+    overflow-y:auto;
+    overflow-x:hidden;
+    overscroll-behavior-y:contain;
+    -webkit-overflow-scrolling:touch;
+    scrollbar-width:thin;
+  }
+  .sidebar > .rail-spacer {
+    flex:0 0 10px;
+    min-height:10px;
+  }
+}
