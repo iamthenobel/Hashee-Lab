@@ -10,8 +10,9 @@ async function dataRequest<T>(table: string, token: string, query: string, init:
     const body = await response.json().catch(() => ({}));
     throw new Error(body.message || body.details || 'Database request failed (' + response.status + ').');
   }
-  if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
+  const responseText = await response.text();
+  if (!responseText) return undefined as T;
+  return JSON.parse(responseText) as T;
 }
 export type UserProfile = {
   user_id: string;
