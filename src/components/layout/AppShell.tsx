@@ -2,19 +2,30 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Atom, Beaker, BookOpen, Calculator, FlaskConical, LayoutDashboard, Moon, Settings, Sun, Table2, Workflow, PanelLeftClose, PanelLeftOpen, X, ChartNoAxesCombined, Sigma, Activity, Thermometer, MessageCircle } from 'lucide-react';
 
-const navItems = [
-  { to: '/ai-chat', label: 'AI Chat Room', icon: MessageCircle },
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/periodic-table', label: 'Periodic Table', icon: Table2 },
-  { to: '/compounds', label: 'Compound Explorer', icon: Beaker },
-  { to: '/visualizer', label: 'Molecular Visualizer', icon: Atom },
-  { to: '/formula', label: 'Formula Calculator', icon: Calculator },
-  { to: '/analytical-calculator', label: 'Analytical Calculator', icon: ChartNoAxesCombined },
-  { to: '/symmetry', label: 'Symmetry Calculator', icon: Sigma },
-  { to: '/reactions', label: 'Reaction Laboratory', icon: Workflow },
-  { to: '/spectroscopy', label: 'Spectroscopy Studio', icon: Activity },
-  { to: '/thermodynamics', label: 'Thermodynamics Studio', icon: Thermometer }
+const navGroups = [
+  { label: 'WORKSPACE', short: 'WORK', items: [
+    { to: '/ai-chat', label: 'AI Chat Room', icon: MessageCircle },
+    { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true }
+  ]},
+  { label: 'CHEMISTRY', short: 'CHEM', items: [
+    { to: '/periodic-table', label: 'Periodic Table', icon: Table2 },
+    { to: '/compounds', label: 'Compound Explorer', icon: Beaker },
+    { to: '/visualizer', label: 'Molecular Visualizer', icon: Atom }
+  ]},
+  { label: 'CALCULATORS', short: 'CALC', items: [
+    { to: '/formula', label: 'Formula Calculator', icon: Calculator },
+    { to: '/analytical-calculator', label: 'Analytical Calculator', icon: ChartNoAxesCombined },
+    { to: '/symmetry', label: 'Symmetry Calculator', icon: Sigma }
+  ]},
+  { label: 'ANALYSIS', short: 'ANALYSIS', items: [
+    { to: '/reactions', label: 'Reaction Laboratory', icon: Workflow },
+    { to: '/spectroscopy', label: 'Spectroscopy Studio', icon: Activity }
+  ]},
+  { label: 'PHYSICAL CHEMISTRY', short: 'PHYS', items: [
+    { to: '/thermodynamics', label: 'Thermodynamics Studio', icon: Thermometer }
+  ]}
 ];
+const navItems = navGroups.flatMap(group => group.items);
 
 const utilityItems = [
   { to: '/documentation', label: 'Documentation', icon: BookOpen },
@@ -50,9 +61,8 @@ export function AppShell() {
           <img className="brand-logo" src="/hashee-favicon.svg?v=2" alt="Hashee Lab" />
           <div className="brand-copy"><div className="brand-name">Hashee <em>Lab</em></div><div className="brand-subtitle">CHEMISTRY WORKBENCH</div></div>
         </div>
-        <div className="rail-label"><><span className="rail-label-full">INSTRUMENTS</span><span className="rail-label-short">TOOLS</span></></div>
-        <nav className="nav-list" aria-label="Primary navigation">
-          {navItems.map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end} className="nav-item" aria-label={collapsed ? label : undefined}><Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span></NavLink>)}
+        <nav aria-label="Primary navigation">
+          {navGroups.map(group => <section className="nav-group" key={group.label}><div className="rail-label nav-group-label"><span className="rail-label-full">{group.label}</span><span className="rail-label-short">{group.short}</span></div><div className="nav-list">{group.items.map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end} className="nav-item" aria-label={collapsed ? label : undefined}><Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span></NavLink>)}</div></section>)}
         </nav>
         <div className="rail-spacer" />
         <div className="rail-label"><><span className="rail-label-full">SYSTEM</span><span className="rail-label-short">SYS</span></></div>
