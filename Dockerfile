@@ -1,4 +1,3 @@
-
 FROM node:22-alpine
 
 WORKDIR /app
@@ -14,6 +13,11 @@ RUN pnpm install --frozen-lockfile
 
 # Copy application source
 COPY . .
+
+# Render passes service environment variables as Docker build args.
+# Vite embeds VITE_* values into the frontend at build time.
+ARG VITE_NEON_AUTH_URL
+ARG VITE_NEON_DATA_API_URL
 
 # Build React frontend
 RUN pnpm run build
