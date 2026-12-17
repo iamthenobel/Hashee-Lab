@@ -21,7 +21,8 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const next = new URLSearchParams(location.search).get('next') || '/ai-chat';
+  const requestedNext = new URLSearchParams(location.search).get('next') || '/ai-chat';
+  const next = requestedNext.startsWith('/') && !requestedNext.startsWith('//') ? requestedNext : '/ai-chat';
   const finishLogin = async () => {
     const token = await getAccessToken();
     const profile = await getUserProfile(token);
