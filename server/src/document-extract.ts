@@ -60,8 +60,10 @@ async function extractPdf(buffer: Buffer): Promise<string> {
   // Load PDF.js only when a PDF is actually uploaded. This keeps its optional
   // canvas/polyfill initialization out of normal AI chat and code-generation startup.
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const cMapUrl = new URL('../../node_modules/pdfjs-dist/cmaps/', import.meta.url).href.replace(/\\/?$/, '/');
-  const standardFontDataUrl = new URL('../../node_modules/pdfjs-dist/standard_fonts/', import.meta.url).href.replace(/\\/?$/, '/');
+  const cMapPath = new URL('../../node_modules/pdfjs-dist/cmaps/', import.meta.url).href;
+  const standardFontPath = new URL('../../node_modules/pdfjs-dist/standard_fonts/', import.meta.url).href;
+  const cMapUrl = cMapPath.endsWith('/') ? cMapPath : cMapPath + '/';
+  const standardFontDataUrl = standardFontPath.endsWith('/') ? standardFontPath : standardFontPath + '/';
   const loadingTask = getDocument({
     data: new Uint8Array(buffer),
     useSystemFonts: true,
