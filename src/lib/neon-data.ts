@@ -2,14 +2,10 @@ const env = (import.meta as ImportMeta & { env: Record<string, string | undefine
 const dataApiUrl = (env.VITE_NEON_DATA_API_URL || '').replace(/\/$/, '');
 async function dataRequest<T>(table: string, token: string, query: string, init: RequestInit = {}): Promise<T> {
   if (!dataApiUrl) throw new Error('Neon Data API is not configured. Set VITE_NEON_DATA_API_URL.');
-  const response = await fetch(dataApiUrl + '/' + table + query, {
-    ...init,
-    headers: {
-      'content-type': 'application/json',
-      authorization: 'Bearer ' + token,
-      ...(init.headers || {})
-    }
-  });
+  const headers = new Headers(init.headers);
+  headers.set('content-type', 'application/json');
+  headers.set('authorization', 'Bearer ' + token);
+  const response = await fetch(dataApiUrl + '/' + table + query, { ...init, headers });
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     throw new Error(body.message || body.details || 'Database request failed (' + response.status + ').');
