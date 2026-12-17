@@ -18,11 +18,9 @@ const env = (import.meta as ImportMeta & { env: Record<string, string | undefine
 const authUrl = (env.VITE_NEON_AUTH_URL || '').replace(/\/$/, '');
 async function authRequest(path: string, init: RequestInit = {}) {
   if (!authUrl) throw new Error('Neon Auth is not configured. Set VITE_NEON_AUTH_URL.');
-  const response = await fetch(authUrl + path, {
-    ...init,
-    credentials: 'include',
-    headers: { 'content-type': 'application/json', ...(init.headers || {}) }
-  });
+  const headers = new Headers(init.headers);
+  headers.set('content-type', 'application/json');
+  const response = await fetch(authUrl + path, { ...init, credentials: 'include', headers });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.message || payload.error?.message || 'Authentication request failed.');
   return payload.data ?? payload;
