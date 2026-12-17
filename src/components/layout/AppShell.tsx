@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Atom, Beaker, BookOpen, Calculator, FlaskConical, LayoutDashboard, Moon, Settings, Sun, Table2, Workflow, PanelLeftClose, PanelLeftOpen, X, ChartNoAxesCombined, Sigma, Activity, Thermometer, MessageCircle } from 'lucide-react';
+import { Atom, Beaker, BookOpen, Calculator, FlaskConical, LayoutDashboard, Moon, Settings, Sun, Table2, Workflow, PanelLeftClose, PanelLeftOpen, X, ChartNoAxesCombined, Sigma, Activity, Thermometer, MessageCircle, Trash2 } from 'lucide-react';
 
 const navGroups = [
   { label: 'WORKSPACE', short: 'WORK', items: [
@@ -75,6 +75,7 @@ export function AppShell() {
           <button className="icon-button mobile-toggle" onClick={() => setCollapsed((value) => !value)} aria-label="Toggle navigation"><PanelLeftOpen size={17} /></button>
           <div className="breadcrumb"><span>HASHEE LAB</span><i>/</i><strong>{pageLabel.toUpperCase()}</strong></div>
           <div className="topbar-actions">
+            {location.pathname === '/ai-chat' && <button className="icon-button ai-chat-clear-topbar" onClick={() => window.dispatchEvent(new Event('hashee:clear-chat'))} aria-label="Clear conversation" title="Clear conversation"><Trash2 size={16} /></button>}
             <button className="icon-button" onClick={() => setDark((value) => !value)} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}>{dark ? <Sun size={16} /> : <Moon size={16} />}</button>
             <button className="icon-button desktop-toggle" onClick={() => setCollapsed((value) => !value)} aria-label="Collapse sidebar">{collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}</button>
           </div>
