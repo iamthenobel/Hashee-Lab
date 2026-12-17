@@ -93,6 +93,15 @@ function setCached(key: string, value: unknown) {
   cache.set(key, { expires: Date.now() + cacheTtl, value });
 }
 
+app.get('/runtime-config.js', (_req, res) => {
+  res.type('application/javascript').set('Cache-Control', 'no-store').send(
+    'window.__APP_CONFIG__ = ' + JSON.stringify({
+      VITE_NEON_AUTH_URL: process.env.VITE_NEON_AUTH_URL ?? '',
+      VITE_NEON_DATA_API_URL: process.env.VITE_NEON_DATA_API_URL ?? ''
+    }) + ';'
+  );
+});
+
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', pubchem: pubchemStatus, cacheEntries: cache.size }));
 
 let elementReferenceCache: { expiresAt: number; value: typeof elements } | undefined;
