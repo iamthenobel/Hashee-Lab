@@ -226,7 +226,7 @@ app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, async (req, res
     ...referenceInput,
     matches: (() => {
       const used = new Set<number>();
-      return referenceInput.positions.map(referenceX => {
+      return referenceInput.positions.map((referenceX: number) => {
         let bestIndex = -1;
         for (let index = 0; index < peaks.length; index++) {
           if (!used.has(index) && (bestIndex < 0 || Math.abs(peaks[index].x - referenceX) < Math.abs(peaks[bestIndex].x - referenceX))) bestIndex = index;
@@ -234,7 +234,7 @@ app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, async (req, res
         if (bestIndex < 0 || Math.abs(peaks[bestIndex].x - referenceX) > referenceInput.tolerance) return null;
         used.add(bestIndex);
         return { referenceX, observedX: peaks[bestIndex].x, delta: peaks[bestIndex].x - referenceX };
-      }).filter((match): match is { referenceX: number; observedX: number; delta: number } => match !== null);
+      }).filter((match: { referenceX: number; observedX: number; delta: number } | null): match is { referenceX: number; observedX: number; delta: number } => match !== null);
     })()
   } : undefined;
   const evidence: SpectroscopyEvidence = {
