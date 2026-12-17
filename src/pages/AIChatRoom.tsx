@@ -366,7 +366,7 @@ export function AIChatRoom() {
       {user && savedConversations.length > 0 && <div className="ai-chat-history-bar">
         <label htmlFor="ai-chat-history">Saved chats</label>
         <select id="ai-chat-history" value={activeConversationId || ''} onChange={event => void openSavedConversation(event.target.value)} disabled={historyLoading}>
-          <option value="">New conversation</option>}{savedConversations.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+          <option value="">New conversation</option>{savedConversations.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
         </select>
         {historyLoading && <span>Loading…</span>}
       </div>}
