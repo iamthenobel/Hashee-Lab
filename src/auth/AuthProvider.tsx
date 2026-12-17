@@ -14,7 +14,8 @@ type AuthContextValue = {
   getAccessToken: () => Promise<string>;
   refreshSession: () => Promise<AuthUser | null>;
 };
-const authUrl = (import.meta.env.VITE_NEON_AUTH_URL || '').replace(/\/$/, '');
+const runtimeConfig = (window as Window & { __APP_CONFIG__?: { VITE_NEON_AUTH_URL?: string } }).__APP_CONFIG__;
+const authUrl = (runtimeConfig?.VITE_NEON_AUTH_URL || import.meta.env.VITE_NEON_AUTH_URL || '').replace(/\/$/, '');
 async function authRequest(path: string, init: RequestInit = {}) {
   if (!authUrl) throw new Error('Neon Auth is not configured. Set VITE_NEON_AUTH_URL.');
   const headers = new Headers(init.headers);
