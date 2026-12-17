@@ -592,3 +592,19 @@
 .ai-code-preview-title{padding:8px 11px;border-bottom:1px solid #e5e7eb;color:#475569;font:10px 'IBM Plex Mono',monospace}
 .ai-code-preview iframe{display:block;width:100%;height:420px;border:0;background:#fff}
 @media(max-width:600px){.ai-code-tools button{padding:5px}.ai-code-preview iframe{height:340px}}
+
+/* Responsive navigation groups and horizontally scrollable equilibrium tables */
+.nav-group{display:grid;gap:4px}
+.nav-group-label{margin-top:13px;margin-bottom:3px}
+.nav-group:first-child .nav-group-label{margin-top:0}
+.nav-group .nav-list{margin:0}
+.thermo-workspace,.thermo-advanced-equilibrium,.thermo-equilibrium-layout,
+.thermo-equilibrium-layout>.thermo-main-panel,.thermo-equilibrium-layout>.thermo-result-panel{min-width:0;max-width:100%}
+.thermo-species-table,.thermo-ice-table{display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.thermo-species-header,.thermo-species-row{width:max-content;min-width:440px}
+.thermo-ice-header,.thermo-ice-row{width:max-content;min-width:350px}
+@media(max-width:600px){
+  .thermo-equilibrium-layout{min-width:0;width:100%}
+  .thermo-equilibrium-layout>.thermo-main-panel{min-width:0;max-width:100%}
+  .thermo-species-table,.thermo-ice-table{max-width:100%}
+}

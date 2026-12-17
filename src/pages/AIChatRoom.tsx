@@ -73,7 +73,6 @@ export function AIChatRoom() {
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [provider, setProvider] = useState('');
   const [feedback, setFeedback] = useState('');
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
@@ -280,7 +279,6 @@ export function AIChatRoom() {
       if (Array.isArray(payload.documentContext)) setDocumentContext(payload.documentContext);
       if (sentImages.length) setImageContext(sentImages);
       setAttachments([]);
-      setProvider(payload.provider ?? '');
     } catch (e) {
       if (sentAttachments.length) setAttachments(current => current.length ? current : sentAttachments);
       if (sentImages.length) setImages(current => current.length ? current : sentImages);
@@ -293,8 +291,8 @@ export function AIChatRoom() {
   return <section className="ai-chat-page" aria-label="Hashee Lab AI Chat Room">
     <div className="ai-chat-shell card">
       <header className="ai-chat-heading">
-        <div className="ai-chat-heading-copy"><span className="card-kicker">HASHEE LAB INTELLIGENCE</span><h1>AI Chat Room</h1><p>Ask about chemistry, experiments, calculations and the tools across Hashee Lab.</p></div>
-        <button type="button" className="icon-button" onClick={() => { setMessages([]); setError(''); setProvider(''); setFeedback(''); setAttachments([]); setImages([]); setImageContext([]); setDocumentContext([]); setUploadError(''); }} disabled={!messages.length || loading || generationLoading} aria-label="Clear conversation" title="Clear conversation"><Trash2 size={16}/></button>
+        <div className="ai-chat-heading-copy"><span className="card-kicker">HASHEE LAB INTELLIGENCE</span><h1>AI Chat Room</h1></div>
+        <button type="button" className="icon-button" onClick={() => { setMessages([]); setError(''); setFeedback(''); setAttachments([]); setImages([]); setImageContext([]); setDocumentContext([]); setUploadError(''); }} disabled={!messages.length || loading || generationLoading} aria-label="Clear conversation" title="Clear conversation"><Trash2 size={16}/></button>
       </header>
       <div className="ai-chat-transcript" ref={transcriptRef} aria-live="polite" aria-label="Conversation">
         {!messages.length && <div className="ai-chat-welcome"><div className="ai-chat-avatar"><Bot size={22}/></div><h2>How can I help?</h2><p>Explore chemistry, understand results, troubleshoot calculations or ask how to use Hashee Lab.</p><div className="ai-chat-starters">{starters.map(item => <button key={item} type="button" onClick={() => void send(item)} disabled={loading}>{item}</button>)}</div></div>}
@@ -326,7 +324,7 @@ export function AIChatRoom() {
         <textarea value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(); } }} placeholder="Message Hashee AI…" rows={2} maxLength={8000} aria-label="Message Hashee AI" />
         <button type="submit" className="btn btn-primary" disabled={loading || generationLoading || preparingFiles || preparingImages || attachments.some(item => !item.extracted) || images.some(item => !item.data) || (!draft.trim() && !attachments.length && !images.length)} aria-label="Send message"><Send size={16}/><span>{preparingFiles || preparingImages ? 'Preparing…' : loading ? 'Sending…' : 'Send'}</span></button>
       </form>
-      <footer className="ai-chat-footnote">{provider ? `Powered by ${provider} · ` : ''}AI responses can contain errors. Verify important scientific claims and calculations.</footer>
+      <footer className="ai-chat-footnote">AI responses can contain errors. Verify important scientific claims and calculations.</footer>
     </div>
   </section>;
 }
