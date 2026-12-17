@@ -15,7 +15,7 @@ const maxCombinedBytes = 8 * 1024 * 1024;
 function isCodeFollowUp(content: string, history: ChatMessage[]): boolean {
   const recentHistory = history.slice(-8).map(message => message.content).join('\n');
   const codeContext = recentHistory.includes('```') || /\b(code|html|css|javascript|typescript|python|sql|script|program|website|webpage|component)\b/i.test(recentHistory);
-  const asksToModify = /\b(make|improve|refine|polish|modify|update|revise|fix|change|upgrade|add|include|replace|use)\b/i.test(content);
+  const asksToModify = /\b(make|create|build|write|generate|design|improve|refine|polish|modify|update|revise|fix|change|upgrade|add|include|replace|use)\b/i.test(content);
   const referencesCode = /\b(code|html|css|javascript|typescript|python|sql|script|program|website|webpage|component|layout|page)\b/i.test(content);
   const refersToExistingWork = /\b(it|this|that|the previous|existing|above)\b/i.test(content);
   const assetPlaceholderRequest = /\b(placeholder|unsplash|stock photo|image url|image source|photo url)\b/i.test(content);
