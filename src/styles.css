@@ -632,3 +632,53 @@
     min-height:10px;
   }
 }
+
+
+/* AI Chat Room — focused, app-like conversation layout */
+.ai-chat-page{background:var(--bg)}
+.ai-chat-shell{background:var(--bg);border:0}
+.ai-chat-heading{display:none}
+.ai-chat-clear-topbar{color:var(--muted)}
+.ai-chat-clear-topbar:hover{color:var(--red);border-color:color-mix(in srgb,var(--red) 55%,var(--line))}
+.ai-chat-welcome{width:min(100%,720px);max-width:720px;margin:auto;padding:clamp(22px,5vh,52px) 0;text-align:center}
+.ai-chat-welcome-mark{width:58px;height:58px;margin:0 auto 18px;display:grid;place-items:center;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:18px;background:color-mix(in srgb,var(--accent) 9%,var(--surface));color:var(--accent);box-shadow:0 12px 34px rgba(0,0,0,.14)}
+.ai-chat-welcome-kicker{display:block;margin-bottom:10px;color:var(--accent-dim);font:600 9px 'IBM Plex Mono',monospace;letter-spacing:.16em}
+.ai-chat-welcome h2{margin:0;font-size:clamp(24px,4vw,34px);font-weight:700;letter-spacing:-.045em;line-height:1.15}
+.ai-chat-welcome>p{max-width:480px;margin:11px auto 28px;color:var(--muted);font-size:13px;line-height:1.65}
+.ai-chat-starters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;text-align:left}
+.ai-chat-starter-card{display:flex;align-items:center;gap:12px;min-width:0;min-height:82px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);text-align:left;cursor:pointer;transition:border-color .16s ease,background .16s ease,transform .16s ease}
+.ai-chat-starter-card:hover{transform:translateY(-2px);border-color:var(--accent-dim);background:var(--surface-2)}
+.ai-chat-starter-card:disabled{opacity:.55;cursor:wait;transform:none}
+.ai-chat-starter-icon{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--accent)}
+.ai-chat-starter-copy{display:grid;gap:5px;min-width:0}
+.ai-chat-starter-copy strong{font-size:12px;font-weight:650}
+.ai-chat-starter-copy small{color:var(--muted);font-size:10px;line-height:1.45}
+.ai-chat-starter-arrow{margin-left:auto;align-self:flex-start;color:var(--faint);font-size:14px}
+.ai-chat-composer{display:grid;gap:9px;margin:0 clamp(12px,3vw,34px) 8px;padding:12px;border:1px solid var(--line);border-radius:15px;background:var(--surface);box-shadow:0 10px 32px rgba(0,0,0,.12)}
+.ai-chat-composer-input{display:flex;align-items:flex-end;gap:10px}
+.ai-chat-composer textarea{width:100%;min-width:0;min-height:48px;max-height:160px;padding:9px 8px;border:0;outline:0;resize:vertical;background:transparent;color:var(--text);font:inherit;font-size:13px;line-height:1.55}
+.ai-chat-composer textarea:focus{box-shadow:none}
+.ai-chat-composer textarea::placeholder{color:var(--faint)}
+.ai-chat-send-button{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border:0;border-radius:11px;background:var(--accent);color:#111411;cursor:pointer;transition:opacity .15s ease,transform .15s ease}
+.ai-chat-send-button:hover{transform:translateY(-1px)}
+.ai-chat-send-button:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.ai-chat-composer-bottom{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:8px;border-top:1px solid var(--line)}
+.ai-chat-composer-tools{display:flex;align-items:center;gap:7px}
+.ai-chat-attach-button{min-height:32px;padding:0 9px;border-color:var(--line);border-radius:8px;background:var(--surface-2);font-size:10px}
+.ai-chat-composer-hint{color:var(--faint);font-size:9px}
+.ai-chat-footnote{padding:0 16px 9px;text-align:center;font-size:9px}
+@media(max-width:720px){
+ .ai-chat-transcript{padding:16px 14px;gap:18px}
+ .ai-chat-welcome{padding:24px 0}
+ .ai-chat-welcome-mark{width:52px;height:52px;margin-bottom:15px;border-radius:16px}
+ .ai-chat-welcome>p{margin:9px auto 21px;font-size:12px}
+ .ai-chat-starters{grid-template-columns:1fr;gap:8px}
+ .ai-chat-starter-card{min-height:68px;padding:11px 12px}
+ .ai-chat-starter-icon{width:34px;height:34px;flex-basis:34px}
+ .ai-chat-composer{margin:0 10px 7px;padding:9px;border-radius:13px}
+ .ai-chat-composer textarea{min-height:44px;font-size:12px}
+ .ai-chat-send-button{width:39px;height:39px;flex-basis:39px}
+ .ai-chat-composer-hint{display:none}
+ .ai-chat-attach-button{min-height:30px;padding:0 8px}
+ .ai-chat-footnote{padding:0 8px 7px}
+}
