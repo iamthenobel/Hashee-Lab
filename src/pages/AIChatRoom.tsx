@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bot, Check, Copy, FileDown, FileText, ImagePlus, Paperclip, Send, Share2, User, X, FlaskConical, Search, ChartNoAxesCombined, Scale } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { AIResponse } from '../components/AIResponse';
+import { useAuth } from '../auth/AuthProvider';
+import { appendSavedMessages, createSavedConversation, listSavedConversations, loadSavedMessages, type SavedConversation } from '../lib/neon-data';
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string; attachments?: { name: string; size: number; kind: 'document' | 'image'; preview?: string }[]; generatedAsset?: { kind: 'image' | 'document'; data: string; mimeType: string; name: string; prompt?: string; model?: string } };
 type DocumentContext = { name: string; text: string };
@@ -37,38 +40,16 @@ const starters = [
   { title: 'Explore equilibrium', description: 'Compare reaction quotient Q with equilibrium constant K.', prompt: 'Explain the difference between K and Q in equilibrium.', icon: Scale }
 ];
 
-type PersistedChat = {
- messages: ChatMessage[];
- imageContext: ImageAttachment[];
- documentContext: DocumentContext[];
-};
-const CHAT_DB_NAME='hashee-ai-chat';
-function openChatDb():Promise<IDBDatabase> {
- return new Promise((resolve,reject)=>{
-  const request=indexedDB.open(CHAT_DB_NAME,1);
-  request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('conversation'))request.result.createObjectStore('conversation');};
-  request.onsuccess=()=>resolve(request.result);
-  request.onerror=()=>reject(request.error);
- });
-}
-async function readPersistedChat():Promise<PersistedChat|null> {
- const db=await openChatDb();
- try{return await new Promise((resolve,reject)=>{
-  const request=db.transaction('conversation','readonly').objectStore('conversation').get('current');
-  request.onsuccess=()=>resolve((request.result as PersistedChat|undefined)??null);
-  request.onerror=()=>reject(request.error);
- });}finally{db.close();}
-}
-async function writePersistedChat(snapshot:PersistedChat):Promise<void> {
- const db=await openChatDb();
- try{await new Promise<void>((resolve,reject)=>{
-  const tx=db.transaction('conversation','readwrite');tx.objectStore('conversation').put(snapshot,'current');
-  tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
- });}finally{db.close();}
-}
-
 export function AIChatRoom() {
+  const { user, loading: authLoading, getAccessToken, signOut } = useAuth();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [savedConversations, setSavedConversations] = useState<SavedConversation[]>([]);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [guestNoticeDismissed, setGuestNoticeDismissed] = useState(false);
+  const activeConversationRef = useRef<string | null>(null);
+  const persistedCountRef = useRef(0);
+  const persistenceQueue = useRef<Promise<void>>(Promise.resolve());
   const [chatHydrated, setChatHydrated] = useState(false);
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(false);
@@ -86,22 +67,71 @@ export function AIChatRoom() {
   const transcriptRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    let active=true;
-    void readPersistedChat().then(snapshot=>{
-      if(!active||!snapshot)return;
-      setMessages(snapshot.messages??[]);
-      setImageContext(snapshot.imageContext??[]);
-      setDocumentContext(snapshot.documentContext??[]);
-    }).catch(()=>{if(active)setFeedback('Saved chat files could not be restored in this browser.');})
-    .finally(()=>{if(active)setChatHydrated(true);});
-    return ()=>{active=false;};
-  }, []);
+    if (authLoading) return;
+    let active = true;
+    setChatHydrated(false);
+    if (!user) {
+      setMessages([]);
+      setSavedConversations([]);
+      setActiveConversationId(null);
+      activeConversationRef.current = null;
+      persistedCountRef.current = 0;
+      setImageContext([]);
+      setDocumentContext([]);
+      setChatHydrated(true);
+      return () => { active = false; };
+    }
+    void (async () => {
+      try {
+        const token = await getAccessToken();
+        const conversations = await listSavedConversations(token);
+        if (!active) return;
+        setSavedConversations(conversations);
+        const latest = conversations[0];
+        if (latest) {
+          const saved = await loadSavedMessages(token, latest.id);
+          if (!active) return;
+          setActiveConversationId(latest.id);
+          activeConversationRef.current = latest.id;
+          setMessages(saved.map(message => ({ role: message.role, content: message.content })));
+          persistedCountRef.current = saved.length;
+        } else {
+          setActiveConversationId(null);
+          activeConversationRef.current = null;
+          persistedCountRef.current = 0;
+          setMessages([]);
+        }
+      } catch (e) {
+        if (active) setFeedback(e instanceof Error ? 'Chat history could not be loaded: ' + e.message : 'Chat history could not be loaded.');
+      } finally {
+        if (active) setChatHydrated(true);
+      }
+    })();
+    return () => { active = false; };
+  }, [authLoading, user?.id, getAccessToken]);
 
   useEffect(() => {
-    if(!chatHydrated)return;
-    void writePersistedChat({messages,imageContext,documentContext})
-      .catch(()=>setFeedback('Chat history could not be saved locally. Check this browser’s storage space.'));
-  },[chatHydrated,messages,imageContext,documentContext]);
+    if (!chatHydrated || !user || messages.length <= persistedCountRef.current) return;
+    const start = persistedCountRef.current;
+    const pending = messages.slice(start).map(message => ({ role: message.role, content: message.content }));
+    persistedCountRef.current = messages.length;
+    persistenceQueue.current = persistenceQueue.current.then(async () => {
+      const token = await getAccessToken();
+      let conversationId = activeConversationRef.current;
+      if (!conversationId) {
+        const firstPrompt = pending.find(message => message.role === 'user')?.content || 'New conversation';
+        const created = await createSavedConversation(token, user.id, firstPrompt);
+        conversationId = created.id;
+        activeConversationRef.current = conversationId;
+        setActiveConversationId(conversationId);
+        setSavedConversations(current => [created, ...current.filter(item => item.id !== created.id)]);
+      }
+      await appendSavedMessages(token, conversationId, user.id, pending);
+    }).catch(e => {
+      persistedCountRef.current = start;
+      setFeedback(e instanceof Error ? 'Could not save chat history: ' + e.message : 'Could not save chat history.');
+    });
+  }, [chatHydrated, messages, user?.id, getAccessToken]);
 
   useEffect(() => {
     const transcript = transcriptRef.current;
@@ -111,6 +141,9 @@ export function AIChatRoom() {
   useEffect(() => {
     const clearConversation = () => {
       setMessages([]);
+      setActiveConversationId(null);
+      activeConversationRef.current = null;
+      persistedCountRef.current = 0;
       setError('');
       setFeedback('');
       setAttachments([]);
@@ -122,6 +155,32 @@ export function AIChatRoom() {
     window.addEventListener('hashee:clear-chat', clearConversation);
     return () => window.removeEventListener('hashee:clear-chat', clearConversation);
   }, []);
+
+  const openSavedConversation = async (conversationId: string) => {
+    if (!user) return;
+    if (!conversationId) {
+      setMessages([]);
+      setActiveConversationId(null);
+      activeConversationRef.current = null;
+      persistedCountRef.current = 0;
+      setImageContext([]);
+      setDocumentContext([]);
+      return;
+    }
+    setHistoryLoading(true);
+    try {
+      const token = await getAccessToken();
+      const saved = await loadSavedMessages(token, conversationId);
+      setMessages(saved.map(message => ({ role: message.role, content: message.content })));
+      setActiveConversationId(conversationId);
+      activeConversationRef.current = conversationId;
+      persistedCountRef.current = saved.length;
+      setImageContext([]);
+      setDocumentContext([]);
+      setFeedback('Conversation restored.');
+    } catch (e) { setFeedback(e instanceof Error ? e.message : 'Could not open this conversation.'); }
+    finally { setHistoryLoading(false); }
+  };
 
   const copyResponse = async (content: string, index: number) => {
     try {
@@ -136,10 +195,11 @@ export function AIChatRoom() {
 
   const shareResponse = async (content: string, index: number) => {
     try {
-      if (navigator.share) await navigator.share({ title: 'Hashee Lab AI response', text: content });
+      const share = (navigator as Navigator & { share?: (data: ShareData) => Promise<void> }).share;
+      if (typeof share === 'function') await share.call(navigator, { title: 'Hashee Lab AI response', text: content });
       else await navigator.clipboard.writeText(content);
-      setFeedback(navigator.share ? 'Share sheet opened.' : 'Response copied for sharing.');
-      if (!navigator.share) setCopiedIndex(index);
+      setFeedback(typeof share === 'function' ? 'Share sheet opened.' : 'Response copied for sharing.');
+      if (typeof share !== 'function') setCopiedIndex(index);
     } catch (e) {
       if (e instanceof Error && e.name !== 'AbortError') setFeedback('Sharing is unavailable in this browser.');
     }
@@ -240,7 +300,7 @@ export function AIChatRoom() {
     const hasAttachments = attachments.length > 0 || images.length > 0;
     const defaultPrompt = attachments.length && images.length ? 'Please analyze the attached documents and images.' : attachments.length ? 'Please analyze the attached document(s).' : 'Please analyze the attached image(s).';
     const content = text.trim() || (hasAttachments ? defaultPrompt : '');
-    if ((!content && !hasAttachments) || loading || generationLoading || preparingFiles || preparingImages || attachments.some(item => !item.extracted) || images.some(item => !item.data)) return;
+    if ((!content && !hasAttachments) || !chatHydrated || authLoading || loading || generationLoading || preparingFiles || preparingImages || attachments.some(item => !item.extracted) || images.some(item => !item.data)) return;
     const codeFollowUp = isCodeFollowUp(content, messages);
     const imageRequest = !hasAttachments && !codeFollowUp && isExplicitImageGenerationRequest(content);
     const documentRequest = !hasAttachments && !codeFollowUp && isExplicitDocumentGenerationRequest(content);
@@ -305,13 +365,28 @@ export function AIChatRoom() {
 
   return <section className="ai-chat-page" aria-label="Hashee Lab AI Chat Room">
     <div className="ai-chat-shell card">
+      {!authLoading && !user && !guestNoticeDismissed && <div className="ai-chat-account-notice">
+        <div><strong>Save your research conversations</strong><p>You are chatting as a guest. Your chat history is not saved. Create a free account to keep conversations across visits.</p></div>
+        <div className="ai-chat-account-actions"><Link to="/signup">Sign up</Link><Link to="/login">Log in</Link><button type="button" onClick={() => setGuestNoticeDismissed(true)}>Continue as guest</button></div>
+      </div>}
+      {user && <div className="ai-chat-account-notice is-signed-in">
+        <div><strong>Signed in as {user.name || user.email}</strong><p>Your conversations are saved to your account.</p></div>
+        <div className="ai-chat-account-actions"><Link to="/settings">Settings</Link><button type="button" onClick={() => void signOut()}>Sign out</button></div>
+      </div>}
+      {user && savedConversations.length > 0 && <div className="ai-chat-history-bar">
+        <label htmlFor="ai-chat-history">Saved chats</label>
+        <select id="ai-chat-history" value={activeConversationId || ''} onChange={event => void openSavedConversation(event.target.value)} disabled={historyLoading}>
+          <option value="">New conversation</option>{savedConversations.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+        </select>
+        {historyLoading && <span>Loading…</span>}
+      </div>}
       <div className="ai-chat-transcript" ref={transcriptRef} aria-live="polite" aria-label="Conversation">
         {!messages.length && <div className="ai-chat-welcome">
           <div className="ai-chat-welcome-mark"><Bot size={27}/></div>
           <span className="ai-chat-welcome-kicker">HASHEE LAB · AI ASSISTANT</span>
           <h2>What are we exploring today?</h2>
           <p>Ask a question, work through a calculation, or choose a starting point below.</p>
-          <div className="ai-chat-starters">{starters.map(({title,description,prompt,icon:Icon}) => <button className="ai-chat-starter-card" key={title} type="button" onClick={() => void send(prompt)} disabled={loading}>
+          <div className="ai-chat-starters">{starters.map(({title,description,prompt,icon:Icon}) => <button className="ai-chat-starter-card" key={title} type="button" onClick={() => void send(prompt)} disabled={authLoading || !chatHydrated || loading}>
             <span className="ai-chat-starter-icon"><Icon size={18}/></span><span className="ai-chat-starter-copy"><strong>{title}</strong><small>{description}</small></span><span className="ai-chat-starter-arrow">↗</span>
           </button>)}</div>
         </div>}
@@ -338,7 +413,7 @@ export function AIChatRoom() {
       <form className="ai-chat-composer" onSubmit={event => { event.preventDefault(); void send(); }}>
         <div className="ai-chat-composer-input">
           <textarea value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(); } }} placeholder="Ask Hashee anything about chemistry…" rows={2} maxLength={8000} aria-label="Message Hashee AI" />
-          <button type="submit" className="ai-chat-send-button" disabled={loading || generationLoading || preparingFiles || preparingImages || attachments.some(item => !item.extracted) || images.some(item => !item.data) || (!draft.trim() && !attachments.length && !images.length)} aria-label="Send message" title="Send message"><Send size={18}/></button>
+          <button type="submit" className="ai-chat-send-button" disabled={!chatHydrated || authLoading || loading || generationLoading || preparingFiles || preparingImages || attachments.some(item => !item.extracted) || images.some(item => !item.data) || (!draft.trim() && !attachments.length && !images.length)} aria-label="Send message" title="Send message"><Send size={18}/></button>
         </div>
         <div className="ai-chat-composer-bottom">
           <div className="ai-chat-composer-tools">

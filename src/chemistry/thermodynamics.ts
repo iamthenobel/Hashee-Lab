@@ -44,5 +44,9 @@ export function formatSignificant(value: number, significantFigures = 4): string
   if (!Number.isInteger(significantFigures) || significantFigures < 1 || significantFigures > 12) {
     throw new RangeError('Significant figures must be an integer from 1 to 12.');
   }
+  const magnitude = Math.abs(value);
+  if (magnitude >= 1_000 || (magnitude > 0 && magnitude < 0.001)) {
+    return value.toExponential(significantFigures - 1);
+  }
   return value.toPrecision(significantFigures);
 }

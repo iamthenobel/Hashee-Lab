@@ -1,0 +1,68 @@
+const env = (import.meta as ImportMeta & { env: Record<string, string | undefined> }).env;
+const dataApiUrl = (env.VITE_NEON_DATA_API_URL || '').replace(/\/$/, '');
+async function dataRequest<T>(table: string, token: string, query: string, init: RequestInit = {}): Promise<T> {
+  if (!dataApiUrl) throw new Error('Neon Data API is not configured. Set VITE_NEON_DATA_API_URL.');
+  const headers = new Headers(init.headers);
+  headers.set('content-type', 'application/json');
+  headers.set('authorization', 'Bearer ' + token);
+  const response = await fetch(dataApiUrl + '/' + table + query, { ...init, headers });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.message || body.details || 'Database request failed (' + response.status + ').');
+  }
+  const responseText = await response.text();
+  if (!responseText) return undefined as T;
+  return JSON.parse(responseText) as T;
+}
+export type UserProfile = {
+  user_id: string;
+  full_name: string;
+  age: number;
+  primary_use: string;
+  discovery_source: string;
+  occupation?: string;
+  education_level?: string;
+  country?: string;
+  marketing_consent: boolean;
+};
+export type SavedConversation = { id: string; title: string; created_at: string; updated_at: string };
+export type SavedMessage = { role: 'user' | 'assistant'; content: string; created_at: string };
+export async function getUserProfile(token: string): Promise<UserProfile | null> {
+  const rows = await dataRequest<UserProfile[]>('user_profiles', token, '?select=*&limit=1');
+  return rows[0] || null;
+}
+export async function saveUserProfile(token: string, profile: UserProfile): Promise<void> {
+  await dataRequest('user_profiles', token, '?on_conflict=user_id', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify(profile)
+  });
+}
+export async function listSavedConversations(token: string): Promise<SavedConversation[]> {
+  return dataRequest<SavedConversation[]>('chat_conversations', token, '?select=id,title,created_at,updated_at&order=updated_at.desc&limit=30');
+}
+export async function loadSavedMessages(token: string, conversationId: string): Promise<SavedMessage[]> {
+  return dataRequest<SavedMessage[]>('chat_messages', token, '?select=role,content,created_at&conversation_id=eq.' + encodeURIComponent(conversationId) + '&order=created_at.asc&limit=500');
+}
+export async function createSavedConversation(token: string, userId: string, title: string): Promise<SavedConversation> {
+  const rows = await dataRequest<SavedConversation[]>('chat_conversations', token, '', {
+    method: 'POST',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({ user_id: userId, title: title.slice(0, 120) || 'New conversation' })
+  });
+  if (!rows[0]) throw new Error('The conversation could not be created.');
+  return rows[0];
+}
+export async function appendSavedMessages(token: string, conversationId: string, userId: string, messages: Array<{ role: 'user' | 'assistant'; content: string }>): Promise<void> {
+  if (!messages.length) return;
+  await dataRequest('chat_messages', token, '', {
+    method: 'POST',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify(messages.map(message => ({ conversation_id: conversationId, user_id: userId, role: message.role, content: message.content })))
+  });
+  await dataRequest('chat_conversations', token, '?id=eq.' + encodeURIComponent(conversationId), {
+    method: 'PATCH',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({ updated_at: new Date().toISOString() })
+  });
+}

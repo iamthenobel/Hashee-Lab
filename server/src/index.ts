@@ -54,7 +54,7 @@ app.use((_req, res, next) => {
   res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
   if (isProduction) {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://unpkg.com 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://pubchem.ncbi.nlm.nih.gov; connect-src 'self' https://unpkg.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://unpkg.com 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://pubchem.ncbi.nlm.nih.gov; connect-src 'self' https://unpkg.com https://ep-young-block-bf7rc35d.neonauth.c-5.us-west-2.aws.neon.tech https://ep-young-block-bf7rc35d.apirest.c-5.us-west-2.aws.neon.tech; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
   }
   next();
 });
@@ -226,7 +226,7 @@ app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, async (req, res
     ...referenceInput,
     matches: (() => {
       const used = new Set<number>();
-      return referenceInput.positions.map(referenceX => {
+      return referenceInput.positions.map((referenceX: number) => {
         let bestIndex = -1;
         for (let index = 0; index < peaks.length; index++) {
           if (!used.has(index) && (bestIndex < 0 || Math.abs(peaks[index].x - referenceX) < Math.abs(peaks[bestIndex].x - referenceX))) bestIndex = index;
@@ -234,7 +234,7 @@ app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, async (req, res
         if (bestIndex < 0 || Math.abs(peaks[bestIndex].x - referenceX) > referenceInput.tolerance) return null;
         used.add(bestIndex);
         return { referenceX, observedX: peaks[bestIndex].x, delta: peaks[bestIndex].x - referenceX };
-      }).filter((match): match is { referenceX: number; observedX: number; delta: number } => match !== null);
+      }).filter((match: { referenceX: number; observedX: number; delta: number } | null): match is { referenceX: number; observedX: number; delta: number } => match !== null);
     })()
   } : undefined;
   const evidence: SpectroscopyEvidence = {

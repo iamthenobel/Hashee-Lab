@@ -58,7 +58,7 @@ export function solveWeakAcidEquilibrium(totalConcentrationM: number, ka: number
 }
 
 /** Davies approximation at 25 °C; activities are dimensionless with c° = 1 mol L−1. */
-export function calculateDaviesActivities(species: Array<Pick<ChargedSpecies, 'name' | 'concentrationM' | 'charge'>>) {
+export function calculateDaviesActivities<T extends Pick<ChargedSpecies, 'name' | 'concentrationM' | 'charge'>>(species: T[]) {
   const seen = new Set<string>();
   let ionicStrengthM = 0;
   for (const item of species) {
