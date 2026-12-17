@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bot, Check, Copy, FileDown, FileText, ImagePlus, Paperclip, Send, Share2, Trash2, User, X } from 'lucide-react';
+import { Bot, Check, Copy, FileDown, FileText, ImagePlus, Paperclip, Send, Share2, User, X, FlaskConical, Search, ChartNoAxesCombined, Scale } from 'lucide-react';
 import { AIResponse } from '../components/AIResponse';
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string; attachments?: { name: string; size: number; kind: 'document' | 'image'; preview?: string }[]; generatedAsset?: { kind: 'image' | 'document'; data: string; mimeType: string; name: string; prompt?: string; model?: string } };
@@ -31,10 +31,10 @@ function isExplicitDocumentGenerationRequest(content: string): boolean {
   return /\b(generate|create|prepare|write|draft|make)\s+(?:(?:me|an?|the)\s+)?(?:document|report|essay|letter|proposal|resume|cv|pdf|docx|markdown|text file)\b/i.test(content);
 }
 const starters = [
-  'Explain a chemistry concept in simple terms.',
-  'Help me interpret an experimental result.',
-  'How do I identify an unknown compound?',
-  'Explain the difference between K and Q in equilibrium.'
+  { title: 'Understand a concept', description: 'Get a clear, step-by-step chemistry explanation.', prompt: 'Explain a chemistry concept in simple terms.', icon: FlaskConical },
+  { title: 'Analyze a result', description: 'Interpret observations, data and experimental outcomes.', prompt: 'Help me interpret an experimental result.', icon: ChartNoAxesCombined },
+  { title: 'Identify a compound', description: 'Explore evidence and methods for unknown samples.', prompt: 'How do I identify an unknown compound?', icon: Search },
+  { title: 'Explore equilibrium', description: 'Compare reaction quotient Q with equilibrium constant K.', prompt: 'Explain the difference between K and Q in equilibrium.', icon: Scale }
 ];
 
 type PersistedChat = {
@@ -107,6 +107,21 @@ export function AIChatRoom() {
     const transcript = transcriptRef.current;
     if (transcript) transcript.scrollTo({ top: transcript.scrollHeight, behavior: 'smooth' });
   }, [messages, loading]);
+
+  useEffect(() => {
+    const clearConversation = () => {
+      setMessages([]);
+      setError('');
+      setFeedback('');
+      setAttachments([]);
+      setImages([]);
+      setImageContext([]);
+      setDocumentContext([]);
+      setUploadError('');
+    };
+    window.addEventListener('hashee:clear-chat', clearConversation);
+    return () => window.removeEventListener('hashee:clear-chat', clearConversation);
+  }, []);
 
   const copyResponse = async (content: string, index: number) => {
     try {
@@ -290,12 +305,16 @@ export function AIChatRoom() {
 
   return <section className="ai-chat-page" aria-label="Hashee Lab AI Chat Room">
     <div className="ai-chat-shell card">
-      <header className="ai-chat-heading">
-        <div className="ai-chat-heading-copy"><span className="card-kicker">HASHEE LAB INTELLIGENCE</span><h1>AI Chat Room</h1></div>
-        <button type="button" className="icon-button" onClick={() => { setMessages([]); setError(''); setFeedback(''); setAttachments([]); setImages([]); setImageContext([]); setDocumentContext([]); setUploadError(''); }} disabled={!messages.length || loading || generationLoading} aria-label="Clear conversation" title="Clear conversation"><Trash2 size={16}/></button>
-      </header>
       <div className="ai-chat-transcript" ref={transcriptRef} aria-live="polite" aria-label="Conversation">
-        {!messages.length && <div className="ai-chat-welcome"><div className="ai-chat-avatar"><Bot size={22}/></div><h2>How can I help?</h2><p>Explore chemistry, understand results, troubleshoot calculations or ask how to use Hashee Lab.</p><div className="ai-chat-starters">{starters.map(item => <button key={item} type="button" onClick={() => void send(item)} disabled={loading}>{item}</button>)}</div></div>}
+        {!messages.length && <div className="ai-chat-welcome">
+          <div className="ai-chat-welcome-mark"><Bot size={27}/></div>
+          <span className="ai-chat-welcome-kicker">HASHEE LAB · AI ASSISTANT</span>
+          <h2>What are we exploring today?</h2>
+          <p>Ask a question, work through a calculation, or choose a starting point below.</p>
+          <div className="ai-chat-starters">{starters.map(({title,description,prompt,icon:Icon}) => <button className="ai-chat-starter-card" key={title} type="button" onClick={() => void send(prompt)} disabled={loading}>
+            <span className="ai-chat-starter-icon"><Icon size={18}/></span><span className="ai-chat-starter-copy"><strong>{title}</strong><small>{description}</small></span><span className="ai-chat-starter-arrow">↗</span>
+          </button>)}</div>
+        </div>}
         {messages.map((message, index) => <article className={`ai-chat-message ${message.role}`} key={index}>
           <div className="ai-chat-avatar">{message.role === 'assistant' ? <Bot size={17}/> : <User size={17}/>}</div>
           <div className="ai-chat-message-body">
@@ -317,12 +336,19 @@ export function AIChatRoom() {
       {imageContext.length > 0 && <p className="ai-chat-document-context" role="status">Image context retained: {imageContext.map(item => item.file.name).join(', ')}. Attach a new image to replace it or clear the conversation to remove it.</p>}
       {documentContext.length > 0 && <p className="ai-chat-document-context" role="status">Document context retained: {documentContext.map(item => item.name).join(', ')}. Clear the conversation to remove it.</p>}
       <form className="ai-chat-composer" onSubmit={event => { event.preventDefault(); void send(); }}>
-        <input type="file" id="ai-chat-file-input" disabled={preparingFiles || preparingImages || loading || generationLoading} className="ai-chat-file-input" accept=".pdf,.docx,.txt,.md,.csv,.tsv,.json,.xml" multiple onChange={event => { void addFiles(event.target.files); event.currentTarget.value = ''; }} aria-label="Attach documents" />
-        <label htmlFor="ai-chat-file-input" className="ai-chat-attach-button" title="Attach documents"><Paperclip size={17}/><span>Attach</span></label>
-        <input type="file" id="ai-chat-image-input" disabled={preparingFiles || preparingImages || loading} className="ai-chat-file-input" accept="image/png,image/jpeg,image/webp" multiple onChange={event => { void addImages(event.target.files); event.currentTarget.value = ''; }} aria-label="Attach images" />
-        <label htmlFor="ai-chat-image-input" className="ai-chat-attach-button" title="Attach images"><ImagePlus size={17}/><span>Images</span></label>
-        <textarea value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(); } }} placeholder="Message Hashee AI…" rows={2} maxLength={8000} aria-label="Message Hashee AI" />
-        <button type="submit" className="btn btn-primary" disabled={loading || generationLoading || preparingFiles || preparingImages || attachments.some(item => !item.extracted) || images.some(item => !item.data) || (!draft.trim() && !attachments.length && !images.length)} aria-label="Send message"><Send size={16}/><span>{preparingFiles || preparingImages ? 'Preparing…' : loading ? 'Sending…' : 'Send'}</span></button>
+        <div className="ai-chat-composer-input">
+          <textarea value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(); } }} placeholder="Ask Hashee anything about chemistry…" rows={2} maxLength={8000} aria-label="Message Hashee AI" />
+          <button type="submit" className="ai-chat-send-button" disabled={loading || generationLoading || preparingFiles || preparingImages || attachments.some(item => !item.extracted) || images.some(item => !item.data) || (!draft.trim() && !attachments.length && !images.length)} aria-label="Send message" title="Send message"><Send size={18}/></button>
+        </div>
+        <div className="ai-chat-composer-bottom">
+          <div className="ai-chat-composer-tools">
+            <input type="file" id="ai-chat-file-input" disabled={preparingFiles || preparingImages || loading || generationLoading} className="ai-chat-file-input" accept=".pdf,.docx,.txt,.md,.csv,.tsv,.json,.xml" multiple onChange={event => { void addFiles(event.target.files); event.currentTarget.value = ''; }} aria-label="Attach documents" />
+            <label htmlFor="ai-chat-file-input" className="ai-chat-attach-button" title="Attach documents"><Paperclip size={16}/><span>Files</span></label>
+            <input type="file" id="ai-chat-image-input" disabled={preparingFiles || preparingImages || loading} className="ai-chat-file-input" accept="image/png,image/jpeg,image/webp" multiple onChange={event => { void addImages(event.target.files); event.currentTarget.value = ''; }} aria-label="Attach images" />
+            <label htmlFor="ai-chat-image-input" className="ai-chat-attach-button" title="Attach images"><ImagePlus size={16}/><span>Images</span></label>
+          </div>
+          <span className="ai-chat-composer-hint">Enter to send · Shift + Enter for a new line</span>
+        </div>
       </form>
       <footer className="ai-chat-footnote">AI responses can contain errors. Verify important scientific claims and calculations.</footer>
     </div>
