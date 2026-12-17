@@ -7,12 +7,12 @@ type AuthContextValue = {
   user: AuthUser | null;
   session: AuthSession | null;
   loading: boolean;
-  signUp: (input: { name: string; email: string; password: string }) => Promise<void>;
+  signUp: (input: { name: string; email: string; password: string }) => Promise<AuthUser | null>;
   signIn: (input: { email: string; password: string }) => Promise<void>;
   signInWithGoogle: (callbackURL?: string) => Promise<void>;
   signOut: () => Promise<void>;
   getAccessToken: () => Promise<string>;
-  refreshSession: () => Promise<void>;
+  refreshSession: () => Promise<AuthUser | null>;
 };
 const env = (import.meta as ImportMeta & { env: Record<string, string | undefined> }).env;
 const authUrl = (env.VITE_NEON_AUTH_URL || '').replace(/\/$/, '');
@@ -35,17 +35,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshSession = useCallback(async () => {
     try {
       const result = await authRequest('/get-session', { method: 'GET', headers: {} });
-      setUser(result?.user ? { id: result.user.id, name: result.user.name || '', email: result.user.email || '', image: result.user.image } : null);
+      const nextUser = result?.user ? { id: result.user.id, name: result.user.name || '', email: result.user.email || '', image: result.user.image } : null;
+      setUser(nextUser);
       setSession(result?.session || null);
+      return nextUser;
     } catch {
       setUser(null);
       setSession(null);
+      return null;
     } finally { setLoading(false); }
   }, []);
   useEffect(() => { void refreshSession(); }, [refreshSession]);
   const signUp = useCallback(async (input: { name: string; email: string; password: string }) => {
     await authRequest('/sign-up/email', { method: 'POST', body: JSON.stringify(input) });
-    await refreshSession();
+    return await refreshSession();
   }, [refreshSession]);
   const signIn = useCallback(async (input: { email: string; password: string }) => {
     await authRequest('/sign-in/email', { method: 'POST', body: JSON.stringify(input) });
