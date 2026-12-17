@@ -13,22 +13,22 @@ const allowedExtensions = /\.(pdf|docx|txt|md|csv|tsv|json|xml)$/i;
 const maxFileBytes = 5 * 1024 * 1024;
 const maxCombinedBytes = 8 * 1024 * 1024;
 function isCodeFollowUp(content: string, history: ChatMessage[]): boolean {
-  const recentHistory = history.slice(-8).map(message => message.content).join('\\n');
-  const codeContext = recentHistory.includes('```') || /\\b(code|html|css|javascript|typescript|python|sql|script|program|website|webpage|component)\\b/i.test(recentHistory);
-  const asksToModify = /\\b(make|improve|refine|polish|modify|update|revise|fix|change|upgrade|add|include|replace|use)\\b/i.test(content);
-  const referencesCode = /\\b(code|html|css|javascript|typescript|python|sql|script|program|website|webpage|component|layout|page)\\b/i.test(content);
-  const refersToExistingWork = /\\b(it|this|that|the previous|existing|above)\\b/i.test(content);
-  const assetPlaceholderRequest = /\\b(placeholder|unsplash|stock photo|image url|image source|photo url)\\b/i.test(content);
+  const recentHistory = history.slice(-8).map(message => message.content).join('\n');
+  const codeContext = recentHistory.includes('```') || /\b(code|html|css|javascript|typescript|python|sql|script|program|website|webpage|component)\b/i.test(recentHistory);
+  const asksToModify = /\b(make|improve|refine|polish|modify|update|revise|fix|change|upgrade|add|include|replace|use)\b/i.test(content);
+  const referencesCode = /\b(code|html|css|javascript|typescript|python|sql|script|program|website|webpage|component|layout|page)\b/i.test(content);
+  const refersToExistingWork = /\b(it|this|that|the previous|existing|above)\b/i.test(content);
+  const assetPlaceholderRequest = /\b(placeholder|unsplash|stock photo|image url|image source|photo url)\b/i.test(content);
   return asksToModify && (referencesCode || (codeContext && refersToExistingWork) || (codeContext && assetPlaceholderRequest));
 }
 
 function isExplicitImageGenerationRequest(content: string): boolean {
-  return /\\b(generate|create|draw|render|design)\\s+(?:(?:me|an?|the)\\s+)?(?:image|picture|illustration|artwork|logo|graphic)\\b/i.test(content)
-    || /\\bmake\\s+(?:me\\s+)?(?:an?\\s+)?(?:image|picture|illustration|artwork|logo|graphic)\\b/i.test(content);
+  return /\b(generate|create|draw|render|design)\s+(?:(?:me|an?|the)\s+)?(?:image|picture|illustration|artwork|logo|graphic)\b/i.test(content)
+    || /\bmake\s+(?:me\s+)?(?:an?\s+)?(?:image|picture|illustration|artwork|logo|graphic)\b/i.test(content);
 }
 
 function isExplicitDocumentGenerationRequest(content: string): boolean {
-  return /\\b(generate|create|prepare|write|draft|make)\\s+(?:(?:me|an?|the)\\s+)?(?:document|report|essay|letter|proposal|resume|cv|pdf|docx|markdown|text file)\\b/i.test(content);
+  return /\b(generate|create|prepare|write|draft|make)\s+(?:(?:me|an?|the)\s+)?(?:document|report|essay|letter|proposal|resume|cv|pdf|docx|markdown|text file)\b/i.test(content);
 }
 const starters = [
   'Explain a chemistry concept in simple terms.',
