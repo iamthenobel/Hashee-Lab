@@ -12,6 +12,24 @@ const maxCombinedImageBytes = 6 * 1024 * 1024;
 const allowedExtensions = /\.(pdf|docx|txt|md|csv|tsv|json|xml)$/i;
 const maxFileBytes = 5 * 1024 * 1024;
 const maxCombinedBytes = 8 * 1024 * 1024;
+function isCodeFollowUp(content: string, history: ChatMessage[]): boolean {
+  const recentHistory = history.slice(-8).map(message => message.content).join('\n');
+  const codeContext = recentHistory.includes('```') || /\b(code|html|css|javascript|typescript|python|sql|script|program|website|webpage|component)\b/i.test(recentHistory);
+  const asksToModify = /\b(make|create|build|write|generate|design|improve|refine|polish|modify|update|revise|fix|change|upgrade|add|include|replace|use)\b/i.test(content);
+  const referencesCode = /\b(code|html|css|javascript|typescript|python|sql|script|program|website|webpage|component|layout|page)\b/i.test(content);
+  const refersToExistingWork = /\b(it|this|that|the previous|existing|above)\b/i.test(content);
+  const assetPlaceholderRequest = /\b(placeholder|unsplash|stock photo|image url|image source|photo url)\b/i.test(content);
+  return asksToModify && (referencesCode || (codeContext && refersToExistingWork) || (codeContext && assetPlaceholderRequest));
+}
+
+function isExplicitImageGenerationRequest(content: string): boolean {
+  return /\b(generate|create|draw|render|design)\s+(?:(?:me|an?|the)\s+)?(?:image|picture|illustration|artwork|logo|graphic)\b/i.test(content)
+    || /\bmake\s+(?:me\s+)?(?:an?\s+)?(?:image|picture|illustration|artwork|logo|graphic)\b/i.test(content);
+}
+
+function isExplicitDocumentGenerationRequest(content: string): boolean {
+  return /\b(generate|create|prepare|write|draft|make)\s+(?:(?:me|an?|the)\s+)?(?:document|report|essay|letter|proposal|resume|cv|pdf|docx|markdown|text file)\b/i.test(content);
+}
 const starters = [
   'Explain a chemistry concept in simple terms.',
   'Help me interpret an experimental result.',
@@ -209,8 +227,9 @@ export function AIChatRoom() {
     const defaultPrompt = attachments.length && images.length ? 'Please analyze the attached documents and images.' : attachments.length ? 'Please analyze the attached document(s).' : 'Please analyze the attached image(s).';
     const content = text.trim() || (hasAttachments ? defaultPrompt : '');
     if ((!content && !hasAttachments) || loading || generationLoading || preparingFiles || preparingImages || attachments.some(item => !item.extracted) || images.some(item => !item.data)) return;
-    const imageRequest = !hasAttachments && /\b(generate|create|draw|design|make)\b[\s\S]{0,100}\b(image|picture|illustration|artwork|logo|graphic)\b/i.test(content);
-    const documentRequest = !hasAttachments && /\b(generate|create|prepare|write|draft|make)\b[\s\S]{0,120}\b(document|report|essay|letter|proposal|resume|cv|pdf|docx|markdown|text file)\b/i.test(content);
+    const codeFollowUp = isCodeFollowUp(content, messages);
+    const imageRequest = !hasAttachments && !codeFollowUp && isExplicitImageGenerationRequest(content);
+    const documentRequest = !hasAttachments && !codeFollowUp && isExplicitDocumentGenerationRequest(content);
     if (imageRequest || documentRequest) {
       setMessages(current => [...current, { role: 'user' as const, content }]);
       setDraft('');
