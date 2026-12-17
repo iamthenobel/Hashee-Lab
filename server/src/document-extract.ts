@@ -5,7 +5,7 @@ export type ExtractedDocument = { name: string; text: string };
 const MAX_EXTRACTED_CHARS = 20_000;
 
 function decodeEntities(value: string): string {
-  return value.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_match, entity: string) => {
+  return value.replace(/&(#x[\\da-f]+|#\\d+|amp|lt|gt|quot|apos);/gi, (_match, entity: string) => {
     const key = entity.toLowerCase();
     if (key === 'amp') return '&';
     if (key === 'lt') return '<';
@@ -18,7 +18,7 @@ function decodeEntities(value: string): string {
 }
 
 function cleanText(value: string): string {
-  return value.replace(/\u0000/g, '').replace(/[ \t]+/g, ' ').replace(/\r/g, '').replace(/\n[ \t]+/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX_EXTRACTED_CHARS);
+  return value.replace(/\\u0000/g, '').replace(/[ \\t]+/g, ' ').replace(/\\r/g, '').replace(/\\n[ \\t]+/g, '\\n').replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, MAX_EXTRACTED_CHARS);
 }
 
 function extractDocx(buffer: Buffer): string {
@@ -52,7 +52,7 @@ function extractDocx(buffer: Buffer): string {
   }
   if (!documentXml) throw new Error('Could not read the DOCX document body.');
   const xml = documentXml.toString('utf8');
-  const text = xml.replace(/<w:tab\b[^>]*\/>/g, '\t').replace(/<w:br\b[^>]*\/>/g, '\n').replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, '');
+  const text = xml.replace(/<w:tab\\b[^>]*\\/>/g, '\\t').replace(/<w:br\\b[^>]*\\/>/g, '\\n').replace(/<\\/w:p>/g, '\\n').replace(/<[^>]+>/g, '');
   return cleanText(decodeEntities(text));
 }
 
@@ -60,12 +60,14 @@ async function extractPdf(buffer: Buffer): Promise<string> {
   // Load PDF.js only when a PDF is actually uploaded. This keeps its optional
   // canvas/polyfill initialization out of normal AI chat and code-generation startup.
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const cMapUrl = new URL('../../node_modules/pdfjs-dist/cmaps/', import.meta.url).href.replace(/\\/?$/, '/');
+  const standardFontDataUrl = new URL('../../node_modules/pdfjs-dist/standard_fonts/', import.meta.url).href.replace(/\\/?$/, '/');
   const loadingTask = getDocument({
     data: new Uint8Array(buffer),
     useSystemFonts: true,
-    cMapUrl: new URL('../../node_modules/pdfjs-dist/cmaps/', import.meta.url).href,
+    cMapUrl,
     cMapPacked: true,
-    standardFontDataUrl: new URL('../../node_modules/pdfjs-dist/standard_fonts/', import.meta.url).href,
+    standardFontDataUrl,
     stopAtErrors: false
   });
   try {
@@ -79,19 +81,19 @@ async function extractPdf(buffer: Buffer): Promise<string> {
       const pageText = content.items
         .map(item => {
           if (!('str' in item) || typeof item.str !== 'string') return '';
-          return item.str + (item.hasEOL ? '\n' : ' ');
+          return item.str + (item.hasEOL ? '\\n' : ' ');
         })
         .join('')
         .trim();
       if (pageText) {
-        const section = `========== PAGE ${pageNumber} ==========\n\n${pageText}`;
+        const section = `========== PAGE ${pageNumber} ==========\\n\\n${pageText}`;
         const clipped = section.slice(0, remaining);
         pages.push(clipped);
         remaining -= clipped.length;
       }
       page.cleanup();
     }
-    const text = cleanText(pages.join('\n\n'));
+    const text = cleanText(pages.join('\\n\\n'));
     if (text.length < 20) throw new Error('No selectable text was found. This PDF may be scanned or image-only; OCR is not supported yet.');
     return text;
   } finally {
