@@ -290,7 +290,7 @@ export function AIChatRoom() {
     const hasAttachments = attachments.length > 0 || images.length > 0;
     const defaultPrompt = attachments.length && images.length ? 'Please analyze the attached documents and images.' : attachments.length ? 'Please analyze the attached document(s).' : 'Please analyze the attached image(s).';
     const content = text.trim() || (hasAttachments ? defaultPrompt : '');
-    if ((!content && !hasAttachments) || loading || generationLoading || preparingFiles || preparingImages || attachments.some(item => !item.extracted) || images.some(item => !item.data)) return;
+    if ((!content && !hasAttachments) || !chatHydrated || authLoading || loading || generationLoading || preparingFiles || preparingImages || attachments.some(item => !item.extracted) || images.some(item => !item.data)) return;
     const codeFollowUp = isCodeFollowUp(content, messages);
     const imageRequest = !hasAttachments && !codeFollowUp && isExplicitImageGenerationRequest(content);
     const documentRequest = !hasAttachments && !codeFollowUp && isExplicitDocumentGenerationRequest(content);
@@ -361,12 +361,12 @@ export function AIChatRoom() {
       </div>}
       {user && <div className="ai-chat-account-notice is-signed-in">
         <div><strong>Signed in as {user.name || user.email}</strong><p>Your conversations are saved to your account.</p></div>
-        <div className="ai-chat-account-actions"><Link to="/onboarding">Profile</Link><button type="button" onClick={() => void signOut()}>Sign out</button></div>
+        <div className="ai-chat-account-actions"><Link to="/settings">Settings</Link><button type="button" onClick={() => void signOut()}>Sign out</button></div>
       </div>}
       {user && savedConversations.length > 0 && <div className="ai-chat-history-bar">
         <label htmlFor="ai-chat-history">Saved chats</label>
         <select id="ai-chat-history" value={activeConversationId || ''} onChange={event => void openSavedConversation(event.target.value)} disabled={historyLoading}>
-          {savedConversations.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+          <option value="">New conversation</option>}{savedConversations.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
         </select>
         {historyLoading && <span>Loading…</span>}
       </div>}
@@ -403,7 +403,7 @@ export function AIChatRoom() {
       <form className="ai-chat-composer" onSubmit={event => { event.preventDefault(); void send(); }}>
         <div className="ai-chat-composer-input">
           <textarea value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(); } }} placeholder="Ask Hashee anything about chemistry…" rows={2} maxLength={8000} aria-label="Message Hashee AI" />
-          <button type="submit" className="ai-chat-send-button" disabled={loading || generationLoading || preparingFiles || preparingImages || attachments.some(item => !item.extracted) || images.some(item => !item.data) || (!draft.trim() && !attachments.length && !images.length)} aria-label="Send message" title="Send message"><Send size={18}/></button>
+          <button type="submit" className="ai-chat-send-button" disabled={!chatHydrated || authLoading || loading || generationLoading || preparingFiles || preparingImages || attachments.some(item => !item.extracted) || images.some(item => !item.data) || (!draft.trim() && !attachments.length && !images.length)} aria-label="Send message" title="Send message"><Send size={18}/></button>
         </div>
         <div className="ai-chat-composer-bottom">
           <div className="ai-chat-composer-tools">
