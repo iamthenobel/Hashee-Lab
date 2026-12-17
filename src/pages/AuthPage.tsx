@@ -32,11 +32,12 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
     setBusy(true); setError('');
     try {
       if (mode === 'signup') {
-        await signUp({ name: name.trim(), email: email.trim(), password });
+        const createdUser = await signUp({ name: name.trim(), email: email.trim(), password });
         const token = await getAccessToken();
-        if (!user?.id) throw new Error('Account created, but the session is not ready. Please sign in.');
+        const profileUser = createdUser || user;
+        if (!profileUser?.id) throw new Error('Account created, but the session is not ready. Please sign in.');
         await saveUserProfile(token, {
-          user_id: user.id, full_name: name.trim(), age: Number(age), primary_use: primaryUse,
+          user_id: profileUser.id, full_name: name.trim(), age: Number(age), primary_use: primaryUse,
           discovery_source: discoverySource, occupation, education_level: education, country,
           marketing_consent: marketingConsent
         });
