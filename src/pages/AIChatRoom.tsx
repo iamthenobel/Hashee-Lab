@@ -157,7 +157,16 @@ export function AIChatRoom() {
   }, []);
 
   const openSavedConversation = async (conversationId: string) => {
-    if (!user || !conversationId) return;
+    if (!user) return;
+    if (!conversationId) {
+      setMessages([]);
+      setActiveConversationId(null);
+      activeConversationRef.current = null;
+      persistedCountRef.current = 0;
+      setImageContext([]);
+      setDocumentContext([]);
+      return;
+    }
     setHistoryLoading(true);
     try {
       const token = await getAccessToken();
@@ -355,7 +364,7 @@ export function AIChatRoom() {
 
   return <section className="ai-chat-page" aria-label="Hashee Lab AI Chat Room">
     <div className="ai-chat-shell card">
-      {!user && !guestNoticeDismissed && <div className="ai-chat-account-notice">
+      {!authLoading && !user && !guestNoticeDismissed && <div className="ai-chat-account-notice">
         <div><strong>Save your research conversations</strong><p>You are chatting as a guest. Your chat history is not saved. Create a free account to keep conversations across visits.</p></div>
         <div className="ai-chat-account-actions"><Link to="/signup">Sign up</Link><Link to="/login">Log in</Link><button type="button" onClick={() => setGuestNoticeDismissed(true)}>Continue as guest</button></div>
       </div>}
@@ -376,7 +385,7 @@ export function AIChatRoom() {
           <span className="ai-chat-welcome-kicker">HASHEE LAB · AI ASSISTANT</span>
           <h2>What are we exploring today?</h2>
           <p>Ask a question, work through a calculation, or choose a starting point below.</p>
-          <div className="ai-chat-starters">{starters.map(({title,description,prompt,icon:Icon}) => <button className="ai-chat-starter-card" key={title} type="button" onClick={() => void send(prompt)} disabled={loading}>
+          <div className="ai-chat-starters">{starters.map(({title,description,prompt,icon:Icon}) => <button className="ai-chat-starter-card" key={title} type="button" onClick={() => void send(prompt)} disabled={authLoading || !chatHydrated || loading}>
             <span className="ai-chat-starter-icon"><Icon size={18}/></span><span className="ai-chat-starter-copy"><strong>{title}</strong><small>{description}</small></span><span className="ai-chat-starter-arrow">↗</span>
           </button>)}</div>
         </div>}
