@@ -696,14 +696,14 @@
 .auth-heading>span{font:600 10px/1.4 ui-monospace,monospace;letter-spacing:.16em;color:#c7f36b}
 .auth-heading h1{margin:10px 0 8px;font-size:clamp(27px,4vw,36px);letter-spacing:-.045em}
 .auth-heading p{margin:0;color:var(--muted,#a4ad9b);font-size:14px;line-height:1.6}
-.auth-google-button,.auth-submit{width:100%;min-height:46px;display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid var(--line,rgba(255,255,255,.14));border-radius:10px;background:var(--surface,#20261e);color:var(--text,#f3f4ee);font:600 13px inherit;text-decoration:none;cursor:pointer}
+.auth-google-button,.auth-submit{width:100%;min-height:46px;display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid var(--line,rgba(255,255,255,.14));border-radius:10px;background:var(--surface,#20261e);color:var(--text,#f3f4ee);font-family:inherit;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}
 .auth-google-button strong{font-size:18px;color:#4285f4}
 .auth-google-button:disabled,.auth-submit:disabled{opacity:.55;cursor:wait}
 .auth-divider{display:flex;align-items:center;gap:12px;margin:20px 0;color:var(--muted,#a4ad9b);font-size:11px}
 .auth-divider:before,.auth-divider:after{content:"";height:1px;flex:1;background:var(--line,rgba(255,255,255,.12))}
 .auth-form{display:grid;gap:15px}
 .auth-form label{display:grid;gap:7px;color:var(--muted,#a4ad9b);font-size:12px;font-weight:550}
-.auth-form input:not([type=checkbox]),.auth-form select{width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--line,rgba(255,255,255,.14));border-radius:9px;background:var(--surface,#20261e);color:var(--text,#f3f4ee);font:400 13px inherit;outline:none}
+.auth-form input:not([type=checkbox]),.auth-form select{width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--line,rgba(255,255,255,.14));border-radius:9px;background:var(--surface,#20261e);color:var(--text,#f3f4ee);font-family:inherit;font-size:13px;font-weight:400;outline:none}
 .auth-form input:focus,.auth-form select:focus{border-color:#c7f36b;box-shadow:0 0 0 3px rgba(199,243,107,.1)}
 .auth-password-field{position:relative}
 .auth-password-field input{padding-right:42px!important}
