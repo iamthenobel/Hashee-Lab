@@ -64,12 +64,16 @@ function CodeBlock({ source, language }: { source: string; language: string }) {
     <header className="ai-code-toolbar">
       <span className="ai-code-label">{language || 'code'}</span>
       <div className="ai-code-tools">
-        {canPreview && <button type="button" onClick={() => setPreview(value => !value)} title={preview ? 'Hide preview' : 'Preview HTML'} aria-label={preview ? 'Hide HTML preview' : 'Preview HTML'}>{preview ? <EyeOff size={14}/> : <Eye size={14}/>}<span>{preview ? 'Hide preview' : 'Preview'}</span></button>}
+        {canPreview && <button type="button" onClick={() => setPreview(value => !value)} title={preview ? 'Show source code' : 'Preview HTML'} aria-label={preview ? 'Show source code' : 'Preview HTML'}>{preview ? <EyeOff size={14}/> : <Eye size={14}/>}<span>{preview ? 'Show code' : 'Preview'}</span></button>}
         <button type="button" onClick={() => void copyCode()} title="Copy code" aria-label="Copy code">{copied ? <Check size={14}/> : <Copy size={14}/>}<span>{copied ? 'Copied' : 'Copy'}</span></button>
       </div>
     </header>
-    <pre className="ai-code"><code>{source}</code></pre>
-    {preview && canPreview && <div className="ai-code-preview"><div className="ai-code-preview-title">Live HTML preview · sandboxed</div><iframe title="Generated HTML preview" sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" srcDoc={source}/></div>}
+    {preview && canPreview ? (
+      <div className="ai-code-preview">
+        <div className="ai-code-preview-title">Live HTML preview</div>
+        <iframe key={source} title="Generated HTML preview" sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" srcDoc={source}/>
+      </div>
+    ) : <pre className="ai-code"><code>{source}</code></pre>}
   </section>;
 }
 
