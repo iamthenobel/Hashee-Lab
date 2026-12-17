@@ -5,7 +5,7 @@ export type ExtractedDocument = { name: string; text: string };
 const MAX_EXTRACTED_CHARS = 20_000;
 
 function decodeEntities(value: string): string {
-  return value.replace(/&(#x[\\da-f]+|#\\d+|amp|lt|gt|quot|apos);/gi, (_match, entity: string) => {
+  return value.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_match, entity: string) => {
     const key = entity.toLowerCase();
     if (key === 'amp') return '&';
     if (key === 'lt') return '<';
@@ -18,7 +18,7 @@ function decodeEntities(value: string): string {
 }
 
 function cleanText(value: string): string {
-  return value.replace(/\\u0000/g, '').replace(/[ \\t]+/g, ' ').replace(/\\r/g, '').replace(/\\n[ \\t]+/g, '\\n').replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, MAX_EXTRACTED_CHARS);
+  return value.replace(/\u0000/g, '').replace(/[ \t]+/g, ' ').replace(/\r/g, '').replace(/\n[ \t]+/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX_EXTRACTED_CHARS);
 }
 
 function extractDocx(buffer: Buffer): string {
@@ -83,19 +83,19 @@ async function extractPdf(buffer: Buffer): Promise<string> {
       const pageText = content.items
         .map(item => {
           if (!('str' in item) || typeof item.str !== 'string') return '';
-          return item.str + (item.hasEOL ? '\\n' : ' ');
+          return item.str + (item.hasEOL ? '\n' : ' ');
         })
         .join('')
         .trim();
       if (pageText) {
-        const section = `========== PAGE ${pageNumber} ==========\\n\\n${pageText}`;
+        const section = `========== PAGE ${pageNumber} ==========\n\n${pageText}`;
         const clipped = section.slice(0, remaining);
         pages.push(clipped);
         remaining -= clipped.length;
       }
       page.cleanup();
     }
-    const text = cleanText(pages.join('\\n\\n'));
+    const text = cleanText(pages.join('\n\n'));
     if (text.length < 20) throw new Error('No selectable text was found. This PDF may be scanned or image-only; OCR is not supported yet.');
     return text;
   } finally {
