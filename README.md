@@ -69,3 +69,21 @@ The `/ai-chat` workspace provides a natural-language chemistry assistant for con
 ### AI Chat Room document analysis
 
 The `/ai-chat` workspace accepts up to three PDF, DOCX, TXT, Markdown, CSV, TSV, JSON or XML files per message (5 MB each, 8 MB combined). Text is extracted server-side and retained as bounded context for follow-up questions in the active conversation. Scanned/image-only PDFs are not OCR-processed; image attachments are not supported yet. Uploaded files are processed in memory for the AI request and are not persisted as a file library.
+
+
+## Accounts and saved AI conversations
+
+Hashee Lab supports guest chat and registered accounts. Guest conversations stay in memory for the current visit and are not written to browser storage or Neon. Registered users can sign in with email/password or Google and have their text conversation history saved in Neon.
+
+Configure these public frontend endpoints in local `.env` and the deployment build environment:
+
+```bash
+VITE_NEON_AUTH_URL=https://<your-neon-auth-host>/<database>/auth
+VITE_NEON_DATA_API_URL=https://<your-neon-data-api-host>/<database>/rest/v1
+```
+
+The production Render service has these values configured. The Neon project must have Managed Better Auth and the Data API enabled for the same branch. Keep the database connection string and all AI provider credentials server-side; do not expose them through `VITE_*` variables.
+
+The database migration is in `db/migrations/0001_user_profiles_chat_history.sql`. It creates user profiles, conversations and messages, and applies PostgreSQL Row-Level Security so each authenticated user can access only their own records.
+
+Google sign-in is wired to Neon Auth. Neon shared Google OAuth credentials are intended for development and pre-production; configure your own Google OAuth client ID and secret in Neon Auth before relying on Google sign-in in production. Add the deployed app origin to the Google OAuth redirect/origin configuration as shown by Neon Auth.
