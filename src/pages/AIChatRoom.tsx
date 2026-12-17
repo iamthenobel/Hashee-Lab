@@ -195,10 +195,11 @@ export function AIChatRoom() {
 
   const shareResponse = async (content: string, index: number) => {
     try {
-      if (navigator.share) await navigator.share({ title: 'Hashee Lab AI response', text: content });
+      const share = (navigator as Navigator & { share?: (data: ShareData) => Promise<void> }).share;
+      if (typeof share === 'function') await share.call(navigator, { title: 'Hashee Lab AI response', text: content });
       else await navigator.clipboard.writeText(content);
-      setFeedback(navigator.share ? 'Share sheet opened.' : 'Response copied for sharing.');
-      if (!navigator.share) setCopiedIndex(index);
+      setFeedback(typeof share === 'function' ? 'Share sheet opened.' : 'Response copied for sharing.');
+      if (typeof share !== 'function') setCopiedIndex(index);
     } catch (e) {
       if (e instanceof Error && e.name !== 'AbortError') setFeedback('Sharing is unavailable in this browser.');
     }
