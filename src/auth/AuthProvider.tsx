@@ -45,8 +45,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => { void refreshSession(); }, [refreshSession]);
   const signUp = useCallback(async (input: { name: string; email: string; password: string }) => {
-    await authRequest('/sign-up/email', { method: 'POST', body: JSON.stringify(input) });
-    return await refreshSession();
+    const result = await authRequest('/sign-up/email', { method: 'POST', body: JSON.stringify(input) });
+    const currentUser = await refreshSession();
+    return currentUser || (result?.user ? { id: result.user.id, name: result.user.name || input.name, email: result.user.email || input.email, image: result.user.image } : null);
   }, [refreshSession]);
   const signIn = useCallback(async (input: { email: string; password: string }) => {
     await authRequest('/sign-in/email', { method: 'POST', body: JSON.stringify(input) });
