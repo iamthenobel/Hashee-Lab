@@ -68,16 +68,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         expiresAt: result.session.expiresAt
       } : null);
       return nextUser;
-    } catch {
+    } catch (error) {
       setUser(null);
       setSession(null);
-      return null;
+      throw error;
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { void refreshSession(); }, [refreshSession]);
+  useEffect(() => { void refreshSession().catch(() => undefined); }, [refreshSession]);
 
   const signUp = useCallback(async (input: { name: string; email: string; password: string }) => {
     const response = await authClient.signUp.email(input);
@@ -111,12 +111,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const getAccessToken = useCallback(async () => {
-    // Use Neon Auth's supported helper so token retrieval follows the
-    // same configured Better Auth client and session-cookie handling.
-    const token = await neonAuth.getJWTToken();
+    // The Managed Neon Auth client exposes the JWT plugin endpoint as token().
+    // Its request hook also forwards neon_auth_session_verifier on the OAuth
+    // return URL, allowing Neon to finalize the browser session.
+    const response = await authClient.token();
+    const result = unwrapAuthResult<{ token?: string }>(response);
+    const token = result?.token;
 
     if (typeof token !== 'string' || !token) {
-      throw new Error('Neon Auth returned no Data API JWT. The session is not available to this browser.');
+      throw new Error('Neon Auth token endpoint returned no Data API JWT.');
     }
 
     setSession(current => ({ ...current, token }));
