@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { createAuthClient } from '@neon/auth';
+import { createInternalNeonAuth } from '@neon/auth';
 import { BetterAuthReactAdapter } from '@neon/auth/react/adapters';
 import { publicConfig } from '../lib/public-config';
 
@@ -24,11 +24,14 @@ if (!authUrl) {
   throw new Error('Neon Auth is not configured. Set VITE_NEON_AUTH_URL in the build environment or expose it through /runtime-config.js.');
 }
 
-const authClient = createAuthClient(authUrl, {
+// createAuthClient() returns only the Better Auth adapter API. The internal
+// factory also exposes getJWTToken(), which is required for Neon Data API RLS.
+const neonAuth = createInternalNeonAuth(authUrl, {
   adapter: BetterAuthReactAdapter({
     fetchOptions: { credentials: 'include' }
   })
 });
+const authClient = neonAuth.adapter;
 
 function unwrapAuthResult<T>(response: any): T {
   if (response?.error) {
@@ -106,15 +109,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const getAccessToken = useCallback(async () => {
-    // Neon Data API requires the signed JWT, not the opaque browser session
-    // cookie token. The SDK obtains/refreshes that JWT through getJWTToken().
-    const client = authClient as typeof authClient & {
-      getJWTToken?: () => Promise<string | null | undefined>;
-    };
-    if (typeof client.getJWTToken !== 'function') {
-      throw new Error('This Neon Auth client cannot provide a Data API JWT. Update the @neon/auth client before querying profile or chat data.');
-    }
-    const token = await client.getJWTToken();
+    // Use the JWT helper from createInternalNeonAuth. The public adapter
+    // returned by createAuthClient() does not expose this method.
+    const token = await neonAuth.getJWTToken();
     if (!token) throw new Error('Neon Auth returned no Data API JWT. Please sign in again.');
     setSession(current => ({ ...current, token }));
     return token;
