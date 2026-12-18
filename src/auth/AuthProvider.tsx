@@ -24,12 +24,10 @@ if (!authUrl) {
   throw new Error('Neon Auth is not configured. Set VITE_NEON_AUTH_URL in the build environment or expose it through /runtime-config.js.');
 }
 
-// createAuthClient() returns only the Better Auth adapter API. The internal
-// factory also exposes getJWTToken(), which is required for Neon Data API RLS.
+// Credentials belong in Better Auth's fetchOptions, not the
+// internal factory's SDK-header-only fetchOptions argument.
 const neonAuth = createInternalNeonAuth(authUrl, {
   adapter: BetterAuthReactAdapter({
-    // Credentials belong in Better Auth's fetchOptions, not the
-    // internal factory's SDK-header-only fetchOptions argument.
     fetchOptions: { credentials: 'include' }
   })
 });
@@ -111,15 +109,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const getAccessToken = useCallback(async () => {
-    // The Managed Neon Auth client exposes the JWT plugin endpoint as token().
-    // Its request hook also forwards neon_auth_session_verifier on the OAuth
-    // return URL, allowing Neon to finalize the browser session.
-    const response = await authClient.token();
-    const result = unwrapAuthResult<{ token?: string }>(response);
-    const token = result?.token;
+    // Managed Neon Auth returns its Data API JWT as session.token.
+    // Prefer that session JWT, especially after OAuth, where the callback
+    // exchange may already have finalized the session cookie.
+    const sessionResponse = await authClient.getSession();
+    const sessionResult = unwrapAuthResult<{ session?: any }>(sessionResponse);
+    let token = sessionResult?.session?.access_token || sessionResult?.session?.token;
+
+    // Older SDK responses may omit the JWT from getSession(); use the
+    // dedicated JWT endpoint as a compatibility fallback.
+    if (typeof token !== 'string' || !token) {
+      const tokenResponse = await authClient.token();
+      const tokenResult = unwrapAuthResult<{ token?: string }>(tokenResponse);
+      token = tokenResult?.token;
+    }
 
     if (typeof token !== 'string' || !token) {
-      throw new Error('Neon Auth token endpoint returned no Data API JWT.');
+      throw new Error('Neon Auth session is active, but no Data API JWT was returned. Please retry sign-in. If this persists, the session response needs inspection.');
     }
 
     setSession(current => ({ ...current, token }));
