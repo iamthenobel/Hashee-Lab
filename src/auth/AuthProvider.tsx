@@ -112,7 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Request the JWT endpoint explicitly. Some @neon/auth 0.8.x adapter
     // combinations proxy an unavailable getJWTToken method as an API route,
     // which returns 404 instead of a JWT.
-    const response = await fetch(`${authUrl.replace(/\\/$/, '')}/token`, {
+    const response = await fetch(`${authUrl.replace(/\/$/, '')}/token`, {
       method: 'GET',
       credentials: 'include',
       headers: { accept: 'application/json' },
