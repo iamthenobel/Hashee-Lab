@@ -17,7 +17,10 @@ type AuthContextValue = {
   refreshSession: () => Promise<AuthUser | null>;
 };
 
-const authUrl = import.meta.env.VITE_NEON_AUTH_URL;
+const authUrl = (import.meta as ImportMeta & {
+  env: { VITE_NEON_AUTH_URL?: string };
+}).env.VITE_NEON_AUTH_URL;
+
 if (!authUrl) {
   throw new Error('Neon Auth is not configured. Set VITE_NEON_AUTH_URL in the production build environment.');
 }
@@ -104,8 +107,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const getAccessToken = useCallback(async () => {
-    const token = await authClient.getJWTToken();
+    const response = await authClient.getSession();
+    const result = unwrapAuthResult<{ session?: { token?: string } }>(response);
+    const token = result?.session?.token;
     if (!token) throw new Error('Neon Auth returned no access token. Please sign in again.');
+    setSession({ token });
     return token;
   }, []);
 
