@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bot, Check, Copy, FileDown, FileText, ImagePlus, Paperclip, Send, Share2, User, X, FlaskConical, Search, ChartNoAxesCombined, Scale, History, Plus } from 'lucide-react';
+import { Bot, Check, Copy, FileDown, FileText, ImagePlus, Paperclip, Send, Share2, User, X, FlaskConical, Search, ChartNoAxesCombined, Scale, History, Plus, MoreVertical, Pin, Trash2, Pencil } from 'lucide-react';
 import { AIResponse } from '../components/AIResponse';
 import { useAuth } from '../auth/AuthProvider';
-import { appendSavedMessages, createSavedConversation, listSavedConversations, loadSavedMessages, type SavedConversation } from '../lib/neon-data';
+import { appendSavedMessages, createSavedConversation, deleteSavedConversation, listSavedConversations, loadSavedMessages, renameSavedConversation, type SavedConversation } from '../lib/neon-data';
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string; attachments?: { name: string; size: number; kind: 'document' | 'image'; preview?: string }[]; generatedAsset?: { kind: 'image' | 'document'; data: string; mimeType: string; name: string; prompt?: string; model?: string } };
 type DocumentContext = { name: string; text: string };
@@ -46,6 +46,8 @@ export function AIChatRoom() {
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [pinnedIds, setPinnedIds] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('hashee.pinnedChats') || '[]'); } catch { return []; } });
   const activeConversationRef = useRef<string | null>(null);
   const persistedCountRef = useRef(0);
   const persistenceQueue = useRef<Promise<void>>(Promise.resolve());
@@ -185,6 +187,55 @@ export function AIChatRoom() {
       setFeedback('Conversation restored.');
     } catch (e) { setFeedback(e instanceof Error ? e.message : 'Could not open this conversation.'); }
     finally { setHistoryLoading(false); }
+  };
+
+  const togglePinned = (id: string) => {
+    setPinnedIds(current => {
+      const next = current.includes(id) ? current.filter(item => item !== id) : [...current, id];
+      try { localStorage.setItem('hashee.pinnedChats', JSON.stringify(next)); } catch { /* Keep the current session state. */ }
+      return next;
+    });
+    setOpenMenuId(null);
+  };
+
+  const deleteConversation = async (item: SavedConversation) => {
+    if (!user || !window.confirm(`Delete “${item.title}”? This cannot be undone.`)) return;
+    try {
+      const token = await getAccessToken();
+      await deleteSavedConversation(token, item.id);
+      setSavedConversations(current => current.filter(row => row.id !== item.id));
+      setPinnedIds(current => current.filter(id => id !== item.id));
+      if (activeConversationId === item.id) {
+        setMessages([]); setActiveConversationId(null); activeConversationRef.current = null; persistedCountRef.current = 0;
+      }
+      setFeedback('Conversation deleted.');
+    } catch (e) { setFeedback(e instanceof Error ? e.message : 'Could not delete this conversation.'); }
+    finally { setOpenMenuId(null); }
+  };
+
+  const renameConversation = async (item: SavedConversation) => {
+    const title = window.prompt('Rename conversation', item.title)?.trim();
+    if (!title || title === item.title) { setOpenMenuId(null); return; }
+    try {
+      const token = await getAccessToken();
+      await renameSavedConversation(token, item.id, title);
+      setSavedConversations(current => current.map(row => row.id === item.id ? { ...row, title } : row));
+      setFeedback('Conversation renamed.');
+    } catch (e) { setFeedback(e instanceof Error ? e.message : 'Could not rename this conversation.'); }
+    finally { setOpenMenuId(null); }
+  };
+
+  const shareConversation = async (item: SavedConversation) => {
+    try {
+      const token = await getAccessToken();
+      const saved = await loadSavedMessages(token, item.id);
+      const transcript = saved.map(message => `${message.role === 'user' ? 'You' : 'Hashee AI'}: ${message.content}`).join('\\n\\n');
+      const text = `${item.title}\\n\\n${transcript}`;
+      const share = (navigator as Navigator & { share?: (data: ShareData) => Promise<void> }).share;
+      if (share) await share.call(navigator, { title: item.title, text });
+      else { await navigator.clipboard.writeText(text); setFeedback('Conversation copied for sharing.'); }
+    } catch (e) { if (!(e instanceof Error && e.name === 'AbortError')) setFeedback('Could not share this conversation.'); }
+    finally { setOpenMenuId(null); }
   };
 
   const copyResponse = async (content: string, index: number) => {
@@ -428,7 +479,17 @@ export function AIChatRoom() {
         <div className="ai-chat-history-list">
           {historyLoading && <p className="ai-chat-history-empty">Loading conversations…</p>}
           {!historyLoading && savedConversations.length === 0 && <p className="ai-chat-history-empty">Your saved conversations will appear here.</p>}
-          {savedConversations.map(item => <button type="button" key={item.id} className={`ai-chat-history-item ${activeConversationId === item.id ? 'is-active' : ''}`} onClick={() => { void openSavedConversation(item.id); setHistoryOpen(false); }}><span>{item.title}</span><small>{new Date(item.updated_at || item.created_at).toLocaleDateString()}</small></button>)}
+          {[...savedConversations].sort((a, b) => Number(pinnedIds.includes(b.id)) - Number(pinnedIds.includes(a.id))).map(item => <div className={`ai-chat-history-row ${activeConversationId === item.id ? 'is-active' : ''}`} key={item.id}>
+            <button type="button" className="ai-chat-history-item" onClick={() => { void openSavedConversation(item.id); setHistoryOpen(false); setOpenMenuId(null); }}><span>{pinnedIds.includes(item.id) && <Pin size={12} aria-label="Pinned"/>}{item.title}</span><small>{new Date(item.updated_at || item.created_at).toLocaleDateString()}</small></button>
+            <div className="ai-chat-history-menu-wrap"><button type="button" className="ai-chat-history-menu-trigger" aria-label={`Options for ${item.title}`} aria-expanded={openMenuId === item.id} onClick={() => setOpenMenuId(current => current === item.id ? null : item.id)}><MoreVertical size={17}/></button>
+              {openMenuId === item.id && <div className="ai-chat-history-menu" role="menu">
+                <button type="button" role="menuitem" onClick={() => togglePinned(item.id)}><Pin size={14}/>{pinnedIds.includes(item.id) ? 'Unpin' : 'Pin'}</button>
+                <button type="button" role="menuitem" onClick={() => void renameConversation(item)}><Pencil size={14}/>Rename</button>
+                <button type="button" role="menuitem" onClick={() => void shareConversation(item)}><Share2 size={14}/>Share</button>
+                <button type="button" role="menuitem" className="is-danger" onClick={() => void deleteConversation(item)}><Trash2 size={14}/>Delete</button>
+              </div>}
+            </div>
+          </div>)}
         </div>
       </aside>}
     </div>
