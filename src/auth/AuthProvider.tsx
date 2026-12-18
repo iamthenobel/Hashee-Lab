@@ -67,8 +67,8 @@ async function authRequest(path: string, init: RequestInit = {}) {
   if (init.body !== undefined) headers.set('content-type', 'application/json');
   const response = await fetch(authUrl + path, { ...init, credentials: 'include', headers });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.message || payload.error?.message || `Authentication request failed (HTTP ${response.status}).`);
-  return payload.data ?? payload;
+  if (!response.ok) throw new Error(payload?.message || payload?.error?.message || `Authentication request failed (HTTP ${response.status}).`);
+  return payload?.data ?? payload;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
