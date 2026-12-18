@@ -77,6 +77,14 @@ export async function createSavedConversation(token: string, userId: string, tit
   if (!rows[0]) throw new Error('The conversation could not be created.');
   return rows[0];
 }
+export async function deleteSavedConversation(token: string, conversationId: string): Promise<void> {
+  await dataRequest('chat_conversations', token, '?id=eq.' + encodeURIComponent(conversationId), { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+}
+export async function renameSavedConversation(token: string, conversationId: string, title: string): Promise<void> {
+  await dataRequest('chat_conversations', token, '?id=eq.' + encodeURIComponent(conversationId), {
+    method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ title: title.slice(0, 120) })
+  });
+}
 export async function appendSavedMessages(token: string, conversationId: string, userId: string, messages: Array<{ role: 'user' | 'assistant'; content: string }>): Promise<void> {
   if (!messages.length) return;
   await dataRequest('chat_messages', token, '', {
