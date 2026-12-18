@@ -128,9 +128,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      throw new Error(payload.message || payload.error?.message || `Session lookup failed (HTTP ${response.status}).`);
+      throw new Error(payload?.message || payload?.error?.message || `Session lookup failed (HTTP ${response.status}).`);
     }
-    const result = payload.data ?? payload;
+    const result = payload?.data ?? payload;
     const token = response.headers.get('set-auth-jwt')
       || result?.session?.access_token
       || result?.session?.token
