@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react';
 
 type AuthUser = { id: string; name: string; email: string; image?: string | null };
-type AuthSession = { access_token?: string; expires_at?: number };
+type AuthSession = { access_token?: string; token?: string; expires_at?: number };
 type AppConfig = { VITE_NEON_AUTH_URL?: string; VITE_NEON_DATA_API_URL?: string };
 type AuthContextValue = {
   user: AuthUser | null;
@@ -23,7 +23,7 @@ declare global {
 }
 
 function normalizeAuthUrl(value?: string): string {
-  return typeof value === 'string' ? value.trim().replace(/\/+$/, '') : '';
+  return typeof value === 'string' ? value.trim().replace(/\\/+$/, '') : '';
 }
 
 let authUrlPromise: Promise<string> | undefined;
@@ -67,7 +67,7 @@ async function authRequest(path: string, init: RequestInit = {}) {
   if (init.body !== undefined) headers.set('content-type', 'application/json');
   const response = await fetch(authUrl + path, { ...init, credentials: 'include', headers });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.message || payload.error?.message || 'Authentication request failed.');
+  if (!response.ok) throw new Error(payload.message || payload.error?.message || `Authentication request failed (HTTP ${response.status}).`);
   return payload.data ?? payload;
 }
 
@@ -120,10 +120,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const getAccessToken = useCallback(async () => {
-    const result = await authRequest('/token', { method: 'GET', headers: {} });
-    const token = result?.token || result?.access_token || session?.access_token;
-    if (!token) throw new Error('Your session token is unavailable. Please sign in again.');
-    return token as string;
+    const authUrl = await getAuthUrl();
+    const response = await fetch(authUrl + '/get-session', {
+      method: 'GET',
+      credentials: 'include',
+      headers: { accept: 'application/json' }
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(payload.message || payload.error?.message || `Session lookup failed (HTTP ${response.status}).`);
+    }
+    const result = payload.data ?? payload;
+    const token = response.headers.get('set-auth-jwt')
+      || result?.session?.access_token
+      || result?.session?.token
+      || session?.access_token
+      || session?.token;
+    if (token) return token as string;
+
+    const tokenResult = await authRequest('/token', { method: 'GET', headers: {} });
+    const fallbackToken = tokenResult?.token || tokenResult?.access_token;
+    if (!fallbackToken) throw new Error('The session is active, but Neon did not return a Data API JWT.');
+    return fallbackToken as string;
   }, [session]);
 
   const value = useMemo(() => ({ user, session, loading, signUp, signIn, signInWithGoogle, signOut, getAccessToken, refreshSession }), [user, session, loading, signUp, signIn, signInWithGoogle, signOut, getAccessToken, refreshSession]);
