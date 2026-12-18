@@ -773,3 +773,36 @@
  .ai-chat-history-toggle span{display:none}
  .ai-chat-history-panel.is-open{position:absolute;z-index:50;top:0;right:0;bottom:0;width:min(88vw,340px);height:100%;box-shadow:-18px 0 45px rgba(0,0,0,.28)}
 }
+
+
+/* Header sign-in action */
+.topbar-sign-in{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-height:34px;
+  padding:0 12px;
+  border:1px solid color-mix(in srgb,var(--accent) 42%,var(--line));
+  border-radius:7px;
+  background:color-mix(in srgb,var(--accent) 10%,var(--surface));
+  color:var(--accent);
+  font-size:11px;
+  font-weight:650;
+  line-height:1;
+  text-decoration:none;
+  white-space:nowrap;
+  transition:background .16s ease,border-color .16s ease,color .16s ease,transform .16s ease;
+}
+.topbar-sign-in:hover{
+  border-color:var(--accent);
+  background:color-mix(in srgb,var(--accent) 17%,var(--surface));
+  color:var(--text);
+  transform:translateY(-1px);
+}
+.topbar-sign-in:active{transform:translateY(0)}
+.topbar-sign-in:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:480px){
+  .topbar-sign-in{min-height:32px;padding:0 9px;gap:5px;font-size:10px}
+  .topbar-sign-in svg{width:14px;height:14px}
+}
