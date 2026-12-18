@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react';
 import { createAuthClient } from '@neon/auth';
 import { BetterAuthReactAdapter } from '@neon/auth/react/adapters';
+import { publicConfig } from '../lib/public-config';
 
 type AuthUser = { id: string; name: string; email: string; image?: string | null };
 type AuthSession = { token?: string; expiresAt?: Date };
@@ -17,12 +18,10 @@ type AuthContextValue = {
   refreshSession: () => Promise<AuthUser | null>;
 };
 
-const authUrl = (import.meta as ImportMeta & {
-  env: { VITE_NEON_AUTH_URL?: string };
-}).env.VITE_NEON_AUTH_URL;
+const authUrl = publicConfig.neonAuthUrl;
 
 if (!authUrl) {
-  throw new Error('Neon Auth is not configured. Set VITE_NEON_AUTH_URL in the production build environment.');
+  throw new Error('Neon Auth is not configured. Set VITE_NEON_AUTH_URL in the build environment or expose it through /runtime-config.js.');
 }
 
 const authClient = createAuthClient(authUrl, {
