@@ -1,7 +1,8 @@
-const env = (import.meta as ImportMeta & { env: Record<string, string | undefined> }).env;
-const dataApiUrl = (env.VITE_NEON_DATA_API_URL || '').replace(/\/$/, '');
+import { publicConfig } from './public-config';
+
+const dataApiUrl = publicConfig.neonDataApiUrl.replace(/\/$/, '');
 async function dataRequest<T>(table: string, token: string, query: string, init: RequestInit = {}): Promise<T> {
-  if (!dataApiUrl) throw new Error('Neon Data API is not configured. Set VITE_NEON_DATA_API_URL.');
+  if (!dataApiUrl) throw new Error('Neon Data API is not configured. Set VITE_NEON_DATA_API_URL in the build environment or expose it through /runtime-config.js.');
   const headers = new Headers(init.headers);
   headers.set('content-type', 'application/json');
   headers.set('authorization', 'Bearer ' + token);

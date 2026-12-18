@@ -7,6 +7,7 @@ export function AuthCallbackPage() {
   const { loading, getAccessToken, refreshSession } = useAuth();
   const navigate = useNavigate();
   const [message, setMessage] = useState('Completing Google sign-in…');
+  const [signedIn, setSignedIn] = useState(false);
 
   useEffect(() => {
     if (loading) return;
@@ -24,9 +25,17 @@ export function AuthCallbackPage() {
         const token = await getAccessToken();
 
         if (active) setMessage('Loading your profile…');
-        const profile = await getUserProfile(token);
-
-        if (active) navigate(profile ? '/ai-chat' : '/onboarding', { replace: true });
+        try {
+          const profile = await getUserProfile(token);
+          if (active) navigate(profile ? '/ai-chat' : '/onboarding', { replace: true });
+        } catch {
+          // Authentication has succeeded. A profile/data API outage must not
+          // be presented as a failed Google sign-in or discard the session.
+          if (active) {
+            setSignedIn(true);
+            setMessage('You are signed in, but your profile could not be loaded. You can continue to Hashee Lab and retry later.');
+          }
+        }
       } catch (error) {
         if (active) {
           setMessage(error instanceof Error ? error.message : 'Sign-in could not be completed.');
@@ -45,7 +54,7 @@ export function AuthCallbackPage() {
           <h1>{message}</h1>
           <p>Your Google account remains registered if this sign-in attempt fails.</p>
         </div>
-        <a className="auth-submit" href="/ai-chat">Return to Hashee Lab</a>
+        <a className="auth-submit" href={signedIn ? "/ai-chat" : "/login"}>{signedIn ? "Continue to Hashee Lab" : "Return to sign in"}</a>
       </div>
     </main>
   );
