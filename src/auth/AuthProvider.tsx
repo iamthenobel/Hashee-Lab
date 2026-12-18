@@ -37,12 +37,12 @@ async function getAuthUrl(): Promise<string> {
   if (!authUrlPromise) {
     authUrlPromise = (async () => {
       try {
-        const response = await fetch('/runtime-config.js', { cache: 'no-store' });
-        if (!response.ok) throw new Error(`Runtime config returned HTTP ${response.status}`);
-        const source = await response.text();
-        const match = source.match(/window\.__APP_CONFIG__\s*=\s*(\{[\s\S]*\})\s*;?/);
-        if (!match) throw new Error('Runtime config response could not be parsed.');
-        const config = JSON.parse(match[1]) as AppConfig;
+        const response = await fetch('/api/config', {
+          cache: 'no-store',
+          headers: { accept: 'application/json' }
+        });
+        if (!response.ok) throw new Error(`Configuration API returned HTTP ${response.status}`);
+        const config = await response.json() as AppConfig;
         window.__APP_CONFIG__ = { ...window.__APP_CONFIG__, ...config };
         const url = normalizeAuthUrl(config.VITE_NEON_AUTH_URL);
         if (!url) throw new Error('The server did not provide VITE_NEON_AUTH_URL.');
