@@ -28,6 +28,8 @@ if (!authUrl) {
 // factory also exposes getJWTToken(), which is required for Neon Data API RLS.
 const neonAuth = createInternalNeonAuth(authUrl, {
   adapter: BetterAuthReactAdapter({
+    // Credentials belong in Better Auth's fetchOptions, not the
+    // internal factory's SDK-header-only fetchOptions argument.
     fetchOptions: { credentials: 'include' }
   })
 });
@@ -109,34 +111,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const getAccessToken = useCallback(async () => {
-    // Managed Neon Auth returns the short-lived Data API JWT in the
-    // Set-Auth-Jwt response header from GET /get-session.
-    const response = await fetch(`${authUrl.replace(/\/$/, '')}/get-session`, {
-      method: 'GET',
-      credentials: 'include',
-      headers: { accept: 'application/json' },
-      cache: 'no-store'
-    });
-
-    const responseText = await response.text();
-    if (!response.ok) {
-      throw new Error(`Neon Auth get-session endpoint returned HTTP ${response.status}.`);
-    }
-
-    let payload: any = null;
-    try {
-      payload = responseText ? JSON.parse(responseText) : null;
-    } catch {
-      // The JWT is normally supplied in the response header.
-    }
-
-    const token = response.headers.get('set-auth-jwt')
-      || payload?.data?.session?.access_token
-      || payload?.session?.access_token
-      || payload?.data?.session?.token;
+    // Use Neon Auth's supported helper so token retrieval follows the
+    // same configured Better Auth client and session-cookie handling.
+    const token = await neonAuth.getJWTToken();
 
     if (typeof token !== 'string' || !token) {
-      throw new Error('Neon Auth get-session returned no JWT. Check the Set-Auth-Jwt response header and session.');
+      throw new Error('Neon Auth returned no Data API JWT. The session is not available to this browser.');
     }
 
     setSession(current => ({ ...current, token }));
