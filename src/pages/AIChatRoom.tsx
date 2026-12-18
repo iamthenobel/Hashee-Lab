@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bot, Check, Copy, FileDown, FileText, ImagePlus, Paperclip, Send, Share2, User, X, FlaskConical, Search, ChartNoAxesCombined, Scale, History, Plus } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { AIResponse } from '../components/AIResponse';
 import { useAuth } from '../auth/AuthProvider';
 import { appendSavedMessages, createSavedConversation, listSavedConversations, loadSavedMessages, type SavedConversation } from '../lib/neon-data';
@@ -41,13 +40,12 @@ const starters = [
 ];
 
 export function AIChatRoom() {
-  const { user, loading: authLoading, getAccessToken, signOut } = useAuth();
+  const { user, loading: authLoading, getAccessToken } = useAuth();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [savedConversations, setSavedConversations] = useState<SavedConversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [guestNoticeDismissed, setGuestNoticeDismissed] = useState(false);
   const activeConversationRef = useRef<string | null>(null);
   const persistedCountRef = useRef(0);
   const persistenceQueue = useRef<Promise<void>>(Promise.resolve());
