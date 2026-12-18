@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bot, Check, Copy, FileDown, FileText, ImagePlus, Paperclip, Send, Share2, User, X, FlaskConical, Search, ChartNoAxesCombined, Scale } from 'lucide-react';
+import { Bot, Check, Copy, FileDown, FileText, ImagePlus, Paperclip, Send, Share2, User, X, FlaskConical, Search, ChartNoAxesCombined, Scale, History, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { AIResponse } from '../components/AIResponse';
 import { useAuth } from '../auth/AuthProvider';
@@ -46,6 +46,7 @@ export function AIChatRoom() {
   const [savedConversations, setSavedConversations] = useState<SavedConversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [guestNoticeDismissed, setGuestNoticeDismissed] = useState(false);
   const activeConversationRef = useRef<string | null>(null);
   const persistedCountRef = useRef(0);
@@ -137,6 +138,12 @@ export function AIChatRoom() {
     const transcript = transcriptRef.current;
     if (transcript) transcript.scrollTo({ top: transcript.scrollHeight, behavior: 'smooth' });
   }, [messages, loading]);
+
+  useEffect(() => {
+    const toggleHistory = () => setHistoryOpen(value => !value);
+    window.addEventListener('hashee:toggle-chat-history', toggleHistory);
+    return () => window.removeEventListener('hashee:toggle-chat-history', toggleHistory);
+  }, []);
 
   useEffect(() => {
     const clearConversation = () => {
@@ -365,21 +372,11 @@ export function AIChatRoom() {
 
   return <section className="ai-chat-page" aria-label="Hashee Lab AI Chat Room">
     <div className="ai-chat-shell card">
-      {!authLoading && !user && !guestNoticeDismissed && <div className="ai-chat-account-notice">
-        <div><strong>Save your research conversations</strong><p>You are chatting as a guest. Your chat history is not saved. Create a free account to keep conversations across visits.</p></div>
-        <div className="ai-chat-account-actions"><Link to="/signup">Sign up</Link><Link to="/login">Log in</Link><button type="button" onClick={() => setGuestNoticeDismissed(true)}>Continue as guest</button></div>
-      </div>}
-      {user && <div className="ai-chat-account-notice is-signed-in">
-        <div><strong>Signed in as {user.name || user.email}</strong><p>Your conversations are saved to your account.</p></div>
-        <div className="ai-chat-account-actions"><Link to="/settings">Settings</Link><button type="button" onClick={() => void signOut()}>Sign out</button></div>
-      </div>}
-      {user && savedConversations.length > 0 && <div className="ai-chat-history-bar">
-        <label htmlFor="ai-chat-history">Saved chats</label>
-        <select id="ai-chat-history" value={activeConversationId || ''} onChange={event => void openSavedConversation(event.target.value)} disabled={historyLoading}>
-          <option value="">New conversation</option>{savedConversations.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
-        </select>
-        {historyLoading && <span>Loading…</span>}
-      </div>}
+      <div className="ai-chat-main">
+        <div className="ai-chat-toolbar">
+          <div><strong>{activeConversationId ? savedConversations.find(item => item.id === activeConversationId)?.title || 'Conversation' : 'New conversation'}</strong><span>{user ? 'Synced to your account' : 'Guest session'}</span></div>
+          <button type="button" className={historyOpen ? 'is-active' : ''} onClick={() => setHistoryOpen(value => !value)} aria-expanded={historyOpen} aria-controls="ai-chat-history-panel"><History size={16}/><span>History</span></button>
+        </div>
       <div className="ai-chat-transcript" ref={transcriptRef} aria-live="polite" aria-label="Conversation">
         {!messages.length && <div className="ai-chat-welcome">
           <div className="ai-chat-welcome-mark"><Bot size={27}/></div>
@@ -426,6 +423,16 @@ export function AIChatRoom() {
         </div>
       </form>
       <footer className="ai-chat-footnote">AI responses can contain errors. Verify important scientific claims and calculations.</footer>
+      </div>
+      {user && <aside id="ai-chat-history-panel" className={`ai-chat-history-panel ${historyOpen ? 'is-open' : ''}`} aria-label="Conversation history" aria-hidden={!historyOpen}>
+        <div className="ai-chat-history-heading"><div><strong>Chat history</strong><small>{savedConversations.length} saved conversations</small></div><button type="button" onClick={() => setHistoryOpen(false)} aria-label="Close chat history"><X size={17}/></button></div>
+        <button type="button" className="ai-chat-new-conversation" onClick={() => { void openSavedConversation(''); setHistoryOpen(false); }}><Plus size={16}/> New conversation</button>
+        <div className="ai-chat-history-list">
+          {historyLoading && <p className="ai-chat-history-empty">Loading conversations…</p>}
+          {!historyLoading && savedConversations.length === 0 && <p className="ai-chat-history-empty">Your saved conversations will appear here.</p>}
+          {savedConversations.map(item => <button type="button" key={item.id} className={`ai-chat-history-item ${activeConversationId === item.id ? 'is-active' : ''}`} onClick={() => { void openSavedConversation(item.id); setHistoryOpen(false); }}><span>{item.title}</span><small>{new Date(item.updated_at || item.created_at).toLocaleDateString()}</small></button>)}
+        </div>
+      </aside>}
     </div>
   </section>;
 }
