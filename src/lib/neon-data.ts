@@ -3,13 +3,36 @@ import { publicConfig } from './public-config';
 const dataApiUrl = publicConfig.neonDataApiUrl.replace(/\/$/, '');
 async function dataRequest<T>(table: string, token: string, query: string, init: RequestInit = {}): Promise<T> {
   if (!dataApiUrl) throw new Error('Neon Data API is not configured. Set VITE_NEON_DATA_API_URL in the build environment or expose it through /runtime-config.js.');
+  const method = (init.method || 'GET').toUpperCase();
   const headers = new Headers(init.headers);
   headers.set('content-type', 'application/json');
   headers.set('authorization', 'Bearer ' + token);
-  const response = await fetch(dataApiUrl + '/' + table + query, { ...init, headers });
+  const requestUrl = dataApiUrl + '/' + table + query;
+  const response = await fetch(requestUrl, { ...init, headers });
   if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    throw new Error(body.message || body.details || 'Database request failed (' + response.status + ').');
+    const responseBody = await response.text().catch(() => '');
+    let detail = '';
+    if (responseBody) {
+      try {
+        const body = JSON.parse(responseBody) as Record<string, unknown>;
+        detail = [body.message, body.details, body.hint, body.code]
+          .filter((value): value is string | number => typeof value === 'string' || typeof value === 'number')
+          .join(' · ');
+      } catch {
+        detail = responseBody.replace(/\s+/g, ' ').slice(0, 240);
+      }
+    }
+    let endpoint = '/' + table;
+    try {
+      endpoint = new URL(requestUrl).origin + '/' + table;
+    } catch {
+      // Keep the path-only endpoint when the configured URL is malformed.
+    }
+    throw new Error(
+      'Neon Data API request failed: ' + method + ' ' + endpoint +
+      ' · HTTP ' + response.status +
+      (detail ? ' · ' + detail : ' · No error details returned.')
+    );
   }
   const responseText = await response.text();
   if (!responseText) return undefined as T;
