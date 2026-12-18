@@ -109,10 +109,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const getAccessToken = useCallback(async () => {
-    // Use the JWT helper from createInternalNeonAuth. The public adapter
-    // returned by createAuthClient() does not expose this method.
-    const token = await neonAuth.getJWTToken();
-    if (!token) throw new Error('Neon Auth returned no Data API JWT. Please sign in again.');
+    // Request the JWT endpoint explicitly. Some @neon/auth 0.8.x adapter
+    // combinations proxy an unavailable getJWTToken method as an API route,
+    // which returns 404 instead of a JWT.
+    const response = await fetch(`${authUrl.replace(/\\/$/, '')}/token`, {
+      method: 'GET',
+      credentials: 'include',
+      headers: { accept: 'application/json' },
+      cache: 'no-store'
+    });
+
+    const responseText = await response.text();
+    if (!response.ok) {
+      throw new Error(`Neon Auth token endpoint returned HTTP ${response.status}.`);
+    }
+
+    let payload: any;
+    try {
+      payload = responseText ? JSON.parse(responseText) : null;
+    } catch {
+      payload = responseText;
+    }
+
+    const token = typeof payload === 'string'
+      ? payload
+      : payload?.token ?? payload?.access_token ?? payload?.jwt ?? payload?.data?.token;
+
+    if (typeof token !== 'string' || !token) {
+      throw new Error('Neon Auth returned no JWT from its /token endpoint.');
+    }
+
     setSession(current => ({ ...current, token }));
     return token;
   }, []);
