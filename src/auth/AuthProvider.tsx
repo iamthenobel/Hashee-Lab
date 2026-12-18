@@ -106,11 +106,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const getAccessToken = useCallback(async () => {
-    const response = await authClient.getSession();
-    const result = unwrapAuthResult<{ session?: { token?: string } }>(response);
-    const token = result?.session?.token;
-    if (!token) throw new Error('Neon Auth returned no access token. Please sign in again.');
-    setSession({ token });
+    // Neon Data API requires the signed JWT, not the opaque browser session
+    // cookie token. The SDK obtains/refreshes that JWT through getJWTToken().
+    const client = authClient as typeof authClient & {
+      getJWTToken?: () => Promise<string | null | undefined>;
+    };
+    if (typeof client.getJWTToken !== 'function') {
+      throw new Error('This Neon Auth client cannot provide a Data API JWT. Update the @neon/auth client before querying profile or chat data.');
+    }
+    const token = await client.getJWTToken();
+    if (!token) throw new Error('Neon Auth returned no Data API JWT. Please sign in again.');
+    setSession(current => ({ ...current, token }));
     return token;
   }, []);
 
