@@ -23,7 +23,7 @@ declare global {
 }
 
 function normalizeAuthUrl(value?: string): string {
-  return typeof value === 'string' ? value.trim().replace(/\\/+$/, '') : '';
+  return typeof value === 'string' ? value.trim().replace(/\/+$/, '') : '';
 }
 
 let authUrlPromise: Promise<string> | undefined;
