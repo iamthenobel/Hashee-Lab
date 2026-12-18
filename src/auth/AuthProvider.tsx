@@ -62,7 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       setUser(nextUser);
       setSession(result?.session ? {
-        token: result.session.token,
+        token: result.session.access_token || result.session.token,
         expiresAt: result.session.expiresAt
       } : null);
       return nextUser;
@@ -109,10 +109,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const getAccessToken = useCallback(async () => {
-    // Request the JWT endpoint explicitly. Some @neon/auth 0.8.x adapter
-    // combinations proxy an unavailable getJWTToken method as an API route,
-    // which returns 404 instead of a JWT.
-    const response = await fetch(`${authUrl.replace(/\/$/, '')}/token`, {
+    // Managed Neon Auth returns the short-lived Data API JWT in the
+    // Set-Auth-Jwt response header from GET /get-session.
+    const response = await fetch(`${authUrl.replace(/\/$/, '')}/get-session`, {
       method: 'GET',
       credentials: 'include',
       headers: { accept: 'application/json' },
@@ -121,22 +120,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const responseText = await response.text();
     if (!response.ok) {
-      throw new Error(`Neon Auth token endpoint returned HTTP ${response.status}.`);
+      throw new Error(`Neon Auth get-session endpoint returned HTTP ${response.status}.`);
     }
 
-    let payload: any;
+    let payload: any = null;
     try {
       payload = responseText ? JSON.parse(responseText) : null;
     } catch {
-      payload = responseText;
+      // The JWT is normally supplied in the response header.
     }
 
-    const token = typeof payload === 'string'
-      ? payload
-      : payload?.token ?? payload?.access_token ?? payload?.jwt ?? payload?.data?.token;
+    const token = response.headers.get('set-auth-jwt')
+      || payload?.data?.session?.access_token
+      || payload?.session?.access_token
+      || payload?.data?.session?.token;
 
     if (typeof token !== 'string' || !token) {
-      throw new Error('Neon Auth returned no JWT from its /token endpoint.');
+      throw new Error('Neon Auth get-session returned no JWT. Check the Set-Auth-Jwt response header and session.');
     }
 
     setSession(current => ({ ...current, token }));
