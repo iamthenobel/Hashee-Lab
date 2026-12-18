@@ -93,6 +93,15 @@ function setCached(key: string, value: unknown) {
   cache.set(key, { expires: Date.now() + cacheTtl, value });
 }
 
+// Public client configuration only. Never include private API keys or secrets here.
+app.get('/api/config', (_req, res) => {
+  res.set('Cache-Control', 'no-store').json({
+    VITE_NEON_AUTH_URL: process.env.VITE_NEON_AUTH_URL ?? '',
+    VITE_NEON_DATA_API_URL: process.env.VITE_NEON_DATA_API_URL ?? ''
+  });
+});
+
+// Retained for compatibility with the initial HTML runtime-config script.
 app.get('/runtime-config.js', (_req, res) => {
   res.type('application/javascript').set('Cache-Control', 'no-store').send(
     'window.__APP_CONFIG__ = ' + JSON.stringify({
