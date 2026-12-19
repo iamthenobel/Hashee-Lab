@@ -22,15 +22,19 @@ const root = path.resolve(__dirname, '../..');
 const isProduction = process.env.NODE_ENV === 'production' || process.argv.includes('--production');
 
 async function loadEnvironmentFile() {
-  let contents: string;
-  try { contents = await fs.readFile(path.join(root, '.env'), 'utf8'); } catch { return; }
-  for (const line of contents.split(/\r?\n/)) {
-    const match = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
-    if (!match || process.env[match[1]] !== undefined) continue;
-    let value = match[2].trim();
-    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
-    else value = value.replace(/\s+#.*$/, '').trim();
-    process.env[match[1]] = value;
+  // Neon CLI defaults to .env.local when .env does not exist. Keep .env
+  // precedence when both are present, while supporting the CLI default.
+  for (const file of ['.env.local', '.env']) {
+    let contents: string;
+    try { contents = await fs.readFile(path.join(root, file), 'utf8'); } catch { continue; }
+    for (const line of contents.split(/\r?\n/)) {
+      const match = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+      if (!match || process.env[match[1]] !== undefined) continue;
+      let value = match[2].trim();
+      if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
+      else value = value.replace(/\s+#.*$/, '').trim();
+      process.env[match[1]] = value;
+    }
   }
 }
 
@@ -281,10 +285,25 @@ app.get('/api/health/ready', async (_req, res) => {
   }
   neonProbeLatencyMs = Date.now() - neonProbeStartedAt;
 
-  const ready = neonStatus === 'ok';
+  let functionStatus: 'ok' | 'unavailable' | 'not_configured' = 'not_configured';
+  const functionHealthUrl = process.env.NEON_FUNCTIONS_HEALTH_URL;
+  if (functionHealthUrl) {
+    try {
+      const response = await fetch(functionHealthUrl.replace(/\/+$/, '') + '/health', {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(3000)
+      });
+      const payload = response.ok ? await response.json().catch(() => null) as { status?: string } | null : null;
+      functionStatus = payload?.status === 'ok' ? 'ok' : 'unavailable';
+    } catch {
+      functionStatus = 'unavailable';
+    }
+  }
+
+  const ready = neonStatus === 'ok' && functionStatus !== 'unavailable';
   return res.status(ready ? 200 : 503).json({
     status: ready ? 'ok' : 'not_ready',
-    checks: { configuration: 'ok', neonDataApi: neonStatus }
+    checks: { configuration: 'ok', neonDataApi: neonStatus, neonFunctions: functionStatus }
   });
 });
 

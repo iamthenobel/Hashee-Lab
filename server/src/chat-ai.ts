@@ -35,6 +35,14 @@ export async function chatWithAssistant(messages: ChatMessage[], images: ChatIma
 
   const openAiKey = process.env.AI_OPENAI_API_KEY ?? process.env.OPENAI_API_KEY;
   const providers = [
+    !images.length && process.env.NEON_AI_GATEWAY_BASE_URL && process.env.NEON_AI_GATEWAY_TOKEN ? {
+      name: 'Neon AI Gateway',
+      endpoint: `${process.env.NEON_AI_GATEWAY_BASE_URL.replace(/\/$/, '')}/v1/chat/completions`,
+      key: process.env.NEON_AI_GATEWAY_TOKEN,
+      model: process.env.AI_NEON_GATEWAY_MODEL ?? 'gpt-5.4-mini',
+      visionModel: process.env.AI_NEON_GATEWAY_MODEL ?? 'gpt-5.4-mini',
+      kind: 'openai' as const
+    } : null,
     process.env.BUILT_IN_FORGE_API_KEY && process.env.BUILT_IN_FORGE_API_URL ? { name: 'Manus built-in LLM', endpoint: `${process.env.BUILT_IN_FORGE_API_URL.replace(/\/$/, '')}/v1/chat/completions`, key: process.env.BUILT_IN_FORGE_API_KEY, model: process.env.AI_BUILTIN_MODEL ?? 'gpt-4o-mini', visionModel: process.env.AI_BUILTIN_VISION_MODEL ?? 'gpt-4o-mini', kind: 'openai' as const } : null,
     openAiKey ? { name: 'OpenAI', endpoint: `${process.env.AI_OPENAI_BASE_URL ?? 'https://api.openai.com/v1'}/chat/completions`, key: openAiKey, model: process.env.AI_OPENAI_MODEL ?? 'gpt-4o-mini', visionModel: process.env.AI_OPENAI_VISION_MODEL ?? 'gpt-4.1-mini', kind: 'openai' as const } : null,
     process.env.AI_GROQ_API_KEY ? { name: 'Groq', endpoint: `${process.env.AI_GROQ_BASE_URL ?? 'https://api.groq.com/openai/v1'}/chat/completions`, key: process.env.AI_GROQ_API_KEY, model: process.env.AI_GROQ_MODEL ?? 'llama-3.3-70b-versatile', visionModel: process.env.AI_GROQ_VISION_MODEL ?? 'qwen/qwen3.8-27b', kind: 'openai' as const } : null,

@@ -18,8 +18,8 @@
   "previews": {
     "vars": {
       "BACKEND_ORIGIN": "https://hashee-lab-staging.onrender.com",
-      "VITE_NEON_AUTH_URL": "https://REPLACE-WITH-STAGING-NEON-AUTH-ENDPOINT.invalid",
-      "VITE_NEON_DATA_API_URL": "https://REPLACE-WITH-STAGING-NEON-DATA-API-ENDPOINT.invalid"
+      "VITE_NEON_AUTH_URL": "https://ep-dawn-mode-bnmz55gx.neonauth.c-10.us-east-2.aws.neon.tech/neondb/auth",
+      "VITE_NEON_DATA_API_URL": "https://ep-dawn-mode-bnmz55gx.apirest.c-10.us-east-2.aws.neon.tech/neondb/rest/v1"
     }
   },
   "observability": {
