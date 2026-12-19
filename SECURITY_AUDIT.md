@@ -7,7 +7,7 @@
 
 ## Executive summary
 
-No confirmed critical vulnerability was identified during this source-level review. The original implementation exposed expensive AI operations without an application authentication gate and used process-local rate-limit counters. This created material abuse and cost-exhaustion risk, especially when the backend runs multiple instances. Request-origin checks, strict JSON parsing, request schema allowlists, document signature checks, bounded HTTP timeouts and edge security headers have now been added.
+No confirmed critical vulnerability was identified during this source-level review. The original implementation exposed expensive AI operations without an application authentication gate and used process-local rate-limit counters. This created material abuse and cost-exhaustion risk, especially when the backend runs multiple instances. Server-side Ed25519 Neon JWT verification is now enforced on cost-bearing AI routes, and the client attaches its short-lived Neon access token. Request-origin checks, strict JSON parsing, request schema allowlists, document signature checks, bounded HTTP timeouts and edge security headers have also been added.
 
 The application is **not yet security-certified or cleared for an unrestricted public launch**. The distributed limiter requires Upstash Redis configuration, AI endpoints still do not verify a user JWT, Cloudflare WAF/bot rules have not been deployed through the Cloudflare dashboard, and runtime adversarial testing has not been performed.
 
@@ -26,7 +26,7 @@ Severity reflects the observed source/configuration risk and not a completed exp
 
 | ID | Severity | Finding | Status |
 |---|---|---|---|
-| HL-01 | High | AI and document-generation endpoints have no server-side Neon JWT authentication/authorization check. Anonymous callers can reach cost-bearing routes. | Open |
+| HL-01 | High | AI and document-generation endpoints originally lacked server-side Neon JWT authentication/authorization. | Implemented in code; live JWKS/token integration test pending |
 | HL-02 | High | Rate limiting is distributed only when Upstash Redis REST URL/token are configured. Without them, the compatibility fallback remains process-local and can be bypassed across instances. | Code added; deployment configuration pending |
 | HL-03 | Medium | Origin checks reduce browser-based cross-site request abuse but are not authentication; direct server-to-server calls can omit or forge Origin. | Mitigated, not closed |
 | HL-04 | Medium | Cloudflare Worker previously lacked a frontend CSP and complete security headers. | Fixed in Worker source; deployment verification pending |
@@ -38,7 +38,7 @@ Severity reflects the observed source/configuration risk and not a completed exp
 
 ### OWASP mapping
 
-- **A01 Broken Access Control / API1 BOLA:** Neon RLS policies restrict user-owned rows by `auth.uid() = user_id`; chat messages also require ownership of their parent conversation. The Express AI endpoints themselves do not yet require a verified user identity (HL-01).
+- **A01 Broken Access Control / API1 BOLA:** Neon RLS policies restrict user-owned rows by `auth.uid() = user_id`; chat messages also require ownership of their parent conversation. The Express AI endpoints now require a verified Neon JWT and use its `sub` identity; runtime integration verification remains pending (HL-01).
 - **A02 Cryptographic Failures:** No private provider key was found in the reviewed runtime configuration files. `.env` is ignored and `.env.example` contains public endpoints and empty secret placeholders. Git history and hosted secret stores were not exhaustively inspected.
 - **A03 Injection:** SQL is not constructed in the Express routes reviewed; browser database access is through Neon Data API. Strict request key/type checks were added. No SQL injection exploit test was run.
 - **A04 Insecure Design:** Anonymous cost-bearing AI routes and lack of a global distributed limiter are the primary design risks (HL-01/02).
@@ -55,8 +55,8 @@ Severity reflects the observed source/configuration risk and not a completed exp
 - **API2 Broken Authentication:** API-side JWT verification is missing for AI endpoints.
 - **API3 Broken Object Property Level Authorization:** Profile/settings/chat ownership is protected by RLS; strict body-key allowlists now reject unexpected fields on selected API routes.
 - **API4 Unrestricted Resource Consumption:** Request size limits, route rate limits and HTTP timeouts are present; shared rate-limit storage must be configured for distributed enforcement.
-- **API5 Broken Function Level Authorization:** No privileged administrative API route was identified in the inspected Express route set. AI endpoint access control remains open.
-- **API6 Unrestricted Access to Sensitive Business Flows:** AI/document/image generation remains callable without a verified user identity.
+- **API5 Broken Function Level Authorization:** No privileged administrative API route was identified in the inspected Express route set. AI endpoint access control is implemented but needs runtime integration testing.
+- **API6 Unrestricted Access to Sensitive Business Flows:** AI/document/image generation now requires a verified Neon JWT.
 - **API7 SSRF:** No user-controlled URL fetch route was identified; upstream URLs are environment-controlled.
 - **API8 Security Misconfiguration:** Edge headers, CSP and origin validation added; Cloudflare WAF rules remain pending.
 - **API9 Improper Inventory Management:** API routes are concentrated in `server/src/index.ts`; route inventory is documented in source review. No separate versioned public API inventory was found.
