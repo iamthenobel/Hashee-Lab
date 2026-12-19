@@ -1287,6 +1287,7 @@ button,input,select,textarea { accent-color:var(--accent); }
 
 
 /* Audit remediation: category navigation links meet readable contrast on dark surfaces. */
+li[data-categories] > a,
 .learning-page li[data-categories] > a,
 .learning-page .learning-category,
 .learning-page .learning-read-link,
