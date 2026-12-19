@@ -2,16 +2,17 @@ interface Env {
   ASSETS: {
     fetch(request: Request): Promise<Response>;
   };
+  BACKEND_ORIGIN: string;
+  VITE_NEON_AUTH_URL: string;
+  VITE_NEON_DATA_API_URL: string;
 }
 
-const BACKEND_ORIGIN = "https://hashee-lab.onrender.com";
-
-const PUBLIC_CONFIG = {
-  VITE_NEON_AUTH_URL:
-    "https://ep-young-block-bf7rc35d.neonauth.c-5.us-west-2.aws.neon.tech/neondb/auth",
-  VITE_NEON_DATA_API_URL:
-    "https://ep-young-block-bf7rc35d.apirest.c-5.us-west-2.aws.neon.tech/neondb/rest/v1",
-};
+function publicConfig(env: Env) {
+  return {
+    VITE_NEON_AUTH_URL: env.VITE_NEON_AUTH_URL,
+    VITE_NEON_DATA_API_URL: env.VITE_NEON_DATA_API_URL,
+  };
+}
 
 function withSecurityHeaders(response: Response): Response {
   const headers = new Headers(response.headers);
@@ -34,7 +35,7 @@ export default {
 
     if (url.pathname === "/runtime-config.js") {
       return new Response(
-        `window.__APP_CONFIG__ = ${JSON.stringify(PUBLIC_CONFIG)};`,
+        `window.__APP_CONFIG__ = ${JSON.stringify(publicConfig(env))};`,
         {
           headers: {
             "Content-Type": "application/javascript; charset=utf-8",
@@ -46,10 +47,44 @@ export default {
     }
 
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
-      const upstream = new URL(url.pathname + url.search, BACKEND_ORIGIN);
-      const upstreamRequest = new Request(upstream.toString(), request);
-      const response = await fetch(upstreamRequest);
-      return withSecurityHeaders(response);
+      const upstream = new URL(url.pathname + url.search, env.BACKEND_ORIGIN);
+      const requestId = request.headers.get("cf-ray") ?? crypto.randomUUID();
+      const original = new Request(upstream.toString(), request);
+      const headers = new Headers(original.headers);
+      headers.set("X-Request-ID", requestId);
+      const upstreamRequest = new Request(original, { headers });
+      try {
+        const response = await fetch(upstreamRequest, {
+          signal: AbortSignal.timeout(30_000),
+        });
+        const secured = withSecurityHeaders(response);
+        const responseHeaders = new Headers(secured.headers);
+        responseHeaders.set("X-Request-ID", requestId);
+        return new Response(secured.body, {
+          status: secured.status,
+          statusText: secured.statusText,
+          headers: responseHeaders,
+        });
+      } catch (error) {
+        console.error(JSON.stringify({
+          level: "error",
+          event: "backend_proxy_failure",
+          requestId,
+          path: url.pathname,
+          message: error instanceof Error ? error.message : "Unknown upstream error",
+        }));
+        return withSecurityHeaders(new Response(
+          JSON.stringify({ message: "The API service is temporarily unavailable.", requestId }),
+          {
+            status: 504,
+            headers: {
+              "Content-Type": "application/json; charset=utf-8",
+              "Cache-Control": "no-store",
+              "X-Request-ID": requestId,
+            },
+          },
+        ));
+      }
     }
 
     return withSecurityHeaders(await env.ASSETS.fetch(request));
