@@ -38,16 +38,10 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/runtime-config.js") {
-      return new Response(
+      return withSecurityHeaders(new Response(
         `window.__APP_CONFIG__ = ${JSON.stringify(PUBLIC_CONFIG)};`,
-        {
-          headers: {
-            "Content-Type": "application/javascript; charset=utf-8",
-            "Cache-Control": "no-store",
-            "X-Content-Type-Options": "nosniff",
-          },
-        },
-      );
+        { headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-store" } },
+      ));
     }
 
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
