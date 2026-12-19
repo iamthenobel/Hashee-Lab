@@ -1175,3 +1175,5 @@ button,input,select,textarea { accent-color:var(--accent); }
 }
 @media(max-width:480px) { .metric-grid { gap:8px; } .metric-card { min-height:98px; padding:13px; } .metric-value { font-size:23px; } .card-pad,.quick-panel { padding:16px; } .periodic-preview { grid-template-columns:repeat(6,minmax(0,1fr)); } .btn { min-height:42px; } .topbar-sign-in { min-height:36px; } .settings-choice-group { flex-direction:row; flex-wrap:wrap; } }
 @media(prefers-reduced-motion:reduce) { .sidebar,.nav-item,.btn,.quick-link { transition:none!important; } }
+
+:root[data-theme='light'] .btn-primary { color: #fff; }
