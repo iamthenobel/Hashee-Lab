@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SEO_SITE_URL, SEO_PAGES } from './seo-pages.mjs';
+import { PUBLIC_APP_ROUTES } from './app-routes.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
@@ -31,10 +32,43 @@ for (const page of SEO_PAGES) {
 }
 const urls = [
   { loc: SEO_SITE_URL + '/', changefreq: 'weekly', priority: '1.0' },
-  ...SEO_PAGES.map((page) => ({ loc: `${SEO_SITE_URL}/tools/${page.slug}/`, changefreq: 'monthly', priority: '0.8' }))
+  ...SEO_PAGES.map((page) => ({ loc: `${SEO_SITE_URL}/tools/${page.slug}/`, changefreq: 'monthly', priority: '0.8' })),
+  ...PUBLIC_APP_ROUTES.map((route) => ({ loc: `${SEO_SITE_URL}${route.path}`, changefreq: 'monthly', priority: '0.6' }))
 ];
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((url) => `  <url><loc>${url.loc}</loc><changefreq>${url.changefreq}</changefreq><priority>${url.priority}</priority></url>`).join('\n')}\n</urlset>\n`;
 await writeFile(path.join(dist, 'sitemap.xml'), sitemap, 'utf8');
+
+
+for (const route of PUBLIC_APP_ROUTES) {
+  const canonical = `${SEO_SITE_URL}${route.path}`;
+  const structured = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: route.title,
+    description: route.description,
+    url: canonical,
+    isPartOf: { '@type': 'WebSite', name: 'Hashee Lab', url: SEO_SITE_URL }
+  }).replace(/</g, '\\u003c');
+  const related = route.guide
+    ? `<p class="route-guide"><a href="${esc(route.guide)}">Read the related chemistry guide</a></p>`
+    : '';
+  const routeMain = `<main id="main-content" class="seo-home-fallback"><p class="eyebrow">HASHEE LAB · CHEMISTRY WORKSPACE</p><h1>${esc(route.heading)}</h1><p>${esc(route.intro)}</p>${related}<p><a href="/">Return to Hashee Lab home</a></p></main>`;
+  const routeHtml = appShell
+    .replace(/<title>.*?<\\/title>/i, `<title>${esc(route.title)}</title>`)
+    .replace(/<meta name="description" content="[^"]*"/i, `<meta name="description" content="${esc(route.description)}"`)
+    .replace(/<meta name="robots" content="[^"]*"/i, '<meta name="robots" content="index,follow,max-image-preview:large"')
+    .replace(/<link rel="canonical" href="[^"]*"/i, `<link rel="canonical" href="${canonical}"`)
+    .replace(/<meta property="og:title" content="[^"]*"/i, `<meta property="og:title" content="${esc(route.title)}"`)
+    .replace(/<meta property="og:description" content="[^"]*"/i, `<meta property="og:description" content="${esc(route.description)}"`)
+    .replace(/<meta property="og:url" content="[^"]*"/i, `<meta property="og:url" content="${canonical}"`)
+    .replace(/<meta name="twitter:title" content="[^"]*"/i, `<meta name="twitter:title" content="${esc(route.title)}"`)
+    .replace(/<meta name="twitter:description" content="[^"]*"/i, `<meta name="twitter:description" content="${esc(route.description)}"`)
+    .replace(/<main id="main-content" class="seo-home-fallback">[\\s\\S]*?<\\/main>/i, routeMain)
+    .replace('</head>', `<script type="application/ld+json">${structured}</script></head>`);
+  const file = path.join(dist, `${route.path.slice(1)}.html`);
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, routeHtml, 'utf8');
+}
 
 const privateRoutes = [
   { path: '/login', title: 'Sign In | Hashee Lab', description: 'Sign in to your Hashee Lab account.' },
@@ -62,4 +96,4 @@ for (const route of privateRoutes) {
   await writeFile(file, privateHtml, 'utf8');
 }
 
-console.log(`Generated ${SEO_PAGES.length} prerendered SEO pages, ${privateRoutes.length} noindex route shells, and sitemap.xml`);
+console.log(`Generated ${SEO_PAGES.length} SEO landing pages, ${PUBLIC_APP_ROUTES.length} public app route shells, ${privateRoutes.length} noindex route shells, and sitemap.xml`);
