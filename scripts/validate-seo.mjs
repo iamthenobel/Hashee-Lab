@@ -52,7 +52,7 @@ for (const page of SEO_PAGES) {
 
 
 for (const route of ['/login', '/signup', '/onboarding', '/auth/callback', '/profile', '/settings', '/ai-chat']) {
-  const file = path.join(dist, route.slice(1), 'index.html');
+  const file = path.join(dist, `${route.slice(1)}.html`);
   try {
     const html = await readFile(file, 'utf8');
     check(/<meta name="robots" content="noindex,nofollow"/i.test(html), `${route}: initial HTML must carry noindex`);
