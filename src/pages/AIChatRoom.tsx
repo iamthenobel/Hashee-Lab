@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bot, Check, Copy, FileDown, FileText, ImagePlus, Paperclip, Send, Share2, User, X, FlaskConical, Search, ChartNoAxesCombined, Scale, History, Plus, MoreVertical, Pin, Trash2, Pencil } from 'lucide-react';
+import { Bot, Check, Copy, FileDown, FileText, ImagePlus, Paperclip, Send, Share2, User, X, FlaskConical, Search, ChartNoAxesCombined, Scale, History, Plus, MoreVertical, Pin, Trash2, Pencil, AlertTriangle } from 'lucide-react';
 import { AIResponse } from '../components/AIResponse';
 import { useAuth } from '../auth/AuthProvider';
 import { appendSavedMessages, createSavedConversation, deleteSavedConversation, listSavedConversations, loadSavedMessages, renameSavedConversation, type SavedConversation } from '../lib/neon-data';
@@ -48,6 +48,9 @@ export function AIChatRoom() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [menuPosition, setMenuPosition] = useState<{ top: number; right: number } | null>(null);
+  const [historyDialog, setHistoryDialog] = useState<{ type: 'delete' | 'rename'; item: SavedConversation } | null>(null);
+  const [dialogValue, setDialogValue] = useState('');
+  const [dialogBusy, setDialogBusy] = useState(false);
   const [pinnedIds, setPinnedIds] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('hashee.pinnedChats') || '[]'); } catch { return []; } });
   const activeConversationRef = useRef<string | null>(null);
   const persistedCountRef = useRef(0);
@@ -200,7 +203,8 @@ export function AIChatRoom() {
   };
 
   const deleteConversation = async (item: SavedConversation) => {
-    if (!user || !window.confirm(`Delete “${item.title}”? This cannot be undone.`)) return;
+    if (!user) return;
+    setDialogBusy(true);
     try {
       const token = await getAccessToken();
       await deleteSavedConversation(token, item.id);
@@ -211,19 +215,20 @@ export function AIChatRoom() {
       }
       setFeedback('Conversation deleted.');
     } catch (e) { setFeedback(e instanceof Error ? e.message : 'Could not delete this conversation.'); }
-    finally { setOpenMenuId(null); }
+    finally { setOpenMenuId(null); setHistoryDialog(null); setDialogBusy(false); }
   };
 
-  const renameConversation = async (item: SavedConversation) => {
-    const title = window.prompt('Rename conversation', item.title)?.trim();
-    if (!title || title === item.title) { setOpenMenuId(null); return; }
+  const renameConversation = async (item: SavedConversation, requestedTitle: string) => {
+    const title = requestedTitle.trim();
+    if (!title || title === item.title) { setOpenMenuId(null); setHistoryDialog(null); return; }
+    setDialogBusy(true);
     try {
       const token = await getAccessToken();
       await renameSavedConversation(token, item.id, title);
       setSavedConversations(current => current.map(row => row.id === item.id ? { ...row, title } : row));
       setFeedback('Conversation renamed.');
     } catch (e) { setFeedback(e instanceof Error ? e.message : 'Could not rename this conversation.'); }
-    finally { setOpenMenuId(null); }
+    finally { setOpenMenuId(null); setHistoryDialog(null); setDialogBusy(false); }
   };
 
   const shareConversation = async (item: SavedConversation) => {
@@ -485,14 +490,26 @@ export function AIChatRoom() {
             <div className="ai-chat-history-menu-wrap"><button type="button" className="ai-chat-history-menu-trigger" aria-label={`Options for ${item.title}`} aria-expanded={openMenuId === item.id} onClick={(event) => { if (openMenuId === item.id) { setOpenMenuId(null); setMenuPosition(null); } else { const rect = event.currentTarget.getBoundingClientRect(); const menuTop = Math.max(76, Math.min(rect.bottom + 5, window.innerHeight - 170)); setMenuPosition({ top: menuTop, right: Math.max(8, window.innerWidth - rect.right) }); setOpenMenuId(item.id); } }}><MoreVertical size={17}/></button>
               {openMenuId === item.id && <div className="ai-chat-history-menu" role="menu" style={menuPosition ? { top: menuPosition.top, right: menuPosition.right } : undefined}>
                 <button type="button" role="menuitem" onClick={() => togglePinned(item.id)}><Pin size={14}/>{pinnedIds.includes(item.id) ? 'Unpin' : 'Pin'}</button>
-                <button type="button" role="menuitem" onClick={() => void renameConversation(item)}><Pencil size={14}/>Rename</button>
+                <button type="button" role="menuitem" onClick={() => { setDialogValue(item.title); setHistoryDialog({ type: 'rename', item }); setOpenMenuId(null); }}><Pencil size={14}/>Rename</button>
                 <button type="button" role="menuitem" onClick={() => void shareConversation(item)}><Share2 size={14}/>Share</button>
-                <button type="button" role="menuitem" className="is-danger" onClick={() => void deleteConversation(item)}><Trash2 size={14}/>Delete</button>
+                <button type="button" role="menuitem" className="is-danger" onClick={() => { setHistoryDialog({ type: 'delete', item }); setOpenMenuId(null); }}><Trash2 size={14}/>Delete</button>
               </div>}
             </div>
           </div>)}
         </div>
       </aside>}
+      {historyDialog && <div className="app-dialog-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !dialogBusy) setHistoryDialog(null); }}>
+        <section className="app-dialog" role="dialog" aria-modal="true" aria-labelledby="history-dialog-title" aria-describedby="history-dialog-description">
+          <div className={`app-dialog-icon ${historyDialog.type === 'delete' ? 'is-danger' : ''}`}>{historyDialog.type === 'delete' ? <AlertTriangle size={21}/> : <Pencil size={20}/>}</div>
+          <h2 id="history-dialog-title">{historyDialog.type === 'delete' ? 'Delete conversation?' : 'Rename conversation'}</h2>
+          <p id="history-dialog-description">{historyDialog.type === 'delete' ? `“${historyDialog.item.title}” will be permanently deleted. This action cannot be undone.` : 'Enter a new name for this conversation.'}</p>
+          {historyDialog.type === 'rename' && <input className="app-dialog-input" autoFocus value={dialogValue} onChange={event => setDialogValue(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && dialogValue.trim() && !dialogBusy) void renameConversation(historyDialog.item, dialogValue); }} maxLength={120} aria-label="Conversation name"/>}
+          <div className="app-dialog-actions">
+            <button type="button" className="app-dialog-cancel" disabled={dialogBusy} onClick={() => setHistoryDialog(null)}>Cancel</button>
+            <button type="button" className={`app-dialog-confirm ${historyDialog.type === 'delete' ? 'is-danger' : ''}`} disabled={dialogBusy || (historyDialog.type === 'rename' && !dialogValue.trim())} onClick={() => historyDialog.type === 'delete' ? void deleteConversation(historyDialog.item) : void renameConversation(historyDialog.item, dialogValue)}>{dialogBusy ? 'Please wait…' : historyDialog.type === 'delete' ? 'Delete' : 'Save changes'}</button>
+          </div>
+        </section>
+      </div>}
     </div>
   </section>;
 }
