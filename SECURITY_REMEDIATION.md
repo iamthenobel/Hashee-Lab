@@ -2,15 +2,17 @@
 
 ## Completed in the security branch
 
+CI run `50476370592` on commit `4daebcc07ef888f20be226d6c9fecb6defade597` passed: production dependency audit (no known vulnerabilities), TypeScript type-check, all 16 test files / 86 tests, and Vite production build. This verifies the tested code state; the final audit-document update does not change application code.
+
 | Area | Change | Verification |
 |---|---|---|
-| API authentication | Added server-side Ed25519 Neon JWT verification using the Neon Auth JWKS, checking issuer, expiry, not-before, subject UUID and authenticated role. Frontend AI API calls now attach the short-lived bearer token. | Cryptographic unit tests added; live Neon issuer/JWKS integration test pending. |
-| API request origins | Added exact allowlist checks and cross-site Fetch Metadata rejection. | Regression tests added; CI pending. |
+| API authentication | Added server-side Ed25519 Neon JWT verification using the Neon Auth JWKS, checking issuer, expiry, not-before, subject UUID and authenticated role. Frontend AI API calls now attach the short-lived bearer token. | Cryptographic unit tests passed in CI; live Neon issuer/JWKS integration test pending. |
+| API request origins | Added exact allowlist checks and cross-site Fetch Metadata rejection. | Regression tests passed in CI. |
 | Request parsing | JSON parser now uses strict mode and an 11 MB limit. | Source reviewed. |
 | Schema validation | Rejects unknown keys and malformed nested objects on AI/chat/reaction/spectroscopy/document endpoints. | Regression coverage for common schema helpers added. |
 | Rate limiting | Added atomic Upstash Redis REST limiter with hashed client keys, retry-after response and fail-closed behavior when a configured store is unavailable in production. | Code reviewed; live Redis configuration and multi-instance test pending. |
 | HTTP timeouts | Added header, request, socket and keep-alive timeout limits. | Source reviewed. |
-| Upload handling | Rejects unsafe names, mismatched PDF/DOCX signatures and malformed/out-of-bounds DOCX archive entries; retains existing file-size and extraction-output caps. | Existing extraction tests plus new checks require CI execution. |
+| Upload handling | Rejects unsafe names, mismatched PDF/DOCX signatures and malformed/out-of-bounds DOCX archive entries; retains existing file-size and extraction-output caps. | Existing extraction tests and new malicious-name/signature checks passed in CI. |
 | Edge headers | Worker now applies CSP, HSTS, frame/content-type/referrer/resource policies and disables legacy XSS filter. | Source reviewed; deployed response verification pending. |
 | XSS containment | Generated HTML preview now runs in a sandboxed iframe with a restrictive CSP; RDKit SVG output is rendered as an image data URL instead of active inline SVG markup. | Source reviewed; browser regression test pending. |
 | Upstream fetches | Production PubChem is restricted to its official HTTPS hostname; PubChem and AI-provider fetches reject redirects. | Source reviewed; DNS-level provider allowlisting remains open. |
