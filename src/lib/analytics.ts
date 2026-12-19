@@ -56,3 +56,38 @@ export function trackCalculation(success: boolean, route: string) {
 }
 export function trackExport(route: string) { trackEvent('document_export', route); }
 export function trackFeature(route: string) { trackEvent('feature_engagement', route); }
+
+/**
+ * Observe outcomes for a small allowlist of server-backed calculations/exports.
+ * Only URL paths and HTTP success state are inspected; request/response bodies
+ * and headers are never read or retained.
+ */
+export function installAnalyticsFetchInstrumentation() {
+  if (typeof window === 'undefined' || window.fetch.toString().includes('hasheeAnalyticsFetch')) return;
+  const originalFetch = window.fetch.bind(window);
+  const calculationRoutes: Record<string, string> = {
+    '/api/formula': '/formula',
+    '/api/reactions/balance': '/reactions',
+    '/api/reactions/analyze': '/reactions',
+    '/api/spectroscopy/analyze': '/spectroscopy'
+  };
+  const instrumentedFetch = async function hasheeAnalyticsFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+    let pathname = '';
+    try {
+      const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      pathname = new URL(rawUrl, window.location.origin).pathname;
+    } catch { /* Ignore URLs that cannot be parsed. */ }
+    const calculationRoute = calculationRoutes[pathname];
+    const isDocumentExport = pathname === '/api/chat/generate-document';
+    try {
+      const response = await originalFetch(input, init);
+      if (calculationRoute) trackCalculation(response.ok, calculationRoute);
+      if (isDocumentExport && response.ok) trackExport('/ai-chat');
+      return response;
+    } catch (error) {
+      if (calculationRoute) trackCalculation(false, calculationRoute);
+      throw error;
+    }
+  };
+  window.fetch = instrumentedFetch;
+}
