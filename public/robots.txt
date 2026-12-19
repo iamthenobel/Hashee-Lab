@@ -1,11 +1,6 @@
 User-agent: *
 Allow: /
-Disallow: /login
-Disallow: /signup
-Disallow: /onboarding
-Disallow: /auth/
-Disallow: /profile
-Disallow: /settings
-Disallow: /ai-chat
+Disallow: /api/
+Disallow: /runtime-config.js
 
 Sitemap: https://lab.hashee.space/sitemap.xml
