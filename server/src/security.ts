@@ -27,7 +27,9 @@ function clientKey(req: Request): string {
 async function consumeDistributed(key: string, windowMs: number): Promise<{ count: number; ttl: number }> {
   const config = upstashConfig();
   if (!config.url || !config.token) throw new Error('Distributed rate-limit storage is not configured.');
-  const response = await fetch(config.url, {
+  const endpoint = new URL(config.url);
+  if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password) throw new Error('Distributed rate-limit storage must use HTTPS without URL credentials.');
+  const response = await fetch(endpoint, {
     method: 'POST',
     headers: { authorization: `Bearer ${config.token}`, 'content-type': 'application/json' },
     body: JSON.stringify(['EVAL', incrementScript, '1', key, String(windowMs)]),
@@ -67,6 +69,7 @@ export function createRateLimit(options: RateLimitOptions) {
     const key = `hashee:rate:${options.scope}:${digest}`;
     try {
       const config = upstashConfig();
+      if (Boolean(config.url) !== Boolean(config.token)) throw new Error('Both distributed rate-limit credentials must be configured.');
       const state = config.url && config.token
         ? await consumeDistributed(key, options.windowMs)
         : consumeLocal(key, options.windowMs);
@@ -79,7 +82,7 @@ export function createRateLimit(options: RateLimitOptions) {
       // A configured shared store failing must not silently downgrade to a
       // process-local limiter in production, since that enables easy bypass.
       const config = upstashConfig();
-      if (production && config.url && config.token) {
+      if (production && (config.url || config.token)) {
         return res.status(503).json({ message: 'Request protection is temporarily unavailable. Please retry shortly.' });
       }
       const state = consumeLocal(key, options.windowMs);
