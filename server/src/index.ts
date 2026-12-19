@@ -22,15 +22,19 @@ const root = path.resolve(__dirname, '../..');
 const isProduction = process.env.NODE_ENV === 'production' || process.argv.includes('--production');
 
 async function loadEnvironmentFile() {
-  let contents: string;
-  try { contents = await fs.readFile(path.join(root, '.env'), 'utf8'); } catch { return; }
-  for (const line of contents.split(/\r?\n/)) {
-    const match = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
-    if (!match || process.env[match[1]] !== undefined) continue;
-    let value = match[2].trim();
-    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
-    else value = value.replace(/\s+#.*$/, '').trim();
-    process.env[match[1]] = value;
+  // Neon CLI defaults to .env.local when .env does not exist. Keep .env
+  // precedence when both are present, while supporting the CLI default.
+  for (const file of ['.env.local', '.env']) {
+    let contents: string;
+    try { contents = await fs.readFile(path.join(root, file), 'utf8'); } catch { continue; }
+    for (const line of contents.split(/\r?\n/)) {
+      const match = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+      if (!match || process.env[match[1]] !== undefined) continue;
+      let value = match[2].trim();
+      if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
+      else value = value.replace(/\s+#.*$/, '').trim();
+      process.env[match[1]] = value;
+    }
   }
 }
 
