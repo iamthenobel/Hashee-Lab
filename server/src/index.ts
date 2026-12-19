@@ -60,7 +60,10 @@ app.use((_req, res, next) => {
   next();
 });
 app.use((req, res, next) => {
-  const requestId = randomUUID();
+  const incomingRequestId = req.header('X-Request-ID');
+  const requestId = incomingRequestId && /^[a-zA-Z0-9-]{8,128}$/.test(incomingRequestId)
+    ? incomingRequestId
+    : randomUUID();
   const startedAt = Date.now();
   res.setHeader('X-Request-ID', requestId);
   res.on('finish', () => {
@@ -538,17 +541,18 @@ function startHttpServer() {
     if (shuttingDown) return;
     shuttingDown = true;
     console.log(JSON.stringify({ level: 'info', event: 'server_shutdown_started', signal }));
-    server.close((error) => {
-      if (error) {
-        console.error(JSON.stringify({ level: 'error', event: 'server_shutdown_error', message: error.message }));
-        process.exitCode = 1;
-      }
-    });
     const forceClose = setTimeout(() => {
       console.error(JSON.stringify({ level: 'error', event: 'server_shutdown_timeout' }));
       server.closeAllConnections();
     }, 10_000);
     forceClose.unref();
+    server.close((error) => {
+      clearTimeout(forceClose);
+      if (error) {
+        console.error(JSON.stringify({ level: 'error', event: 'server_shutdown_error', message: error.message }));
+        process.exitCode = 1;
+      }
+    });
   };
   process.once('SIGTERM', () => shutdown('SIGTERM'));
   process.once('SIGINT', () => shutdown('SIGINT'));
