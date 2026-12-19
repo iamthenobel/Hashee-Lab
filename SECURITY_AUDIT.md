@@ -81,12 +81,10 @@ Severity reflects the observed source/configuration risk and not a completed exp
 ## Tests and verification status
 
 **Executed in this assessment:**
+- GitHub Actions run `50476370592` on commit `4daebcc07ef888f20be226d6c9fecb6defade597`: production dependency audit reported no known vulnerabilities; TypeScript type-check passed; all 16 test files and 86 tests passed; Vite production build passed.
+- The passing suite includes `server/src/security.test.ts`, `server/src/neon-auth.test.ts` and malicious document filename/signature regressions.
 - Read-only Neon catalog query for RLS flags, policy predicates and role attributes.
 - Static source inspection of the repository tree, Express routes, upload extraction code, Worker and CI configuration.
-
-**Added but not yet executed here:**
-- `server/src/security.test.ts`: schema helper, origin rejection/allowance and rate-limit regression tests.
-- CI production dependency audit, type-check, unit tests and build.
 
 **Not performed:**
 - No live penetration test, fuzzing campaign, DAST scan, authenticated cross-user database test, session-tampering test, malicious-file execution test, request-smuggling test or production load test.
@@ -100,6 +98,6 @@ Severity reflects the observed source/configuration risk and not a completed exp
 3. Configure exact `ALLOWED_ORIGINS` values for production and any active preview domains.
 4. Add Cloudflare WAF custom rules and rate limiting for `/api/*`; recommended expressions and actions are in `SECURITY_REMEDIATION.md`.
 5. Implement and test server-side Neon JWT verification before making AI endpoints available to anonymous traffic at scale.
-6. Run the CI workflow and resolve all audit/type/test/build failures before merging.
+6. Re-run CI after any further code changes and resolve all audit/type/test/build failures before merging.
 7. Verify deployed Worker CSP and run authorized staging DAST and cross-user RLS tests.
 
