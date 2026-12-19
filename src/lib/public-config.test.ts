@@ -12,7 +12,7 @@ describe('public runtime configuration', () => {
     });
   });
 
-  it('falls back to values supplied by runtime-config.js on Netlify', () => {
+  it('falls back to values supplied by runtime-config.js', () => {
     expect(resolvePublicConfig({}, {
       VITE_NEON_AUTH_URL: 'https://runtime.example/auth',
       VITE_NEON_DATA_API_URL: 'https://runtime.example/data'
