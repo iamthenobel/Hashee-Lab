@@ -57,9 +57,9 @@ for (const route of privateRoutes) {
     .replace(/<meta property="og:url" content="[^"]*"/i, `<meta property="og:url" content="${canonical}"`)
     .replace(/<meta name="twitter:title" content="[^"]*"/i, `<meta name="twitter:title" content="${esc(route.title)}"`)
     .replace(/<meta name="twitter:description" content="[^"]*"/i, `<meta name="twitter:description" content="${esc(route.description)}"`);
-  const dir = path.join(dist, route.path.slice(1));
-  await mkdir(dir, { recursive: true });
-  await writeFile(path.join(dir, 'index.html'), privateHtml, 'utf8');
+  const file = path.join(dist, `${route.path.slice(1)}.html`);
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, privateHtml, 'utf8');
 }
 
 console.log(`Generated ${SEO_PAGES.length} prerendered SEO pages, ${privateRoutes.length} noindex route shells, and sitemap.xml`);
