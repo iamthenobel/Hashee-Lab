@@ -1284,3 +1284,18 @@ button,input,select,textarea { accent-color:var(--accent); }
 .beta-feedback-form .primary-button { justify-self: start; }
 .beta-feedback-context code { overflow-wrap: anywhere; }
 .beta-feedback-back { margin-top: 24px; }
+
+
+/* Audit remediation: category navigation links meet readable contrast on dark surfaces. */
+.learning-page li[data-categories] > a,
+.learning-page .learning-category,
+.learning-page .learning-read-link,
+.learning-page .learning-breadcrumb a,
+.learning-page .learning-back-link {
+  color: #c9f2d2;
+}
+.learning-page .learning-category small,
+.learning-page .learning-card-meta,
+.learning-page .learning-breadcrumb {
+  color: #c1cbc2;
+}
