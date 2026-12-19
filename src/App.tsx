@@ -5,6 +5,7 @@ import { AuthProvider } from './auth/AuthProvider';
 import { SeoManager } from './components/SeoManager';
 import { AppShell } from './components/layout/AppShell';
 import { AnalyticsTracker } from './components/AnalyticsTracker';
+import { PageLoadingSkeleton } from './components/shared/Loading';
 const LearningCenter = lazy(() => import('./pages/LearningCenter').then((module) => ({ default: module.LearningCenter })));
 const LearningArticle = lazy(() => import('./pages/LearningCenter').then((module) => ({ default: module.LearningArticle })));
 const AnalyticsDashboard = lazy(() => import('./pages/AnalyticsDashboard').then((module) => ({ default: module.AnalyticsDashboard })));
@@ -39,7 +40,7 @@ export function App() {
         <BrowserRouter>
           <SeoManager />
           <AnalyticsTracker />
-          <Suspense fallback={<main className="page-loading" role="status" aria-live="polite">Loading Hashee Lab…</main>}>
+          <Suspense fallback={<PageLoadingSkeleton />}>
             <Routes>
               <Route path="/login" element={<AuthPage mode="login" />} />
               <Route path="/signup" element={<AuthPage mode="signup" />} />
