@@ -12,11 +12,16 @@
 | HTTP timeouts | Added header, request, socket and keep-alive timeout limits. | Source reviewed. |
 | Upload handling | Rejects unsafe names, mismatched PDF/DOCX signatures and malformed/out-of-bounds DOCX archive entries; retains existing file-size and extraction-output caps. | Existing extraction tests plus new checks require CI execution. |
 | Edge headers | Worker now applies CSP, HSTS, frame/content-type/referrer/resource policies and disables legacy XSS filter. | Source reviewed; deployed response verification pending. |
+| XSS containment | Generated HTML preview now runs in a sandboxed iframe with a restrictive CSP; RDKit SVG output is rendered as an image data URL instead of active inline SVG markup. | Source reviewed; browser regression test pending. |
+| Upstream fetches | Production PubChem is restricted to its official HTTPS hostname; PubChem and AI-provider fetches reject redirects. | Source reviewed; DNS-level provider allowlisting remains open. |
+| Public API resource controls | Added shared/fallback rate limits to public lookups and chemistry calculation routes; bounded formula and reaction query lengths. | Source reviewed; multi-instance test pending. |
 | Edge API guard | Worker restricts methods, rejects declared bodies over 11 MB and disables API caching. | Source reviewed. |
 | CI | Added production dependency audit and dummy test-only Neon endpoints. | Workflow result pending. |
 | Database | Verified RLS and owner-scoped policies on all four user-owned tables; authenticated role has no BYPASSRLS. | Read-only live catalog query completed. |
 
 ## Required environment configuration
+
+The live Neon Auth configuration reports base URL `https://ep-young-block-bf7rc35d.neonauth.c-5.us-west-2.aws.neon.tech/neondb/auth` and JWKS URL `https://ep-young-block-bf7rc35d.neonauth.c-5.us-west-2.aws.neon.tech/neondb/auth/.well-known/jwks.json`, matching the verifier's default derivation. The exact issuer claim must still be confirmed with a real staging access token.
 
 Set these values in Render's environment settings, not in Git:
 
