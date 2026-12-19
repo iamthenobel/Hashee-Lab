@@ -29,7 +29,7 @@ for (const page of SEO_PAGES) {
     const title = html.match(/<title>([\s\S]*?)<\/title>/i)?.[1];
   const description = html.match(/<meta name="description" content="([^"]*)"/i)?.[1];
   const canonical = html.match(/<link rel="canonical" href="([^"]+)"/i)?.[1];
-  const h1Count = (html.match(/<h1\b/gi) ?? []).length;
+    const h1Count = (html.match(/<h1\b/gi) ?? []).length;
   const jsonLdText = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/i)?.[1];
   check(Boolean(title), `${page.slug}: missing title`);
   check(!seenTitles.has(title), `${page.slug}: duplicate title`);
@@ -61,7 +61,7 @@ for (const route of PUBLIC_APP_ROUTES) {
     const title = html.match(/<title>([\s\S]*?)<\/title>/i)?.[1];
     const description = html.match(/<meta name="description" content="([^"]*)"/i)?.[1];
     const canonical = html.match(/<link rel="canonical" href="([^"]+)"/i)?.[1];
-    const h1Count = (html.match(/<h1\\b/gi) ?? []).length;
+    const h1Count = (html.match(/<h1\b/gi) ?? []).length;
     check(title === route.title, `${route.path}: route title mismatch`);
     check(!seenTitles.has(title), `${route.path}: duplicate title`);
     seenTitles.add(title);
