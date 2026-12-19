@@ -4,6 +4,7 @@ import { Moon, Sun, UserRound, ShieldCheck, SlidersHorizontal, FileText, Scale }
 import { useAuth } from '../auth/AuthProvider';
 import { PageHeader } from '../components/layout/AppShell';
 import { getUserSettings, saveUserSettings, type UserSettings } from '../lib/neon-data';
+import { hasAnalyticsConsent, setAnalyticsConsent } from '../lib/analytics';
 
 const readPref = (key: string, fallback: boolean) => { try { const value = localStorage.getItem(key); return value === null ? fallback : value === 'true'; } catch { return fallback; } };
 const readTheme = (): 'dark' | 'light' => { try { return localStorage.getItem('hashee.theme') === 'light' ? 'light' : 'dark'; } catch { return 'dark'; } };
@@ -15,6 +16,7 @@ export function Settings() {
   const [loading, setLoading] = useState(Boolean(user));
   const [syncStatus, setSyncStatus] = useState(user ? 'Loading account preferences…' : 'Guest preferences are stored on this device.');
   const [error, setError] = useState('');
+  const [analyticsConsent, setAnalyticsConsentState] = useState(hasAnalyticsConsent);
   useEffect(() => {
     let active = true;
     if (!user) { setLoading(false); setSyncStatus('Guest preferences are stored on this device.'); return; }
@@ -59,6 +61,11 @@ export function Settings() {
         <div className="settings-option-row"><div><strong>Appearance</strong><small>Choose the colour theme used throughout the workspace.</small></div><div className="settings-choice-group"><button className={settings.theme === 'dark' ? 'is-selected' : ''} onClick={()=>void change({theme:'dark'})} aria-pressed={settings.theme==='dark'}><Moon size={14}/> Dark</button><button className={settings.theme === 'light' ? 'is-selected' : ''} onClick={()=>void change({theme:'light'})} aria-pressed={settings.theme==='light'}><Sun size={14}/> Light</button></div></div>
         <div className="settings-option-row"><div><strong>Source badges</strong><small>Show provenance labels on data and reference panels.</small></div><button className={'toggle ' + (settings.show_source_badges ? 'on' : '')} onClick={()=>void change({show_source_badges:!settings.show_source_badges})} aria-label="Toggle source badges" aria-pressed={settings.show_source_badges}/></div>
         <div className="settings-option-row"><div><strong>Compact readouts</strong><small>Reduce spacing in data panels and scientific readouts.</small></div><button className={'toggle ' + (settings.compact_readouts ? 'on' : '')} onClick={()=>void change({compact_readouts:!settings.compact_readouts})} aria-label="Toggle compact readouts" aria-pressed={settings.compact_readouts}/></div>
+      </section>
+      <section className="settings-category">
+        <div className="settings-category-heading"><span><ShieldCheck size={16}/></span><div><h2>Product analytics</h2><p>Optional, privacy-conscious usage measurement.</p></div></div>
+        <div className="settings-option-row"><div><strong>Share anonymous usage events</strong><small>When enabled, Hashee Lab records page and tool usage counts using a pseudonymous identifier. Scientific inputs, documents, prompts, account details and credentials are not collected.</small></div><button className={'toggle ' + (analyticsConsent ? 'on' : '')} onClick={() => { const next = !analyticsConsent; setAnalyticsConsent(next); setAnalyticsConsentState(next); }} aria-label="Toggle anonymous product analytics" aria-pressed={analyticsConsent}/></div>
+        <p className="settings-note">Analytics is off until you enable it. You can withdraw consent here at any time. Previously aggregated totals cannot be linked back to you.</p>
       </section>
       <section className="settings-category">
         <div className="settings-category-heading"><span><ShieldCheck size={16}/></span><div><h2>Privacy and legal</h2><p>Review how account data is used and managed.</p></div></div>

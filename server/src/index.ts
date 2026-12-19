@@ -1,5 +1,5 @@
 import express from 'express';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,6 +41,16 @@ const maxCacheEntries = 500;
 const aiRequestWindows = new Map<string, { count: number; expiresAt: number }>();
 const spectroscopyRequestWindows = new Map<string, { count: number; expiresAt: number }>();
 let pubchemStatus: 'not checked' | 'available' | 'unavailable' = 'not checked';
+let neonProbeLatencyMs: number | null = null;
+type ProductEventName = 'page_view' | 'tool_open' | 'calculation_completed' | 'calculation_failed' | 'user_registered' | 'returning_user' | 'document_export' | 'feature_engagement';
+const productEventNames = new Set<ProductEventName>(['page_view','tool_open','calculation_completed','calculation_failed','user_registered','returning_user','document_export','feature_engagement']);
+const productEvents: Array<{ name: ProductEventName; route: string; visitor: string; session: string; at: number }> = [];
+const requestSamples: Array<{ route: string; status: number; durationMs: number }> = [];
+const maxTelemetryRecords = 50000;
+const safeProductRoutes = new Set(['/', '/periodic-table', '/compounds', '/visualizer', '/formula', '/analytical-calculator', '/symmetry', '/spectroscopy', '/thermodynamics', '/ai-chat', '/reactions', '/documentation', '/profile', '/settings', '/privacy', '/terms']);
+function normalizedApiRoute(pathname: string) {
+  return pathname.replace(/\/[0-9a-f-]{16,}\b/gi, '/:id').replace(/\/\d+(?=\/|$)/g, '/:id').slice(0, 120);
+}
 
 const app = express();
 app.disable('x-powered-by');
@@ -67,15 +77,12 @@ app.use((req, res, next) => {
   const startedAt = Date.now();
   res.setHeader('X-Request-ID', requestId);
   res.on('finish', () => {
-    console.log(JSON.stringify({
-      level: res.statusCode >= 500 ? 'error' : 'info',
-      event: 'http_request',
-      requestId,
-      method: req.method,
-      path: req.path,
-      statusCode: res.statusCode,
-      durationMs: Date.now() - startedAt
-    }));
+    const durationMs = Date.now() - startedAt;
+    if (req.path.startsWith('/api/') && !req.path.startsWith('/api/analytics/') && !req.path.startsWith('/api/health')) {
+      requestSamples.push({ route: normalizedApiRoute(req.path), status: res.statusCode, durationMs });
+      if (requestSamples.length > maxTelemetryRecords) requestSamples.splice(0, requestSamples.length - maxTelemetryRecords);
+    }
+    console.log(JSON.stringify({ level: res.statusCode >= 500 ? 'error' : 'info', event: 'http_request', requestId, method: req.method, path: req.path, statusCode: res.statusCode, durationMs }));
   });
   next();
 });
@@ -139,6 +146,63 @@ app.get('/api/health', (_req, res) => res.json({
   uptimeSeconds: Math.floor(process.uptime())
 }));
 
+// Consent-gated event collector. Request payloads are never logged or retained.
+app.post('/api/analytics/events', (req, res) => {
+  const body = req.body as Record<string, unknown> | undefined;
+  const name = body?.event, route = body?.route, clientId = body?.clientId, sessionId = body?.sessionId;
+  if (!body || typeof body !== 'object' || Array.isArray(body)
+    || Object.keys(body).some((key) => !['event','route','clientId','sessionId','occurredAt'].includes(key))
+    || (typeof req.headers['content-length'] === 'string' && Number(req.headers['content-length']) > 2048)
+    || typeof name !== 'string' || !productEventNames.has(name as ProductEventName)
+    || typeof route !== 'string' || !safeProductRoutes.has(route)
+    || typeof clientId !== 'string' || clientId.length < 8 || clientId.length > 100
+    || typeof sessionId !== 'string' || sessionId.length < 8 || sessionId.length > 100) {
+    return res.status(400).json({ message: 'Event schema rejected.' });
+  }
+  const visitor = createHash('sha256').update(clientId).digest('hex').slice(0, 24);
+  const session = createHash('sha256').update(sessionId).digest('hex').slice(0, 24);
+  productEvents.push({ name: name as ProductEventName, route, visitor, session, at: Date.now() });
+  if (productEvents.length > maxTelemetryRecords) productEvents.splice(0, productEvents.length - maxTelemetryRecords);
+  return res.status(202).json({ accepted: true });
+});
+
+app.get('/api/analytics/summary', (req, res) => {
+  const configuredToken = process.env.ANALYTICS_ADMIN_TOKEN;
+  if (!configuredToken) return res.status(503).json({ message: 'Analytics dashboard is not configured.' });
+  const authorization = req.header('Authorization') || '';
+  const supplied = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
+  const expected = Buffer.from(configuredToken), actual = Buffer.from(supplied);
+  if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return res.status(401).json({ message: 'Unauthorized.' });
+  const byName: Record<string, number> = {}, byRoute: Record<string, number> = {};
+  const visitors = new Set<string>(), sessions = new Set<string>(), daily = new Map<string, number>();
+  for (const event of productEvents) {
+    byName[event.name] = (byName[event.name] || 0) + 1;
+    byRoute[event.route] = (byRoute[event.route] || 0) + 1;
+    visitors.add(event.visitor); sessions.add(event.session);
+    const day = new Date(event.at).toISOString().slice(0, 10);
+    daily.set(day, (daily.get(day) || 0) + 1);
+  }
+  const durations = requestSamples.map(sample => sample.durationMs).sort((a,b) => a-b);
+  const errors = requestSamples.filter(sample => sample.status >= 500).length;
+  const byApiRoute = new Map<string, { requests: number; errors: number; totalMs: number }>();
+  for (const sample of requestSamples) {
+    const current = byApiRoute.get(sample.route) || { requests: 0, errors: 0, totalMs: 0 };
+    current.requests++; if (sample.status >= 500) current.errors++; current.totalMs += sample.durationMs;
+    byApiRoute.set(sample.route, current);
+  }
+  res.set('Cache-Control', 'no-store').json({
+    generatedAt: new Date().toISOString(), retention: 'process_memory_only',
+    product: { totalEvents: productEvents.length, eventsByName: byName, eventsByRoute: byRoute, sessions: sessions.size, pseudonymousVisitors: visitors.size, daily: [...daily.entries()].sort().map(([date, events]) => ({ date, events })) },
+    operations: {
+      requests: requestSamples.length, errors, errorRate: requestSamples.length ? Number((errors / requestSamples.length * 100).toFixed(2)) : 0,
+      averageResponseMs: durations.length ? Math.round(durations.reduce((sum, value) => sum + value, 0) / durations.length) : 0,
+      p95ResponseMs: durations.length ? durations[Math.min(durations.length - 1, Math.ceil(durations.length * .95) - 1)] : 0,
+      byRoute: [...byApiRoute.entries()].map(([route, value]) => ({ route, requests: value.requests, errors: value.errors, averageMs: Math.round(value.totalMs / value.requests) })).sort((a,b) => b.requests-a.requests)
+    },
+    dependencies: { pubchem: pubchemStatus, neonProbeLatencyMs, uptimeSeconds: Math.floor(process.uptime()), cacheEntries: cache.size, memoryRssMb: Math.round(process.memoryUsage().rss / 1048576), heapUsedMb: Math.round(process.memoryUsage().heapUsed / 1048576) }
+  });
+});
+
 app.get('/api/health/live', (_req, res) => res.status(200).json({
   status: 'ok',
   check: 'liveness',
@@ -156,6 +220,7 @@ app.get('/api/health/ready', async (_req, res) => {
   }
 
   let neonStatus: 'ok' | 'unavailable' = 'unavailable';
+  const neonProbeStartedAt = Date.now();
   try {
     // Any non-5xx HTTP response proves the Neon Data API edge is reachable.
     // This is a dependency reachability probe, not a SQL transaction.
@@ -167,6 +232,7 @@ app.get('/api/health/ready', async (_req, res) => {
   } catch {
     neonStatus = 'unavailable';
   }
+  neonProbeLatencyMs = Date.now() - neonProbeStartedAt;
 
   const ready = neonStatus === 'ok';
   return res.status(ready ? 200 : 503).json({

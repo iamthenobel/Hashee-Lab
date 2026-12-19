@@ -77,6 +77,7 @@ const privateRoutes = [
   { path: '/auth/callback', title: 'Authentication | Hashee Lab', description: 'Complete account authentication.' },
   { path: '/profile', title: 'Your Profile | Hashee Lab', description: 'Manage your Hashee Lab profile.' },
   { path: '/settings', title: 'Account Settings | Hashee Lab', description: 'Manage your Hashee Lab account settings.' },
+  { path: '/analytics', title: 'Private Analytics Dashboard | Hashee Lab', description: 'Restricted product analytics and operational monitoring dashboard.' },
   { path: '/ai-chat', title: 'AI Chat Room | Hashee Lab', description: 'Private AI-assisted chemistry conversations in Hashee Lab.' }
 ];
 for (const route of privateRoutes) {

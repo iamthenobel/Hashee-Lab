@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { createInternalNeonAuth } from '@neon/auth';
 import { BetterAuthReactAdapter } from '@neon/auth/react/adapters';
 import { publicConfig } from '../lib/public-config';
+import { trackEvent } from '../lib/analytics';
 
 type AuthUser = { id: string; name: string; email: string; image?: string | null };
 type AuthSession = { token?: string; expiresAt?: Date };
@@ -81,6 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const response = await authClient.signUp.email(input);
     const result = unwrapAuthResult<{ user?: any }>(response);
     const currentUser = await refreshSession();
+    trackEvent('user_registered');
     return currentUser || (result?.user ? {
       id: result.user.id,
       name: result.user.name || input.name,

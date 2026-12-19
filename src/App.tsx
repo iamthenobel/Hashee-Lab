@@ -4,6 +4,8 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthProvider';
 import { SeoManager } from './components/SeoManager';
 import { AppShell } from './components/layout/AppShell';
+import { AnalyticsTracker } from './components/AnalyticsTracker';
+const AnalyticsDashboard = lazy(() => import('./pages/AnalyticsDashboard').then((module) => ({ default: module.AnalyticsDashboard })));
 
 const AuthPage = lazy(() => import('./pages/AuthPage').then((module) => ({ default: module.AuthPage })));
 const OnboardingPage = lazy(() => import('./pages/OnboardingPage').then((module) => ({ default: module.OnboardingPage })));
@@ -33,6 +35,7 @@ export function App() {
       <AuthProvider>
         <BrowserRouter>
           <SeoManager />
+          <AnalyticsTracker />
           <Suspense fallback={<main className="page-loading" role="status" aria-live="polite">Loading Hashee Lab…</main>}>
             <Routes>
               <Route path="/login" element={<AuthPage mode="login" />} />
@@ -54,6 +57,7 @@ export function App() {
                 <Route path="/documentation" element={<Documentation />} />
                 <Route path="/profile" element={<Profile />} />
                 <Route path="/settings" element={<Settings />} />
+                <Route path="/analytics" element={<AnalyticsDashboard />} />
                 <Route path="/privacy" element={<PrivacyPolicy />} />
                 <Route path="/terms" element={<TermsAndConditions />} />
               </Route>
