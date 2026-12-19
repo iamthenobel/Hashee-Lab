@@ -103,7 +103,7 @@ app.use((req, res, next) => {
   });
   next();
 });
-app.use(express.json({ limit: '12mb', verify: (req, _res, buffer) => { if (req.path === '/api/beta/feedback' && buffer.length > 12000) { const error = new Error('Feedback submission is too large.') as Error & { status: number }; error.status = 413; throw error; } } }));
+app.use(express.json({ limit: '12mb', verify: (req, _res, buffer) => { if (req.url?.split('?')[0] === '/api/beta/feedback' && buffer.length > 12000) { const error = new Error('Feedback submission is too large.') as Error & { status: number }; error.status = 413; throw error; } } }));
 
 function limitAiRequests(req: express.Request, res: express.Response, next: express.NextFunction) {
   const now = Date.now();
