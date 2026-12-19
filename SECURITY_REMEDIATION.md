@@ -1,0 +1,84 @@
+# Hashee Lab — Security Remediation Plan (Phase 1)
+
+## Completed in the security branch
+
+| Area | Change | Verification |
+|---|---|---|
+| API request origins | Added exact allowlist checks and cross-site Fetch Metadata rejection. | Regression tests added; CI pending. |
+| Request parsing | JSON parser now uses strict mode and an 11 MB limit. | Source reviewed. |
+| Schema validation | Rejects unknown keys and malformed nested objects on AI/chat/reaction/spectroscopy/document endpoints. | Regression coverage for common schema helpers added. |
+| Rate limiting | Added atomic Upstash Redis REST limiter with hashed client keys, retry-after response and fail-closed behavior when a configured store is unavailable in production. | Code reviewed; live Redis configuration and multi-instance test pending. |
+| HTTP timeouts | Added header, request, socket and keep-alive timeout limits. | Source reviewed. |
+| Upload handling | Rejects unsafe names, mismatched PDF/DOCX signatures and malformed/out-of-bounds DOCX archive entries; retains existing file-size and extraction-output caps. | Existing extraction tests plus new checks require CI execution. |
+| Edge headers | Worker now applies CSP, HSTS, frame/content-type/referrer/resource policies and disables legacy XSS filter. | Source reviewed; deployed response verification pending. |
+| Edge API guard | Worker restricts methods, rejects declared bodies over 11 MB and disables API caching. | Source reviewed. |
+| CI | Added production dependency audit and dummy test-only Neon endpoints. | Workflow result pending. |
+| Database | Verified RLS and owner-scoped policies on all four user-owned tables; authenticated role has no BYPASSRLS. | Read-only live catalog query completed. |
+
+## Required environment configuration
+
+Set these values in Render's environment settings, not in Git:
+
+- `UPSTASH_REDIS_REST_URL`: HTTPS REST endpoint for a dedicated Upstash Redis database.
+- `UPSTASH_REDIS_REST_TOKEN`: write-capable token scoped to that database.
+- `ALLOWED_ORIGINS`: comma-separated exact production origins. Include only domains that actually serve the SPA.
+- `TRUST_PROXY=true`: only after confirming the Render reverse-proxy topology and client-IP behavior.
+
+The code uses Upstash atomically when both Redis values are present. If they are absent, the fallback is process-local and **must not be treated as distributed protection**. If configured Redis becomes unavailable in production, rate-limited routes fail closed with HTTP 503.
+
+## Cloudflare WAF-compatible rules to configure
+
+These rules are deployment actions, not changes that can be activated from repository code alone. In Cloudflare Dashboard → Security → WAF → Custom rules, apply and test in Log mode before blocking:
+
+1. **Block unexpected methods on API:** expression `(http.request.uri.path starts_with "/api/" and not http.request.method in {"GET" "HEAD" "POST"})`; action **Block**.
+2. **Challenge obvious automation on costly routes:** expression `(http.request.uri.path in {"/api/chat" "/api/chat/title" "/api/reactions/analyze" "/api/spectroscopy/analyze" "/api/chat/generate-image" "/api/chat/generate-document"} and cf.client.bot)`; review verified bots before applying a challenge/block action. Do not blanket-block verified search crawlers on the public site.
+3. **Rate-limit expensive endpoints:** create separate rate-limit rules for `/api/chat*`, `/api/reactions/analyze`, `/api/spectroscopy/analyze` and generation endpoints. Start conservatively (e.g. 20 requests per IP per 60 seconds for chat and 8 per IP per 60 seconds for spectroscopy); tune against real usage and authenticated user behavior.
+4. **Protect upload endpoint:** rate-limit `/api/chat/documents/extract` and block request bodies above the application's 11 MB limit at the edge where supported.
+5. Enable Cloudflare managed WAF rules and bot protections appropriate to the zone plan; review false positives before enforcing.
+
+Cloudflare plan availability and rule syntax should be confirmed in the account UI before activation.
+
+## Open high-priority work
+
+### 1. Add server-side API authentication
+
+The current React client authenticates with Neon Auth, but the Express AI routes do not independently verify a Neon JWT. Add a JWT verifier using the Neon Auth issuer/JWKS and verify signature, issuer, audience, expiry and subject. Do not trust user IDs from request bodies. Then enforce authenticated access or explicit anonymous quotas on AI endpoints. Update frontend API calls to send a short-lived bearer token and add tests for missing, expired, malformed and wrong-audience tokens.
+
+Do not deploy a guessed JWKS URL or accept decoded-but-unverified JWT claims. Confirm the actual Neon Auth issuer/JWKS metadata first.
+
+### 2. Verify RLS with two real test identities
+
+Using two dedicated non-production accounts, create a conversation and profile for user A, then attempt read/update/delete as user B through the Neon Data API. All cross-user operations must return no rows or permission denial. Also test anonymous role access. Do not use production user records for this test.
+
+### 3. Add SSRF destination allowlisting
+
+Validate configured PubChem and AI provider base URLs at startup: require HTTPS in production, reject credentials, localhost, loopback, link-local, RFC1918 and private IPv6 destinations, and allowlist provider hostnames. Keep redirects disabled or revalidate every redirect target. Do not accept arbitrary fetch URLs from user requests.
+
+### 4. Isolate document parsing
+
+Move PDF/DOCX extraction to a constrained worker/container with memory/CPU limits, no network access, read-only filesystem and a hard execution deadline. Consider malware scanning/CDR for uploaded office documents. Continue treating extracted text as untrusted prompt input.
+
+### 5. Security operations
+
+- Enable GitHub secret scanning and push protection; review historical commits and rotate any exposed credentials.
+- Keep Render, Neon, Cloudflare and Upstash credentials in their respective secret stores.
+- Alert on 401/403/429/5xx spikes, provider spend, Redis failures and abnormal upload volume.
+- Retain logs without storing access tokens, passwords, raw uploads or full AI prompts.
+- Run dependency audit, SAST and DAST on every release and stage.
+
+## Safe validation checklist
+
+Run only against an authorized staging deployment:
+
+- [ ] Missing/invalid bearer token rejected after API authentication is implemented.
+- [ ] Expired and wrong-issuer/wrong-audience JWT rejected.
+- [ ] User B cannot read or mutate user A's profile/settings/conversations/messages.
+- [ ] Unknown JSON keys and malformed nested objects return 400.
+- [ ] Untrusted Origin and cross-site POST are rejected.
+- [ ] Rate limit persists across two backend instances when Upstash is configured.
+- [ ] Redis outage fails closed when Redis is configured.
+- [ ] Invalid PDF/DOCX signatures, path-like filenames, malformed ZIP entries and oversized uploads are rejected.
+- [ ] Oversized request body returns 413; unsupported methods return 405.
+- [ ] Slow headers/body and long-running requests are bounded by configured timeouts.
+- [ ] Public and authenticated chemistry workflows still work after the CSP is deployed.
+
