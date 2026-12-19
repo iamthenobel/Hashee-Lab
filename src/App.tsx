@@ -5,6 +5,8 @@ import { AuthProvider } from './auth/AuthProvider';
 import { SeoManager } from './components/SeoManager';
 import { AppShell } from './components/layout/AppShell';
 import { AnalyticsTracker } from './components/AnalyticsTracker';
+const LearningCenter = lazy(() => import('./pages/LearningCenter').then((module) => ({ default: module.LearningCenter })));
+const LearningArticle = lazy(() => import('./pages/LearningCenter').then((module) => ({ default: module.LearningArticle })));
 const AnalyticsDashboard = lazy(() => import('./pages/AnalyticsDashboard').then((module) => ({ default: module.AnalyticsDashboard })));
 
 const AuthPage = lazy(() => import('./pages/AuthPage').then((module) => ({ default: module.AuthPage })));
@@ -58,6 +60,8 @@ export function App() {
                 <Route path="/profile" element={<Profile />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/analytics" element={<AnalyticsDashboard />} />
+                <Route path="/learn" element={<LearningCenter />} />
+                <Route path="/learn/:slug" element={<LearningArticle />} />
                 <Route path="/privacy" element={<PrivacyPolicy />} />
                 <Route path="/terms" element={<TermsAndConditions />} />
               </Route>

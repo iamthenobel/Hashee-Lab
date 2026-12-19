@@ -1,9 +1,11 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
+import learningContent from '../../content/learning-content.json';
 
 const SITE_URL = 'https://lab.hashee.space';
 
 const routes: Record<string, { title: string; description: string; indexable?: boolean }> = {
+  '/learn': { title: 'Chemistry Learning Centre | Hashee Lab', description: 'Browse chemistry tutorials, scientific principles, equations, worked examples, and practical applications across nine subject areas.' },
   '/': { title: 'Hashee Lab | Interactive Chemistry Tools & Calculators', description: 'Explore chemistry tools, molecular formula calculations, reaction analysis, thermodynamics, spectroscopy, and molecular visualization.' },
   '/periodic-table': { title: 'Interactive Periodic Table | Hashee Lab', description: 'Explore the chemical elements, atomic numbers, periodic groups, and selected physical and chemical properties.' },
   '/compounds': { title: 'Compound Explorer | Hashee Lab', description: 'Search chemical compounds and inspect formulas, identifiers, and available reference information.' },
@@ -42,11 +44,12 @@ export function SeoManager() {
 
   useEffect(() => {
     const path = pathname.replace(/\/+$/, '') || '/';
-    const page = routes[path];
+    const article = learningContent.articles.find((item) => `/learn/${item.slug}` === path);
+    const page = article ? { title: `${article.title} | Hashee Lab`, description: article.summary } : routes[path];
     const title = page?.title ?? 'Page Not Found | Hashee Lab';
     const description = page?.description ?? 'The requested Hashee Lab page could not be found.';
     const indexable = Boolean(page?.indexable !== false && page);
-    const canonical = `${SITE_URL}${path === '/' ? '/' : path}`;
+    const canonical = `${SITE_URL}${path === '/' ? '/' : path === '/learn' ? '/learn/' : path.startsWith('/learn/') ? path + '/' : path}`;
 
     document.title = title;
     setMeta('meta[name="description"]', 'name', 'description', description);

@@ -5,6 +5,7 @@ import { Atom, Beaker, BookOpen, Calculator, LayoutDashboard, Moon, Settings, Su
 
 const navGroups = [
   { label: 'WORKSPACE', short: 'WORK', items: [{ to: '/ai-chat', label: 'AI Chat Room', icon: MessageCircle }, { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true }] },
+  { label: 'LEARNING', short: 'LEARN', items: [{ to: '/learn', label: 'Learning Centre', icon: BookOpen }] },
   { label: 'CHEMISTRY', short: 'CHEM', items: [{ to: '/periodic-table', label: 'Periodic Table', icon: Table2 }, { to: '/compounds', label: 'Compound Explorer', icon: Beaker }, { to: '/visualizer', label: 'Molecular Visualizer', icon: Atom }] },
   { label: 'CALCULATORS', short: 'CALC', items: [{ to: '/formula', label: 'Formula Calculator', icon: Calculator }, { to: '/analytical-calculator', label: 'Analytical Calculator', icon: ChartNoAxesCombined }, { to: '/symmetry', label: 'Symmetry Calculator', icon: Sigma }] },
   { label: 'ANALYSIS', short: 'ANALYSIS', items: [{ to: '/reactions', label: 'Reaction Laboratory', icon: Workflow }, { to: '/spectroscopy', label: 'Spectroscopy Studio', icon: Activity }] },

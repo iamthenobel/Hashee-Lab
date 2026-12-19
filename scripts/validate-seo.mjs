@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SEO_SITE_URL, SEO_PAGES } from './seo-pages.mjs';
 import { PUBLIC_APP_ROUTES } from './app-routes.mjs';
+const learningContent = JSON.parse(await readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'content', 'learning-content.json'), 'utf8'));
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
@@ -83,11 +84,35 @@ for (const route of ['/login', '/signup', '/onboarding', '/auth/callback', '/pro
   } catch { failures.push(`${route}: missing noindex route shell`); }
 }
 
-const allowed = new Set([SEO_SITE_URL + '/', ...SEO_PAGES.map((page) => `${SEO_SITE_URL}/tools/${page.slug}/`), ...PUBLIC_APP_ROUTES.map((route) => `${SEO_SITE_URL}${route.path}`)]);
+const categorySlugs = new Set(learningContent.categories.map((category) => category.slug));
+check(learningContent.categories.length === 9, 'Expected all nine educational categories');
+check(new Set(learningContent.articles.map((article) => article.slug)).size === learningContent.articles.length, 'Learning article slugs must be unique');
+for (const article of learningContent.articles) {
+  check(categorySlugs.has(article.category), article.slug + ': category is not defined');
+  check(Boolean(article.toolPath && article.toolPath.startsWith('/')), article.slug + ': tool path must be internal');
+  check(article.references.length > 0, article.slug + ': at least one reference is required');
+}
+const learningIndex = await readFile(path.join(dist, 'learn', 'index.html'), 'utf8').catch(() => '');
+check(learningIndex.includes('<h1>Learn the chemistry behind the calculation.</h1>'), 'Learning Centre index is missing its H1');
+check(learningIndex.includes('Published lessons'), 'Learning Centre index is missing published lessons');
+const learningUrls = [SEO_SITE_URL + '/learn/', ...learningContent.articles.map((article) => `${SEO_SITE_URL}/learn/${article.slug}/`)];
+for (const article of learningContent.articles) {
+  const file = path.join(dist, 'learn', article.slug, 'index.html');
+  const html = await readFile(file, 'utf8').catch(() => '');
+  check(Boolean(html), `Missing prerendered learning article: ${article.slug}`);
+  check(html.split('<h1').length - 1 === 1, `${article.slug}: expected exactly one H1`);
+  check(html.includes(`<link rel="canonical" href="${SEO_SITE_URL}/learn/${article.slug}/">`), `${article.slug}: canonical mismatch`);
+  check(html.includes('application/ld+json') && html.includes('"@type":"Article"'), `${article.slug}: Article structured data missing`);
+  check(html.includes(article.toolPath), `${article.slug}: related tool link missing`);
+  check(html.includes('References and further reading'), `${article.slug}: references section missing`);
+  check(sitemapUrls.includes(`${SEO_SITE_URL}/learn/${article.slug}/`), `${article.slug}: missing from sitemap`);
+}
+check(sitemapUrls.includes(SEO_SITE_URL + '/learn/'), 'Learning Centre missing from sitemap');
+const allowed = new Set([SEO_SITE_URL + '/', ...learningUrls, ...SEO_PAGES.map((page) => `${SEO_SITE_URL}/tools/${page.slug}/`), ...PUBLIC_APP_ROUTES.map((route) => `${SEO_SITE_URL}${route.path}`)]);
 for (const url of sitemapUrls) check(allowed.has(url), `Sitemap includes a non-approved or non-canonical URL: ${url}`);
 if (failures.length) {
   console.error('SEO validation failed:\n' + failures.map((failure) => `- ${failure}`).join('\n'));
   process.exitCode = 1;
 } else {
-  console.log(`SEO validation passed: ${SEO_PAGES.length} landing pages, unique metadata, canonical URLs, JSON-LD, and sitemap.`);
+  console.log(`SEO validation passed: ${SEO_PAGES.length} tool landing pages, ${learningContent.articles.length} educational articles, canonical URLs, structured data, and sitemap.`);
 }

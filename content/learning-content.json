@@ -1,0 +1,322 @@
+{
+  "categories": [
+    {
+      "slug": "general-chemistry",
+      "name": "General Chemistry",
+      "description": "Core chemical principles, stoichiometry, formulas, bonding, and quantitative problem solving.",
+      "articleSlugs": [
+        "balancing-chemical-equations"
+      ]
+    },
+    {
+      "slug": "physical-chemistry",
+      "name": "Physical Chemistry",
+      "description": "Molecular behaviour, energy, equilibrium, kinetics, and the physical basis of chemical change.",
+      "articleSlugs": [
+        "first-order-reaction-kinetics"
+      ]
+    },
+    {
+      "slug": "organic-chemistry",
+      "name": "Organic Chemistry",
+      "description": "Structure, bonding, functional groups, reaction patterns, and mechanisms of carbon compounds.",
+      "articleSlugs": []
+    },
+    {
+      "slug": "analytical-chemistry",
+      "name": "Analytical Chemistry",
+      "description": "Measurement, calibration, uncertainty, concentration, and interpretation of analytical data.",
+      "articleSlugs": [
+        "molar-mass-from-a-chemical-formula"
+      ]
+    },
+    {
+      "slug": "computational-chemistry",
+      "name": "Computational Chemistry",
+      "description": "Molecular models, computational methods, simulation, and interpretation of calculated properties.",
+      "articleSlugs": []
+    },
+    {
+      "slug": "thermodynamics",
+      "name": "Thermodynamics",
+      "description": "Heat, work, enthalpy, entropy, Gibbs energy, and equilibrium constraints.",
+      "articleSlugs": []
+    },
+    {
+      "slug": "chemical-kinetics",
+      "name": "Chemical Kinetics",
+      "description": "Rate laws, reaction order, integrated rate equations, and half-life.",
+      "articleSlugs": [
+        "first-order-reaction-kinetics"
+      ]
+    },
+    {
+      "slug": "spectroscopy",
+      "name": "Spectroscopy",
+      "description": "How molecular interactions with electromagnetic radiation reveal chemical structure.",
+      "articleSlugs": []
+    },
+    {
+      "slug": "molecular-chemistry",
+      "name": "Molecular Chemistry",
+      "description": "Molecular formulae, composition, structure, geometry, and chemical properties.",
+      "articleSlugs": [
+        "molar-mass-from-a-chemical-formula"
+      ]
+    }
+  ],
+  "articles": [
+    {
+      "slug": "balancing-chemical-equations",
+      "title": "How to Balance Chemical Equations: A Step-by-Step Method",
+      "category": "general-chemistry",
+      "summary": "Learn why chemical equations must conserve atoms and charge, how to choose coefficients, and how to verify a balanced equation with a worked hydrogen-combustion example.",
+      "intent": "how-to",
+      "readTime": "7 min",
+      "author": "Hashee Lab Editorial Team",
+      "reviewStatus": "Source-checked editorial draft; independent subject-matter review pending.",
+      "reviewer": null,
+      "updated": "2026-12-19",
+      "toolPath": "/reactions",
+      "toolLabel": "Open the Reaction Laboratory",
+      "sections": [
+        {
+          "heading": "What balancing an equation means",
+          "paragraphs": [
+            "A chemical equation is balanced when it represents the same number of atoms of each element on the reactant and product sides. For an ionic equation, total electric charge must also be conserved. These conditions express conservation constraints; they do not, by themselves, prove that a proposed reaction occurs.",
+            "Balancing changes the numerical coefficients in front of chemical formulae. It must not change subscripts inside a formula: changing H₂O to H₂O₂ changes the chemical species rather than balancing the original reaction."
+          ]
+        },
+        {
+          "heading": "A reliable step-by-step procedure",
+          "steps": [
+            "Write the correct formula for every reactant and product before balancing.",
+            "Count each element on both sides of the unbalanced equation.",
+            "Adjust coefficients to make atom counts equal. Start with elements that appear in fewer formulae where practical; leave hydrogen and oxygen until later when that simplifies the bookkeeping.",
+            "Recount every element and check total charge for ionic equations.",
+            "Reduce coefficients to the smallest whole-number ratio and confirm that no formula was altered."
+          ],
+          "equation": "2 H₂ + O₂ → 2 H₂O",
+          "equationCaption": "The balanced equation has four hydrogen atoms and two oxygen atoms on each side."
+        },
+        {
+          "heading": "Worked example: formation of water",
+          "paragraphs": [
+            "Begin with H₂ + O₂ → H₂O. The left side contains two oxygen atoms, while the right side contains one. Place a coefficient of 2 before H₂O: H₂ + O₂ → 2 H₂O. The product side now contains four hydrogen atoms, so place a coefficient of 2 before H₂.",
+            "The final equation is 2 H₂ + O₂ → 2 H₂O. The atom inventory is H: 4 on each side and O: 2 on each side. The coefficients 2:1:2 are already the smallest whole-number ratio."
+          ],
+          "example": {
+            "given": "H₂ + O₂ → H₂O",
+            "result": "2 H₂ + O₂ → 2 H₂O",
+            "explanation": "Multiplying a formula by a coefficient scales every atom in that formula; it does not alter the identity of the molecule."
+          }
+        },
+        {
+          "heading": "Common mistakes and limits",
+          "mistakes": [
+            "Changing a chemical subscript instead of adjusting a coefficient.",
+            "Forgetting to multiply every atom inside parentheses by the outside subscript and coefficient.",
+            "Checking atoms but overlooking net charge in ionic equations.",
+            "Treating a balanced equation as proof of reaction mechanism, product selectivity, or yield."
+          ],
+          "paragraphs": [
+            "For redox reactions, atom and charge balance may require an explicit half-reaction method and electron accounting. In aqueous acidic or basic media, H₂O, H⁺, or OH⁻ may be introduced according to the reaction conditions."
+          ]
+        },
+        {
+          "heading": "Where this is useful",
+          "paragraphs": [
+            "Balanced equations provide the mole ratios used in stoichiometry, limiting-reagent calculations, theoretical-yield estimates, and reaction-enthalpy calculations. Experimental yield still depends on reaction conditions, side reactions, and measurement uncertainty."
+          ]
+        }
+      ],
+      "references": [
+        {
+          "title": "Chemistry 2e — Chemical Reactions and Equations",
+          "publisher": "OpenStax, Rice University",
+          "url": "https://openstax.org/books/chemistry-2e/pages/4-1-writing-and-balancing-chemical-equations"
+        },
+        {
+          "title": "Compendium of Chemical Terminology (Gold Book)",
+          "publisher": "IUPAC",
+          "url": "https://goldbook.iupac.org/"
+        }
+      ],
+      "diagram": "atom-balance",
+      "diagramCaption": "Atom inventory before and after balancing: four hydrogen atoms and two oxygen atoms on each side."
+    },
+    {
+      "slug": "molar-mass-from-a-chemical-formula",
+      "title": "How to Calculate Molar Mass from a Chemical Formula",
+      "category": "analytical-chemistry",
+      "summary": "Calculate molar mass by parsing a chemical formula, counting atoms, multiplying by atomic weights, and reporting units and precision correctly.",
+      "intent": "how-to",
+      "readTime": "8 min",
+      "author": "Hashee Lab Editorial Team",
+      "reviewStatus": "Source-checked editorial draft; independent subject-matter review pending.",
+      "reviewer": null,
+      "updated": "2026-12-19",
+      "toolPath": "/formula",
+      "toolLabel": "Open the Formula Calculator",
+      "sections": [
+        {
+          "heading": "Molar mass and formula mass",
+          "paragraphs": [
+            "Molar mass is the mass per amount of substance, commonly expressed in grams per mole (g mol⁻¹). For a molecular substance, calculate it by summing the atomic-weight contributions of all atoms in one molecule. For an ionic solid, formula mass is often the more precise description because the formula represents a repeating ratio of ions rather than a discrete molecule.",
+            "The numerical value depends on the atomic-weight values selected and the isotopic composition where that matters. State the convention and avoid implying more precision than the input data support."
+          ]
+        },
+        {
+          "heading": "The equation",
+          "equation": "M = Σᵢ nᵢ Aᵣ,ᵢ   (g mol⁻¹)",
+          "equationCaption": "nᵢ is the number of atoms of element i in the formula; Aᵣ,ᵢ is its relative atomic mass. The sum is the molar mass in g mol⁻¹ when conventional atomic-mass values are used.",
+          "steps": [
+            "Read each element symbol and its subscript; an omitted subscript means one atom.",
+            "Multiply atom counts through parentheses and hydrate groups.",
+            "Multiply each element's atom count by its chosen atomic-weight value.",
+            "Add the contributions and report g mol⁻¹ with a defensible number of significant figures."
+          ]
+        },
+        {
+          "heading": "Worked example: water",
+          "paragraphs": [
+            "The formula H₂O contains two hydrogen atoms and one oxygen atom. Using representative values H = 1.008 and O = 15.999, the calculation is shown below."
+          ],
+          "equation": "M(H₂O) = 2(1.008) + 15.999 = 18.015 g mol⁻¹",
+          "example": {
+            "given": "H₂O; H = 1.008, O = 15.999",
+            "result": "18.015 g mol⁻¹",
+            "explanation": "The hydrogen contribution is 2.016 g mol⁻¹ and the oxygen contribution is 15.999 g mol⁻¹; their sum is 18.015 g mol⁻¹."
+          }
+        },
+        {
+          "heading": "Parentheses, hydrates, and ions",
+          "paragraphs": [
+            "In Mg(OH)₂, the subscript 2 applies to both O and H inside the parentheses: one Mg, two O, and two H atoms. In a hydrate such as CuSO₄·5H₂O, the coefficient 5 applies to the entire water molecule, adding ten hydrogen atoms and five oxygen atoms to the formula-unit count.",
+            "An ionic charge does not change the number of atoms in the written formula. Do not confuse the molar mass of an ion with a neutral atom or omit counterions when the task asks for the mass of a complete salt formula unit."
+          ]
+        },
+        {
+          "heading": "Common mistakes and interpretation",
+          "mistakes": [
+            "Ignoring a subscript outside parentheses.",
+            "Treating the dot in hydrate notation as multiplication of only the nearest element rather than addition of a whole water component.",
+            "Mixing atomic mass units, grams, and grams per mole without checking dimensions.",
+            "Reporting excessive decimal places or using an unspecified isotope-specific mass as a standard atomic weight."
+          ],
+          "paragraphs": [
+            "Once molar mass is known, it connects mass and amount of substance through n = m/M. This relation is widely used in solution preparation, stoichiometry, and analytical chemistry."
+          ]
+        },
+        {
+          "heading": "Practical application: convert mass to amount",
+          "equation": "n = m / M",
+          "paragraphs": [
+            "For example, 9.00 g of water corresponds to n = 9.00 g ÷ 18.015 g mol⁻¹ = 0.4996 mol (four significant figures). The grams cancel, leaving moles. The result is a calculation from the stated molar mass, not a measurement of sample purity."
+          ]
+        }
+      ],
+      "references": [
+        {
+          "title": "Standard Atomic Weights",
+          "publisher": "Commission on Isotopic Abundances and Atomic Weights (CIAAW)",
+          "url": "https://ciaaw.org/atomic-weights.htm"
+        },
+        {
+          "title": "Atomic Weights and Isotopic Compositions",
+          "publisher": "NIST Physical Measurement Laboratory",
+          "url": "https://physics.nist.gov/cgi-bin/Compositions/stand_alone.pl"
+        },
+        {
+          "title": "Chemistry 2e — Atoms, Molecules, and Ions",
+          "publisher": "OpenStax, Rice University",
+          "url": "https://openstax.org/books/chemistry-2e/pages/2-introduction"
+        }
+      ],
+      "diagram": "molar-mass",
+      "diagramCaption": "The molar-mass contributions for water sum to 18.015 g mol⁻¹ using the representative atomic weights stated above."
+    },
+    {
+      "slug": "first-order-reaction-kinetics",
+      "title": "First-Order Reaction Kinetics: Rate Law, Integrated Equation, and Half-Life",
+      "category": "chemical-kinetics",
+      "summary": "Understand the first-order rate law, derive its integrated form, calculate half-life, and interpret concentration changes using a worked example.",
+      "intent": "informational-how-to",
+      "readTime": "9 min",
+      "author": "Hashee Lab Editorial Team",
+      "reviewStatus": "Source-checked editorial draft; independent subject-matter review pending.",
+      "reviewer": null,
+      "updated": "2026-12-19",
+      "toolPath": "/thermodynamics",
+      "toolLabel": "Open Thermodynamics Studio (Kinetics tools)",
+      "sections": [
+        {
+          "heading": "What first-order kinetics describes",
+          "paragraphs": [
+            "A reaction is first order in a reactant A when its rate is proportional to the first power of A's concentration under the stated kinetic model. For disappearance of A, the differential rate law is −d[A]/dt = k[A]. The observed order is determined experimentally; it should not be inferred solely from the balanced overall reaction equation.",
+            "For a first-order process, the rate constant k has units of inverse time, such as s⁻¹ or min⁻¹. The chosen time unit must be consistent throughout the calculation."
+          ]
+        },
+        {
+          "heading": "Integrated rate equation",
+          "equation": "ln([A]ₜ/[A]₀) = −kt",
+          "equationCaption": "Equivalent form: [A]ₜ = [A]₀ e⁻ᵏᵗ. [A]₀ is the initial concentration and [A]ₜ is the concentration at elapsed time t.",
+          "paragraphs": [
+            "The integrated equation follows by separating variables in −d[A]/dt = k[A] and integrating from [A]₀ at t = 0 to [A]ₜ at time t. A plot of ln[A] against time is linear for an ideal first-order reaction, with slope −k and intercept ln[A]₀."
+          ]
+        },
+        {
+          "heading": "Half-life",
+          "equation": "t₁/₂ = ln(2)/k ≈ 0.693/k",
+          "paragraphs": [
+            "The half-life is the time required for the concentration to fall to one-half its initial value. For a first-order reaction it is independent of the starting concentration, provided the same first-order kinetic model and conditions apply. This concentration independence is a useful diagnostic, not a universal property of chemical reactions."
+          ]
+        },
+        {
+          "heading": "Worked example",
+          "paragraphs": [
+            "Suppose a reactant follows first-order kinetics with k = 0.0350 min⁻¹. Its half-life is 0.693 ÷ 0.0350 = 19.8 min. After 40.0 min, the fraction remaining is e⁻ᵏᵗ = e⁻¹·⁴ = 0.247, or approximately 24.7%.",
+            "The concentration after 40.0 min is therefore about 0.247[A]₀. An absolute concentration cannot be stated unless the initial concentration is known."
+          ],
+          "example": {
+            "given": "k = 0.0350 min⁻¹; t = 40.0 min",
+            "result": "t₁/₂ = 19.8 min; [A]ₜ/[A]₀ ≈ 0.247",
+            "explanation": "Use the same time unit in k and t. The dimensionless exponent kt is 1.40."
+          }
+        },
+        {
+          "heading": "Common mistakes and model checks",
+          "mistakes": [
+            "Using a rate constant in s⁻¹ with time entered in minutes without conversion.",
+            "Confusing ln with log₁₀; the integrated equation shown uses the natural logarithm.",
+            "Assuming every reaction is first order or using the balanced equation to assign the experimental order.",
+            "Treating a linear-looking plot as conclusive without checking residuals, measurement uncertainty, and competing kinetic models."
+          ],
+          "paragraphs": [
+            "Temperature, solvent, catalyst, pressure, and reaction mechanism can affect the observed rate constant. Report experimental conditions and how the order was established when interpreting kinetic data."
+          ]
+        },
+        {
+          "heading": "Applications",
+          "paragraphs": [
+            "First-order models are used to describe many unimolecular transformations and some pseudo-first-order processes where another reactant is present in large excess. They are also useful for estimating decay or depletion times when the model assumptions are appropriate."
+          ]
+        }
+      ],
+      "references": [
+        {
+          "title": "Chemistry 2e — Chemical Kinetics",
+          "publisher": "OpenStax, Rice University",
+          "url": "https://openstax.org/books/chemistry-2e/pages/12-4-integrated-rate-laws"
+        },
+        {
+          "title": "Compendium of Chemical Terminology (Gold Book)",
+          "publisher": "IUPAC",
+          "url": "https://goldbook.iupac.org/"
+        }
+      ],
+      "diagram": "kinetics",
+      "diagramCaption": "Schematic first-order decay: concentration halves after each equal half-life interval."
+    }
+  ]
+}
