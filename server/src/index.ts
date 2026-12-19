@@ -14,6 +14,7 @@ import { generateImage } from './image-generate';
 import { generateDocument } from './document-generate';
 import { classifyCompoundQuery, localCompoundReference } from './compound-search';
 import { createRateLimit, hasOnlyKeys, isPlainObject, protectApiOrigin } from './security';
+import { requireNeonAuth } from './neon-auth';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '../..');
@@ -188,7 +189,7 @@ app.post('/api/reactions/balance', (req, res) => {
   if (!equation) return res.status(400).json({ message: 'Equation is required.' });
   try { return res.json(balanceReaction(equation)); } catch (error) { return res.status(400).json({ message: error instanceof Error ? error.message : 'Reaction could not be balanced.' }); }
 });
-app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, async (req, res) => {
+app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, requireNeonAuth, async (req, res) => {
   if (!isPlainObject(req.body) || !hasOnlyKeys(req.body, ['technique', 'xUnit', 'peaks', 'reference', 'ruleBasedHints', 'processing'])) return res.status(400).json({ message: 'Unexpected spectroscopy-analysis fields.' });
   const body = req.body;
   const allowedTechniques = ['FTIR', 'UV-Vis', '¹H NMR', '¹³C NMR', 'Mass spectrometry'];
@@ -238,7 +239,7 @@ app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, async (req, res
 
 
 
-app.post('/api/chat/documents/extract', limitAiRequests, async (req, res) => {
+app.post('/api/chat/documents/extract', limitAiRequests, requireNeonAuth, async (req, res) => {
   if (!isPlainObject(req.body) || !hasOnlyKeys(req.body, ['name', 'mimeType', 'data'])) return res.status(400).json({ message: 'Unexpected document fields.' });
   const { name, mimeType, data } = req.body;
   if (typeof name !== 'string' || name.length > 240 || typeof mimeType !== 'string' || typeof data !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(data)) return res.status(400).json({ message: 'The document attachment is malformed.' });
@@ -248,7 +249,7 @@ app.post('/api/chat/documents/extract', limitAiRequests, async (req, res) => {
   catch (error) { return res.status(422).json({ message: error instanceof Error ? error.message : 'Document extraction failed.' }); }
 });
 
-app.post('/api/chat/generate-image', limitAiRequests, async (req, res) => {
+app.post('/api/chat/generate-image', limitAiRequests, requireNeonAuth, async (req, res) => {
   if (!isPlainObject(req.body) || !hasOnlyKeys(req.body, ['prompt'])) return res.status(400).json({ message: 'Unexpected image-generation fields.' });
   const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
   if (!prompt || prompt.length > 3000) return res.status(400).json({ message: 'Provide an image prompt between 1 and 3,000 characters.' });
@@ -256,7 +257,7 @@ app.post('/api/chat/generate-image', limitAiRequests, async (req, res) => {
   catch (error) { return res.status(502).json({ message: error instanceof Error ? error.message : 'Image generation failed.' }); }
 });
 
-app.post('/api/chat/generate-document', limitAiRequests, async (req, res) => {
+app.post('/api/chat/generate-document', limitAiRequests, requireNeonAuth, async (req, res) => {
   if (!isPlainObject(req.body) || !hasOnlyKeys(req.body, ['prompt'])) return res.status(400).json({ message: 'Unexpected document-generation fields.' });
   const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
   if (!prompt || prompt.length > 6000) return res.status(400).json({ message: 'Provide a document request between 1 and 6,000 characters.' });
@@ -273,7 +274,7 @@ app.post('/api/chat/generate-document', limitAiRequests, async (req, res) => {
     return res.json({ name: base + '.' + file.extension, mimeType: file.mimeType, data: file.buffer.toString('base64'), provider: result.provider });
   } catch (error) { return res.status(502).json({ message: error instanceof Error ? error.message : 'Document generation failed.' }); }
 });
-app.post('/api/chat/title', limitAiRequests, async (req, res) => {
+app.post('/api/chat/title', limitAiRequests, requireNeonAuth, async (req, res) => {
   if (!isPlainObject(req.body) || !hasOnlyKeys(req.body, ['messages'])) return res.status(400).json({ message: 'Unexpected title-generation fields.' });
   const raw = req.body?.messages;
   if (!Array.isArray(raw) || raw.length < 1 || raw.length > 8 || raw.some((item: any) => !isPlainObject(item) || !hasOnlyKeys(item, ['role', 'content']) || !['user', 'assistant'].includes(item.role as string) || typeof item.content !== 'string' || !item.content.trim() || item.content.length > 4000)) {
@@ -290,7 +291,7 @@ app.post('/api/chat/title', limitAiRequests, async (req, res) => {
   }
 });
 
-app.post('/api/chat', limitAiRequests, async (req, res) => {
+app.post('/api/chat', limitAiRequests, requireNeonAuth, async (req, res) => {
   const raw = req.body?.messages;
   if (!isPlainObject(req.body) || !hasOnlyKeys(req.body, ['messages', 'images', 'documents', 'documentContext']) || !Array.isArray(raw) || raw.length < 1 || raw.length > 20) {
     return res.status(400).json({ message: 'Send between 1 and 20 chat messages.' });
@@ -354,7 +355,7 @@ app.post('/api/chat', limitAiRequests, async (req, res) => {
   } catch (error) { return res.status(502).json({ message: error instanceof Error ? error.message : 'AI chat failed.' }); }
 });
 
-app.post('/api/reactions/analyze', limitAiRequests, async (req, res) => {
+app.post('/api/reactions/analyze', limitAiRequests, requireNeonAuth, async (req, res) => {
   if (!isPlainObject(req.body) || !hasOnlyKeys(req.body, ['reactants', 'conditions'])) return res.status(400).json({ message: 'Unexpected reaction-analysis fields.' });
   const reactants = String(req.body?.reactants ?? '').trim();
   const conditions = String(req.body?.conditions ?? '').trim();
