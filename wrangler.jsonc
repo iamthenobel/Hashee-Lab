@@ -15,9 +15,9 @@
   },
   "previews": {
     "vars": {
-      "BACKEND_ORIGIN": "https://hashee-lab.onrender.com",
-      "VITE_NEON_AUTH_URL": "https://ep-young-block-bf7rc35d.neonauth.c-5.us-west-2.aws.neon.tech/neondb/auth",
-      "VITE_NEON_DATA_API_URL": "https://ep-young-block-bf7rc35d.apirest.c-5.us-west-2.aws.neon.tech/neondb/rest/v1"
+      "BACKEND_ORIGIN": "https://hashee-lab-staging.onrender.com",
+      "VITE_NEON_AUTH_URL": "https://REPLACE-WITH-STAGING-NEON-AUTH-ENDPOINT.invalid",
+      "VITE_NEON_DATA_API_URL": "https://REPLACE-WITH-STAGING-NEON-DATA-API-ENDPOINT.invalid"
     }
   },
   "observability": {

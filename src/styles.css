@@ -1272,3 +1272,15 @@ button,input,select,textarea { accent-color:var(--accent); }
 .learning-diagram svg rect { fill:color-mix(in srgb,var(--accent) 12%,var(--surface-2)); stroke:var(--accent-dim); }
 .learning-diagram svg path { fill:none; stroke:var(--accent-dim); stroke-width:2; }
 .learning-diagram figcaption { margin-top:10px; color:var(--muted); font-size:11px; line-height:1.6; }
+
+.beta-feedback-page { max-width: 900px; margin: 0 auto; }
+.beta-feedback-notice { border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; background: var(--surface); margin: 18px 0; }
+.beta-feedback-notice p { color: var(--muted); line-height: 1.65; margin: 8px 0 0; }
+.beta-feedback-form { display: grid; gap: 16px; max-width: 760px; }
+.beta-feedback-form label { display: grid; gap: 7px; font-size: 13px; color: var(--text); }
+.beta-feedback-form input,.beta-feedback-form textarea,.beta-feedback-form select { width: 100%; border: 1px solid var(--line); border-radius: 7px; padding: 11px 12px; color: var(--text); background: var(--surface); font: inherit; }
+.beta-feedback-form textarea { resize: vertical; line-height: 1.55; }
+.beta-feedback-form small,.beta-feedback-context { color: var(--muted); font-size: 12px; }
+.beta-feedback-form .primary-button { justify-self: start; }
+.beta-feedback-context code { overflow-wrap: anywhere; }
+.beta-feedback-back { margin-top: 24px; }

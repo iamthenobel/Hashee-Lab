@@ -8,6 +8,7 @@ import { AnalyticsTracker } from './components/AnalyticsTracker';
 const LearningCenter = lazy(() => import('./pages/LearningCenter').then((module) => ({ default: module.LearningCenter })));
 const LearningArticle = lazy(() => import('./pages/LearningCenter').then((module) => ({ default: module.LearningArticle })));
 const AnalyticsDashboard = lazy(() => import('./pages/AnalyticsDashboard').then((module) => ({ default: module.AnalyticsDashboard })));
+const BetaFeedbackPage = lazy(() => import('./pages/BetaFeedbackPage').then((module) => ({ default: module.BetaFeedbackPage })));
 
 const AuthPage = lazy(() => import('./pages/AuthPage').then((module) => ({ default: module.AuthPage })));
 const OnboardingPage = lazy(() => import('./pages/OnboardingPage').then((module) => ({ default: module.OnboardingPage })));
@@ -60,6 +61,7 @@ export function App() {
                 <Route path="/profile" element={<Profile />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/analytics" element={<AnalyticsDashboard />} />
+                <Route path="/feedback" element={<BetaFeedbackPage />} />
                 <Route path="/learn" element={<LearningCenter />} />
                 <Route path="/learn/:slug" element={<LearningArticle />} />
                 <Route path="/privacy" element={<PrivacyPolicy />} />

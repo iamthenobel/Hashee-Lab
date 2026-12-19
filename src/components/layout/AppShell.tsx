@@ -12,14 +12,16 @@ const navGroups = [
   { label: 'PHYSICAL CHEMISTRY', short: 'PHYS', items: [{ to: '/thermodynamics', label: 'Thermodynamics Studio', icon: Thermometer }] }
 ];
 const navItems = navGroups.flatMap(group => group.items);
-const utilityItems = [{ to: '/documentation', label: 'Documentation', icon: BookOpen }, { to: '/analytics', label: 'Analytics', icon: ChartNoAxesCombined }, { to: '/profile', label: 'Profile', icon: UserRound }, { to: '/settings', label: 'Settings', icon: Settings }];
+const utilityItems = [{ to: '/feedback', label: 'Beta Feedback', icon: MessageCircle }, { to: '/documentation', label: 'Documentation', icon: BookOpen }, { to: '/analytics', label: 'Analytics', icon: ChartNoAxesCombined }, { to: '/profile', label: 'Profile', icon: UserRound }, { to: '/settings', label: 'Settings', icon: Settings }];
 
 export function AppShell() {
   const [collapsed, setCollapsed] = useState(false);
+  const [betaFeedbackEnabled, setBetaFeedbackEnabled] = useState(false);
   const { user, signOut } = useAuth();
   const [dark, setDark] = useState(() => { try { return localStorage.getItem('hashee.theme') !== 'light'; } catch { return true; } });
   const location = useLocation();
-  const pageLabel = [...navItems, ...utilityItems, { to: '/privacy', label: 'Privacy Policy' }, { to: '/terms', label: 'Terms and Conditions' }].find((item) => item.to === location.pathname)?.label ?? 'Workbench';
+  const pageLabel = [...navItems, ...utilityItems.filter((item) => item.to !== '/feedback' || betaFeedbackEnabled), { to: '/privacy', label: 'Privacy Policy' }, { to: '/terms', label: 'Terms and Conditions' }].find((item) => item.to === location.pathname)?.label ?? 'Workbench';
+  useEffect(() => { fetch('/api/beta/status').then((response) => response.ok ? response.json() : null).then((status) => setBetaFeedbackEnabled(status?.enabled === true)).catch(() => setBetaFeedbackEnabled(false)); }, []);
   useEffect(() => { if (window.matchMedia('(max-width: 720px)').matches) setCollapsed(false); }, [location.pathname]);
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape" && collapsed) setCollapsed(false); };
@@ -47,7 +49,7 @@ export function AppShell() {
         {navGroups.map(group => <section className="nav-group" key={group.label}><div className="rail-label nav-group-label"><span className="rail-label-full">{group.label}</span><span className="rail-label-short">{group.short}</span></div><div className="nav-list">{group.items.map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end} className="nav-item" aria-label={collapsed ? label : undefined} title={collapsed ? label : undefined}><Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span></NavLink>)}</div></section>)}
       </nav>
       <div className="rail-spacer" /><div className="rail-label"><><span className="rail-label-full">SYSTEM</span><span className="rail-label-short">SYS</span></></div>
-      <nav className="nav-list" aria-label="System navigation">{utilityItems.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} className="nav-item" aria-label={collapsed ? label : undefined} title={collapsed ? label : undefined}><Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span></NavLink>)}</nav>
+      <nav className="nav-list" aria-label="System navigation">{utilityItems.filter((item) => item.to !== '/feedback' || betaFeedbackEnabled).map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} className="nav-item" aria-label={collapsed ? label : undefined} title={collapsed ? label : undefined}><Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span></NavLink>)}</nav>
     </aside>
     <a className="skip-link" href="#main-content">Skip to main content</a>
     <main className="main-canvas" id="main-content" tabIndex={-1}>
