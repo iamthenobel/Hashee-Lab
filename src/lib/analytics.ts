@@ -5,6 +5,7 @@ export type AnalyticsEventName =
 const CONSENT_KEY = 'hashee.analytics.consent';
 const CLIENT_ID_KEY = 'hashee.analytics.id';
 const SESSION_KEY = 'hashee.analytics.session';
+const LAST_SEEN_KEY = 'hashee.analytics.last_seen';
 const ALLOWED_ROUTES = new Set([
   '/', '/periodic-table', '/compounds', '/visualizer', '/formula',
   '/analytical-calculator', '/symmetry', '/spectroscopy', '/thermodynamics',
@@ -27,18 +28,21 @@ export function hasAnalyticsConsent(): boolean { return storageGet(CONSENT_KEY) 
 export function setAnalyticsConsent(granted: boolean) {
   storageSet(CONSENT_KEY, granted ? 'granted' : 'denied');
   if (!granted) {
-    try { localStorage.removeItem(CLIENT_ID_KEY); localStorage.removeItem(SESSION_KEY); } catch { /* Ignore unavailable storage. */ }
+    try { localStorage.removeItem(CLIENT_ID_KEY); localStorage.removeItem(LAST_SEEN_KEY); sessionStorage.removeItem(SESSION_KEY); } catch { /* Ignore unavailable storage. */ }
     return;
   }
   pseudonymousId();
 }
 export function trackEvent(event: AnalyticsEventName, route?: string) {
   if (!hasAnalyticsConsent()) return;
-  const safeRoute = route && ALLOWED_ROUTES.has(route) ? route : undefined;
-  const session = storageGet(SESSION_KEY) || (() => {
-    const value = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2);
-    storageSet(SESSION_KEY, value); return value;
-  })();
+  const safeRoute = route ? (ALLOWED_ROUTES.has(route) ? route : undefined) : '/';
+  if (!safeRoute) return;
+  let session: string | null = null;
+  try { session = sessionStorage.getItem(SESSION_KEY); } catch { /* Session storage is optional. */ }
+  if (!session) {
+    session = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2);
+    try { sessionStorage.setItem(SESSION_KEY, session); } catch { /* Session storage is optional. */ }
+  }
   const payload = { event, route: safeRoute, clientId: pseudonymousId(), sessionId: session, occurredAt: new Date().toISOString() };
   try {
     void fetch('/api/analytics/events', {
