@@ -185,7 +185,8 @@ app.get('/api/formula', (req, res) => {
 });
 app.post('/api/reactions/balance', (req, res) => {
   if (!isPlainObject(req.body) || !hasOnlyKeys(req.body, ['equation'])) return res.status(400).json({ message: 'Unexpected reaction fields.' });
-  const equation = String(req.body?.equation ?? '').trim();
+  if (typeof req.body.equation !== 'string') return res.status(400).json({ message: 'Equation must be a string.' });
+  const equation = req.body.equation.trim();
   if (!equation) return res.status(400).json({ message: 'Equation is required.' });
   try { return res.json(balanceReaction(equation)); } catch (error) { return res.status(400).json({ message: error instanceof Error ? error.message : 'Reaction could not be balanced.' }); }
 });
@@ -194,7 +195,7 @@ app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, requireNeonAuth
   const body = req.body;
   const allowedTechniques = ['FTIR', 'UV-Vis', '¹H NMR', '¹³C NMR', 'Mass spectrometry'];
   if (!allowedTechniques.includes(body.technique)) return res.status(400).json({ message: 'Select a supported spectroscopy technique.' });
-  if (typeof body.xUnit !== 'string' || body.xUnit.length > 20) return res.status(400).json({ message: 'A valid X-axis unit is required.' });
+  if (typeof body.xUnit !== 'string' || !body.xUnit.trim() || body.xUnit.length > 20) return res.status(400).json({ message: 'A valid X-axis unit is required.' });
   if (!Array.isArray(body.peaks) || body.peaks.length < 1 || body.peaks.length > 80) return res.status(400).json({ message: 'Provide between 1 and 80 detected spectral features.' });
   if (body.peaks.some((peak: any) => !isPlainObject(peak) || !hasOnlyKeys(peak, ['x', 'y', 'kind', 'assignment']) || !['maximum', 'minimum'].includes(peak?.kind))) return res.status(400).json({ message: 'Each feature must be classified as a maximum or minimum.' });
   if (body.peaks.some((peak: any) => typeof peak?.x !== 'number' || typeof peak?.y !== 'number' || !Number.isFinite(peak.x) || !Number.isFinite(peak.y))) return res.status(400).json({ message: 'Each feature must include finite numeric X and Y values.' });
@@ -204,6 +205,9 @@ app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, requireNeonAuth
     assignment: typeof peak?.assignment === 'string' ? peak.assignment.slice(0, 160) : undefined
   }));
   if (peaks.some(peak => !Number.isFinite(peak.x) || !Number.isFinite(peak.y))) return res.status(400).json({ message: 'Each feature must include finite X and Y values.' });
+  if (body.reference !== undefined && body.reference !== null && (!isPlainObject(body.reference) || !hasOnlyKeys(body.reference, ['label', 'tolerance', 'positions']))) return res.status(400).json({ message: 'The spectroscopy reference schema is invalid.' });
+  if (body.ruleBasedHints !== undefined && (!Array.isArray(body.ruleBasedHints) || body.ruleBasedHints.length > 40 || body.ruleBasedHints.some((item: unknown) => typeof item !== 'string' || item.length > 240))) return res.status(400).json({ message: 'Rule-based hints must be strings up to 240 characters.' });
+  if (body.processing !== undefined && (!Array.isArray(body.processing) || body.processing.length > 10 || body.processing.some((item: unknown) => typeof item !== 'string' || item.length > 160))) return res.status(400).json({ message: 'Processing notes must be strings up to 160 characters.' });
   const referenceInput = body.reference && typeof body.reference === 'object' ? {
     label: String(body.reference.label ?? 'User reference').slice(0, 120),
     tolerance: Number(body.reference.tolerance),
@@ -357,8 +361,9 @@ app.post('/api/chat', limitAiRequests, requireNeonAuth, async (req, res) => {
 
 app.post('/api/reactions/analyze', limitAiRequests, requireNeonAuth, async (req, res) => {
   if (!isPlainObject(req.body) || !hasOnlyKeys(req.body, ['reactants', 'conditions'])) return res.status(400).json({ message: 'Unexpected reaction-analysis fields.' });
-  const reactants = String(req.body?.reactants ?? '').trim();
-  const conditions = String(req.body?.conditions ?? '').trim();
+  if (typeof req.body.reactants !== 'string' || (req.body.conditions !== undefined && typeof req.body.conditions !== 'string')) return res.status(400).json({ message: 'Reactants and conditions must be strings.' });
+  const reactants = req.body.reactants.trim();
+  const conditions = (req.body.conditions ?? '').trim();
   if (!reactants) return res.status(400).json({ message: 'Enter at least one reactant or reaction context.' });
   if (reactants.length > 1000 || conditions.length > 1000) return res.status(413).json({ message: 'Reaction context is too long.' });
   try { return res.json(await analyzeReaction(reactants, conditions)); } catch (error) { return res.status(502).json({ message: error instanceof Error ? error.message : 'Reaction analysis failed.' }); }
