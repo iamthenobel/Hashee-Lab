@@ -1,0 +1,32 @@
+# Separate Render service blueprint. Configure staging-only Neon and AI credentials in Render.
+services:
+  - type: web
+    name: hashee-lab-staging
+    runtime: node
+    plan: starter
+    branch: phase-8-controlled-beta-testing
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
+    startCommand: pnpm start
+    healthCheckPath: /api/health
+    autoDeploy: false
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: BETA_ENVIRONMENT
+        value: staging
+      - key: BETA_FEEDBACK_ENABLED
+        value: "true"
+      - key: VITE_NEON_AUTH_URL
+        sync: false
+      - key: VITE_NEON_DATA_API_URL
+        sync: false
+      - key: BETA_PRODUCTION_NEON_AUTH_URL
+        sync: false
+      - key: BETA_PRODUCTION_NEON_DATA_API_URL
+        sync: false
+      - key: BETA_FEEDBACK_DATA_API_URL
+        sync: false
+      - key: BETA_FEEDBACK_BEARER_TOKEN
+        sync: false
+      - key: TRUST_PROXY
+        value: "true"

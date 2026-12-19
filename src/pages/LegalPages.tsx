@@ -13,15 +13,17 @@ export function PrivacyPolicy() {
       <p>Information is used to authenticate you, provide and maintain the scientific workspace, save your preferences and conversations, respond to requests, protect the service, and improve reliability. Optional product announcements are sent only when you enable the relevant consent.</p>
       <h2>3. Optional product analytics</h2>
       <p>Optional product analytics is disabled by default and is sent only after you enable it in Settings. If enabled, we collect limited event counts such as page views, tool opens and successful registrations, together with an allowlisted route and random pseudonymous browser and session identifiers. We do not intentionally collect formulas, chemical search terms, reaction equations, prompts, uploaded files, document contents, passwords, API keys, email addresses or account identifiers through this event collector. You can withdraw consent in Settings; withdrawal stops future events, but previously aggregated anonymous counts cannot be linked back to you. Current analytics aggregates are held in application process memory and may be reset when the service restarts.</p>
-      <h2>4. Service providers and processing</h2>
+      <h2>4. Controlled beta feedback</h2>
+      <p>When the controlled beta is enabled, feedback submitted through the beta form is stored in a separate staging database for triage and product improvement. The form collects a report category, perceived severity, summary, description, optional reproduction steps and expected/actual results, a page path without query parameters, and a beta build label. It does not request an email address, account identifier, file upload, or private chat content. The service does not persist the submitter's IP address in the feedback table. Authorized project maintainers can access reports for review and resolution. Do not submit passwords, API keys, personal information, patient data, confidential research, or private conversations. A retention schedule will be confirmed before external beta invitations; reports are not intended as a permanent archive.</p>
+      <h2>5. Service providers and processing</h2>
       <p>Hashee Lab relies on infrastructure and service providers for authentication, database storage, hosting and AI-assisted features. Information necessary to fulfil a request may be processed by those providers. Their processing is subject to their own terms and privacy documentation.</p>
-      <h2>5. Storage and security</h2>
+      <h2>6. Storage and security</h2>
       <p>Account data and saved workspace information are stored using access controls intended to restrict records to their account owner. No internet service can guarantee absolute security. Keep your sign-in credentials private and contact the service team if you suspect unauthorised access.</p>
-      <h2>6. Retention and your choices</h2>
+      <h2>7. Retention and your choices</h2>
       <p>Saved profile information, preferences and conversations are retained to provide account features until they are changed or deleted, or the account is removed through an available account-management process. You can edit profile information and workspace preferences in the app. Chat history can be managed from the AI Chat Room.</p>
-      <h2>7. Children and age requirements</h2>
+      <h2>8. Children and age requirements</h2>
       <p>Hashee Lab accounts are intended for users aged 13 or older. Users under the age of majority in their location should use the service with any supervision required by local law.</p>
-      <h2>8. Changes and contact</h2>
+      <h2>9. Changes and contact</h2>
       <p>This policy may be updated as the service changes. The current version will be published on this page. For privacy questions or requests, use the contact channel made available by the service operator.</p>
       <p className="legal-related">See also the <Link to="/terms">Terms and Conditions</Link>.</p>
     </article>

@@ -14,6 +14,7 @@ import { extractDocument, type ExtractedDocument } from './document-extract';
 import { generateImage } from './image-generate';
 import { generateDocument } from './document-generate';
 import { classifyCompoundQuery, localCompoundReference } from './compound-search';
+import { validateBetaFeedback } from './beta-feedback';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '../..');
@@ -33,6 +34,25 @@ async function loadEnvironmentFile() {
 }
 
 await loadEnvironmentFile();
+function assertBetaEnvironmentConfiguration() {
+  const staging = process.env.BETA_ENVIRONMENT === 'staging';
+  const enabled = process.env.BETA_FEEDBACK_ENABLED === 'true';
+  if (enabled && !staging) throw new Error('Beta feedback may only be enabled in staging.');
+  if (!staging) return;
+  const names = ['VITE_NEON_AUTH_URL','VITE_NEON_DATA_API_URL','BETA_PRODUCTION_NEON_AUTH_URL','BETA_PRODUCTION_NEON_DATA_API_URL','BETA_FEEDBACK_DATA_API_URL','BETA_FEEDBACK_BEARER_TOKEN'];
+  const missing = names.filter((name) => !process.env[name]?.trim());
+  if (missing.length) throw new Error('Staging isolation configuration is incomplete: ' + missing.join(', '));
+  const trim = (value: string) => value.endsWith('/') ? value.slice(0, -1) : value;
+  const auth = trim(process.env.VITE_NEON_AUTH_URL!);
+  const data = trim(process.env.VITE_NEON_DATA_API_URL!);
+  const authHost = new URL(auth).host.toLowerCase(); const dataHost = new URL(data).host.toLowerCase();
+  const productionAuthHost = new URL(trim(process.env.BETA_PRODUCTION_NEON_AUTH_URL!)).host.toLowerCase();
+  const productionDataHost = new URL(trim(process.env.BETA_PRODUCTION_NEON_DATA_API_URL!)).host.toLowerCase();
+  if (authHost === productionAuthHost || dataHost === productionDataHost) throw new Error('Staging Neon endpoint hosts must be separate from production.');
+  if (!auth.startsWith('https://') || !data.startsWith('https://')) throw new Error('Staging Neon endpoints must use HTTPS.');
+  if (trim(process.env.BETA_FEEDBACK_DATA_API_URL!) !== data) throw new Error('Feedback storage must use the staging Neon Data API endpoint.');
+}
+assertBetaEnvironmentConfiguration();
 const port = Number(process.env.PORT ?? 3000);
 const pubchemBase = process.env.PUBCHEM_BASE_URL ?? 'https://pubchem.ncbi.nlm.nih.gov/rest/pug';
 const cache = new Map<string, { expires: number; value: unknown }>();
@@ -40,6 +60,7 @@ const cacheTtl = 5 * 60 * 1000;
 const maxCacheEntries = 500;
 const aiRequestWindows = new Map<string, { count: number; expiresAt: number }>();
 const spectroscopyRequestWindows = new Map<string, { count: number; expiresAt: number }>();
+const betaFeedbackRateWindows = new Map<string, { count: number; expiresAt: number }>();
 let pubchemStatus: 'not checked' | 'available' | 'unavailable' = 'not checked';
 let neonProbeLatencyMs: number | null = null;
 type ProductEventName = 'page_view' | 'tool_open' | 'calculation_completed' | 'calculation_failed' | 'user_registered' | 'returning_user' | 'document_export' | 'feature_engagement';
@@ -86,7 +107,7 @@ app.use((req, res, next) => {
   });
   next();
 });
-app.use(express.json({ limit: '12mb' }));
+app.use(express.json({ limit: '12mb', verify: (req, _res, buffer) => { if (req.url?.split('?')[0] === '/api/beta/feedback' && buffer.length > 12000) { const error = new Error('Feedback submission is too large.') as Error & { status: number }; error.status = 413; throw error; } } }));
 
 function limitAiRequests(req: express.Request, res: express.Response, next: express.NextFunction) {
   const now = Date.now();
@@ -139,6 +160,28 @@ app.get('/runtime-config.js', (_req, res) => {
   );
 });
 
+app.get('/api/beta/status', (_req, res) => res.set('Cache-Control', 'no-store').json({ enabled: process.env.BETA_ENVIRONMENT === 'staging' && process.env.BETA_FEEDBACK_ENABLED === 'true' }));
+
+app.post('/api/beta/feedback', async (req, res) => {
+  if (process.env.BETA_ENVIRONMENT !== 'staging' || process.env.BETA_FEEDBACK_ENABLED !== 'true') return res.status(404).json({ message: 'Beta feedback is not enabled in this environment.' });
+  if (typeof req.headers['content-length'] === 'string' && Number(req.headers['content-length']) > 12000) return res.status(413).json({ message: 'Feedback submission is too large.' });
+  const validated = validateBetaFeedback(req.body);
+  if (!validated.ok) return res.status(400).json({ message: validated.message });
+  const now = Date.now();
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  const rateKey = createHash('sha256').update(ip).digest('hex');
+  const current = betaFeedbackRateWindows.get(rateKey);
+  if (!current || current.expiresAt <= now) betaFeedbackRateWindows.set(rateKey, { count: 1, expiresAt: now + 1800000 });
+  else if (current.count >= 5) { res.setHeader('Retry-After', String(Math.max(1, Math.ceil((current.expiresAt - now) / 1000)))); return res.status(429).json({ message: 'Feedback limit reached. Try again in 30 minutes.' }); }
+  else current.count++;
+  if (betaFeedbackRateWindows.size > 10000) { for (const [key, window] of betaFeedbackRateWindows) if (window.expiresAt <= now) betaFeedbackRateWindows.delete(key); while (betaFeedbackRateWindows.size > 10000) { const oldest = betaFeedbackRateWindows.keys().next().value; if (!oldest) break; betaFeedbackRateWindows.delete(oldest); } }
+  const feedbackBase = process.env.BETA_FEEDBACK_DATA_API_URL!; const endpoint = (feedbackBase.endsWith('/') ? feedbackBase.slice(0, -1) : feedbackBase) + '/beta_feedback';
+  try {
+    const response = await fetch(endpoint, { method: 'POST', headers: { Authorization: 'Bearer ' + process.env.BETA_FEEDBACK_BEARER_TOKEN, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(validated.value), signal: AbortSignal.timeout(8000) });
+    if (!response.ok) { console.error(JSON.stringify({ level: 'error', event: 'beta_feedback_store_failed', statusCode: response.status })); return res.status(503).json({ message: 'Feedback storage is temporarily unavailable. Please retry later.' }); }
+    return res.status(202).json({ accepted: true, message: 'Feedback received. Thank you for helping test Hashee Lab.' });
+  } catch { console.error(JSON.stringify({ level: 'error', event: 'beta_feedback_store_unreachable' })); return res.status(503).json({ message: 'Feedback storage is temporarily unavailable. Please retry later.' }); }
+});
 app.get('/api/health', (_req, res) => res.json({
   status: 'ok',
   pubchem: pubchemStatus,
