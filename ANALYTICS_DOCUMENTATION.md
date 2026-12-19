@@ -31,7 +31,7 @@ The current collector is intentionally first-party and has no third-party analyt
 | `document_export` | A user initiated a document export | Call `trackExport(route)` after successful export |
 | `feature_engagement` | A meaningful feature interaction | Call `trackFeature(route)` from the feature completion handler |
 
-The exported helpers in `src/lib/analytics.ts` intentionally accept no arbitrary event properties. Calculation and export call sites should be added only where the success/failure state is known; do not infer success from a button click.
+The exported helpers in `src/lib/analytics.ts` intentionally accept no arbitrary event properties. A fetch observer records HTTP outcomes for the allowlisted server-backed formula, reaction-balance, reaction-analysis and spectroscopy-analysis endpoints, plus successful generated-document exports. It inspects only URL path and response status; it never reads request or response bodies. Local-only calculations and browser-generated exports still require explicit verified call-site instrumentation; feature engagement helper calls should be added only for meaningful completed interactions.
 
 ## Metrics and interpretation
 
