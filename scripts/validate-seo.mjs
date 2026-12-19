@@ -100,7 +100,7 @@ for (const article of learningContent.articles) {
   const file = path.join(dist, 'learn', article.slug, 'index.html');
   const html = await readFile(file, 'utf8').catch(() => '');
   check(Boolean(html), `Missing prerendered learning article: ${article.slug}`);
-  check((html.match(/<h1\\b/gi) ?? []).length === 1, `${article.slug}: expected exactly one H1`);
+  check(html.split('<h1').length - 1 === 1, `${article.slug}: expected exactly one H1`);
   check(html.includes(`<link rel="canonical" href="${SEO_SITE_URL}/learn/${article.slug}/">`), `${article.slug}: canonical mismatch`);
   check(html.includes('application/ld+json') && html.includes('"@type":"Article"'), `${article.slug}: Article structured data missing`);
   check(html.includes(article.toolPath), `${article.slug}: related tool link missing`);
