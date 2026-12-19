@@ -119,7 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Older SDK responses may omit the JWT from getSession(); use the
     // dedicated JWT endpoint as a compatibility fallback.
     if (typeof token !== 'string' || !token) {
-      const tokenResponse = await authClient.token();
+      const tokenResponse = await (authClient as unknown as { token: () => Promise<unknown> }).token();
       const tokenResult = unwrapAuthResult<{ token?: string }>(tokenResponse);
       token = tokenResult?.token;
     }
