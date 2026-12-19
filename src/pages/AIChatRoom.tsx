@@ -47,6 +47,7 @@ export function AIChatRoom() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [menuPosition, setMenuPosition] = useState<{ top: number; right: number } | null>(null);
   const [pinnedIds, setPinnedIds] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('hashee.pinnedChats') || '[]'); } catch { return []; } });
   const activeConversationRef = useRef<string | null>(null);
   const persistedCountRef = useRef(0);
@@ -481,8 +482,8 @@ export function AIChatRoom() {
           {!historyLoading && savedConversations.length === 0 && <p className="ai-chat-history-empty">Your saved conversations will appear here.</p>}
           {[...savedConversations].sort((a, b) => Number(pinnedIds.includes(b.id)) - Number(pinnedIds.includes(a.id))).map(item => <div className={`ai-chat-history-row ${activeConversationId === item.id ? 'is-active' : ''}`} key={item.id}>
             <button type="button" className="ai-chat-history-item" onClick={() => { void openSavedConversation(item.id); setHistoryOpen(false); setOpenMenuId(null); }}><span>{pinnedIds.includes(item.id) && <Pin size={12} aria-label="Pinned"/>}{item.title}</span><small>{new Date(item.updated_at || item.created_at).toLocaleDateString()}</small></button>
-            <div className="ai-chat-history-menu-wrap"><button type="button" className="ai-chat-history-menu-trigger" aria-label={`Options for ${item.title}`} aria-expanded={openMenuId === item.id} onClick={() => setOpenMenuId(current => current === item.id ? null : item.id)}><MoreVertical size={17}/></button>
-              {openMenuId === item.id && <div className="ai-chat-history-menu" role="menu">
+            <div className="ai-chat-history-menu-wrap"><button type="button" className="ai-chat-history-menu-trigger" aria-label={`Options for ${item.title}`} aria-expanded={openMenuId === item.id} onClick={(event) => { if (openMenuId === item.id) { setOpenMenuId(null); setMenuPosition(null); } else { const rect = event.currentTarget.getBoundingClientRect(); setMenuPosition({ top: Math.min(rect.bottom + 5, window.innerHeight - 170), right: Math.max(8, window.innerWidth - rect.right) }); setOpenMenuId(item.id); } }}><MoreVertical size={17}/></button>
+              {openMenuId === item.id && <div className="ai-chat-history-menu" role="menu" style={menuPosition ? { top: menuPosition.top, right: menuPosition.right } : undefined}>
                 <button type="button" role="menuitem" onClick={() => togglePinned(item.id)}><Pin size={14}/>{pinnedIds.includes(item.id) ? 'Unpin' : 'Pin'}</button>
                 <button type="button" role="menuitem" onClick={() => void renameConversation(item)}><Pencil size={14}/>Rename</button>
                 <button type="button" role="menuitem" onClick={() => void shareConversation(item)}><Share2 size={14}/>Share</button>
