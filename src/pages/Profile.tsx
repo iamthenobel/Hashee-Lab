@@ -32,7 +32,7 @@ export function Profile() {
     return () => { active = false; };
   }, [user, getAccessToken]);
 
-  const update = <K extends keyof UserProfile>(key: K, value: UserProfile[K]) => {
+  const update = <K extends keyof UserProfile,>(key: K, value: UserProfile[K]) => {
     setProfile(current => current ? { ...current, [key]: value } : current);
     setNotice('');
   };
