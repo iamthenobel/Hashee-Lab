@@ -6,6 +6,12 @@ export function AnalyticsTracker() {
   const location = useLocation();
   useEffect(() => {
     if (!hasAnalyticsConsent()) return;
+    const now = Date.now();
+    try {
+      const lastSeen = Number(localStorage.getItem('hashee.analytics.last_seen') || 0);
+      if (lastSeen && now - lastSeen > 30 * 60 * 1000) trackEvent('returning_user', location.pathname);
+      localStorage.setItem('hashee.analytics.last_seen', String(now));
+    } catch { /* Analytics remains optional when storage is unavailable. */ }
     trackEvent('page_view', location.pathname);
     if (location.pathname !== '/') trackEvent('tool_open', location.pathname);
     const returning = (() => {
