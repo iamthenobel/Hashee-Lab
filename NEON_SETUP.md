@@ -68,7 +68,13 @@ The deployed healthcheck endpoint is:
 
 `https://br-wandering-sun-bnsjq5hu-healthcheck.compute.c-10.us-east-2.aws.neon.tech/`
 
-It returned HTTP 200 with:
+The authenticated AI Gateway catalog check is:
+
+`https://br-wandering-sun-bnsjq5hu-healthcheck.compute.c-10.us-east-2.aws.neon.tech/ai-gateway`
+
+It returned HTTP 200 with `{"status":"ok","modelCount":25,"enabledModelCount":0}`. The gateway credential works, but no model is currently enabled because this Neon organization has not purchased prepaid AI Gateway credits. Add a payment card and buy credits from Neon Console → Billing before expecting chat or reaction analysis to use the gateway.
+
+The root healthcheck returned HTTP 200 with:
 
 ```json
 {
@@ -87,6 +93,6 @@ The Neon Auth JWKS endpoint is publicly reachable. Unauthenticated requests to t
 
 - The staging Render service has not yet been created; the existing Render service is production and was not changed. The trusted staging origin configured in Neon is `https://hashee-lab-staging.onrender.com`, plus `http://localhost:3000`. Confirm that hostname when creating the staging service.
 - Realtime is provisioned and its allowed origins are set, but it is not used by the current UI. Neon Realtime currently rejects subscriptions to RLS-enabled tables, and this app's user-owned tables are intentionally RLS-protected. Do not disable RLS to make subscriptions work.
-- The AI Gateway provider is wired into text chat and reaction analysis. It requires the CLI-pulled `NEON_AI_GATEWAY_TOKEN` and prepaid AI Gateway credits; no model inference was executed during this setup.
+- The AI Gateway provider is wired into text chat and reaction analysis. The Function successfully authenticated to `/v1/models` and listed 25 models, but zero were enabled. Add a payment card and purchase prepaid credits before model inference can succeed; no billable inference was run during this setup.
 - The `healthcheck` Function is a diagnostics endpoint, not an authenticated application API. Do not add private data or mutations to it.
 - A local `npm run build`, app start, and signed-in end-to-end browser test still need to be run from a checkout with the CLI-generated environment. GitHub CI should provide the remote build/typecheck/test verification after these commits.
