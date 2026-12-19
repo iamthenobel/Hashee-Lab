@@ -24,11 +24,62 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://lab.hashee.space/#organization","name":"Hashee Lab","url":"https://lab.hashee.space/"},{"@type":"WebSite","@id":"https://lab.hashee.space/#website","url":"https://lab.hashee.space/","name":"Hashee Lab","publisher":{"@id":"https://lab.hashee.space/#organization"},"inLanguage":"en"}]}</script>
     <title>Hashee Lab | Interactive Chemistry Tools &amp; Calculators</title>
+    <script>document.documentElement.classList.add('js');</script>
+    <style>
+      :root{color-scheme:dark;background:#111411;font-family:Inter,ui-sans-serif,system-ui,sans-serif}
+      body{margin:0;min-width:320px;background:#111411;color:#e7ece6}
+      .initial-loading{display:none}
+      .js .initial-loading{display:flex;min-height:100vh;width:100%;background:#111411}
+      .js .seo-home-fallback{display:none}
+      .initial-rail{display:flex;flex:0 0 248px;flex-direction:column;gap:25px;padding:25px 17px;border-right:1px solid #2b342c;background:#171b17}
+      .initial-brand{display:flex;align-items:center;gap:11px;padding:0 4px 8px}
+      .initial-brand>div,.initial-nav-group,.initial-heading,.initial-card{display:grid;gap:12px}
+      .initial-nav-group{padding:0 8px;gap:13px}
+      .initial-main{min-width:0;flex:1}
+      .initial-topbar{height:68px;display:flex;align-items:center;justify-content:space-between;padding:0 34px;border-bottom:1px solid #2b342c}
+      .initial-topbar>div{display:flex;gap:10px}
+      .initial-content{max-width:1550px;margin:0 auto;padding:38px 42px 70px;width:100%}
+      .initial-heading{justify-items:start;gap:13px;margin-bottom:29px}
+      .initial-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px}
+      .initial-panels{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(260px,.8fr);gap:20px}
+      .initial-card{align-content:start;gap:14px;min-width:0;padding:19px;border:1px solid #2b342c;border-radius:9px;background:#171b17}
+      .initial-panel{min-height:240px;align-content:center}
+      .initial-block{display:block;flex:none;width:var(--w,100%);height:var(--h,14px);max-width:100%;border-radius:var(--r,6px);background:linear-gradient(100deg,#1d231e 25%,#303b30 42%,#1d231e 62%);background-size:220% 100%;animation:initial-shimmer 1.45s ease-in-out infinite}
+      @keyframes initial-shimmer{to{background-position-x:-220%}}
+      @media(max-width:900px){.initial-rail{flex-basis:78px;align-items:center;padding-inline:12px}.initial-rail .initial-nav-group>:not(:first-child),.initial-brand>div{display:none}.initial-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.initial-content{padding:30px 24px 55px}}
+      @media(max-width:620px){.initial-rail{display:none}.initial-topbar{padding:0 18px}.initial-content{padding:26px 16px 45px}.initial-panels{grid-template-columns:1fr;gap:12px}.initial-panel-secondary{display:none}}
+      @media(prefers-reduced-motion:reduce){.initial-block{animation:none;background:#222923}}
+    </style>
     <script src="/runtime-config.js"></script>
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to main content</a>
     <div id="root">
+      <div class="initial-loading" role="status" aria-label="Loading Hashee Lab">
+        <span style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap">Loading page content…</span>
+        <aside class="initial-rail" aria-hidden="true">
+          <div class="initial-brand"><span class="initial-block" style="--w:38px;--h:38px;--r:8px"></span><div><span class="initial-block" style="--w:88px;--h:10px"></span><span class="initial-block" style="--w:70px;--h:6px"></span></div></div>
+          <div class="initial-nav-group"><span class="initial-block" style="--w:68px;--h:7px"></span><span class="initial-block" style="--w:78%;--h:10px"></span><span class="initial-block" style="--w:64%;--h:10px"></span></div>
+          <div class="initial-nav-group"><span class="initial-block" style="--w:68px;--h:7px"></span><span class="initial-block" style="--w:78%;--h:10px"></span><span class="initial-block" style="--w:64%;--h:10px"></span></div>
+          <div class="initial-nav-group"><span class="initial-block" style="--w:68px;--h:7px"></span><span class="initial-block" style="--w:78%;--h:10px"></span><span class="initial-block" style="--w:64%;--h:10px"></span></div>
+        </aside>
+        <section class="initial-main" aria-hidden="true">
+          <header class="initial-topbar"><span class="initial-block" style="--w:150px;--h:8px"></span><div><span class="initial-block" style="--w:30px;--h:30px;--r:7px"></span><span class="initial-block" style="--w:30px;--h:30px;--r:7px"></span></div></header>
+          <div class="initial-content">
+            <div class="initial-heading"><span class="initial-block" style="--w:130px;--h:7px"></span><span class="initial-block" style="--w:min(360px,75%);--h:34px"></span><span class="initial-block" style="--w:min(520px,90%);--h:10px"></span></div>
+            <div class="initial-metrics">
+              <div class="initial-card"><span class="initial-block" style="--w:55%;--h:7px"></span><span class="initial-block" style="--w:42%;--h:25px"></span><span class="initial-block" style="--w:68%;--h:7px"></span></div>
+              <div class="initial-card"><span class="initial-block" style="--w:55%;--h:7px"></span><span class="initial-block" style="--w:42%;--h:25px"></span><span class="initial-block" style="--w:68%;--h:7px"></span></div>
+              <div class="initial-card"><span class="initial-block" style="--w:55%;--h:7px"></span><span class="initial-block" style="--w:42%;--h:25px"></span><span class="initial-block" style="--w:68%;--h:7px"></span></div>
+              <div class="initial-card"><span class="initial-block" style="--w:55%;--h:7px"></span><span class="initial-block" style="--w:42%;--h:25px"></span><span class="initial-block" style="--w:68%;--h:7px"></span></div>
+            </div>
+            <div class="initial-panels">
+              <div class="initial-card initial-panel"><span class="initial-block" style="--w:32%;--h:9px"></span><span class="initial-block" style="--w:74%;--h:23px"></span><span class="initial-block" style="--w:92%;--h:9px"></span><span class="initial-block" style="--w:85%;--h:9px"></span><span class="initial-block" style="--w:130px;--h:34px"></span></div>
+              <div class="initial-card initial-panel initial-panel-secondary"><span class="initial-block" style="--w:55%;--h:9px"></span><span class="initial-block" style="--h:42px"></span><span class="initial-block" style="--h:42px"></span><span class="initial-block" style="--h:42px"></span></div>
+            </div>
+          </div>
+        </section>
+      </div>
       <main id="main-content" class="seo-home-fallback">
         <h1>Hashee Lab: Interactive Chemistry Tools</h1>
         <p>Explore chemistry calculation and analysis guides covering chemical equations, molecular mass, analytical chemistry, thermodynamics, equilibrium, kinetics, FTIR, NMR, and molecular structures.</p>
