@@ -50,12 +50,14 @@ export async function chatWithAssistant(messages: ChatMessage[], images: ChatIma
       const response = provider.kind === 'gemini'
         ? await fetch(`${provider.endpoint}/models/${selectedModel}:generateContent`, {
             method: 'POST',
+            redirect: 'error',
             headers: { 'content-type': 'application/json', 'x-goog-api-key': provider.key },
             body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: messages.map((message, index) => ({ role: message.role === 'assistant' ? 'model' : 'user', parts: [{ text: message.content }, ...(images.length && index === messages.length - 1 ? images.map(image => ({ inlineData: { mimeType: image.mimeType, data: image.data } })) : [])] })), generationConfig: { temperature: 0.2, maxOutputTokens } }),
             signal: AbortSignal.timeout(90000)
           })
         : await fetch(provider.endpoint, {
             method: 'POST',
+            redirect: 'error',
             headers: { 'content-type': 'application/json', authorization: `Bearer ${provider.key}` },
             body: JSON.stringify({ model: selectedModel, messages: [{ role: 'system', content: system }, ...messages.map((message, index) => images.length && index === messages.length - 1 ? { role: message.role, content: [{ type: 'text', text: message.content }, ...images.map(image => ({ type: 'image_url', image_url: { url: `data:${image.mimeType};base64,${image.data}` } }))] } : message)], max_tokens: maxOutputTokens, temperature: 0.2 }),
             signal: AbortSignal.timeout(30000)
