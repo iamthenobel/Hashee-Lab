@@ -395,6 +395,7 @@ export function AIChatRoom() {
     finally { setGenerationLoading(false); }
   };
   const send = async (text = draft) => {
+    if (!user) { setError('Sign in to use Hashee AI.'); return; }
     const hasAttachments = attachments.length > 0 || images.length > 0;
     const defaultPrompt = attachments.length && images.length ? 'Please analyze the attached documents and images.' : attachments.length ? 'Please analyze the attached document(s).' : 'Please analyze the attached image(s).';
     const content = text.trim() || (hasAttachments ? defaultPrompt : '');
