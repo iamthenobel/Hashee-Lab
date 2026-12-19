@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /login
+Disallow: /signup
+Disallow: /onboarding
+Disallow: /auth/
+Disallow: /profile
+Disallow: /settings
+Disallow: /ai-chat
+
+Sitemap: https://lab.hashee.space/sitemap.xml
