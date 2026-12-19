@@ -13,6 +13,7 @@ import { extractDocument, type ExtractedDocument } from './document-extract';
 import { generateImage } from './image-generate';
 import { generateDocument } from './document-generate';
 import { classifyCompoundQuery, localCompoundReference } from './compound-search';
+import { createRateLimit, hasOnlyKeys, isPlainObject, protectApiOrigin } from './security';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '../..');
@@ -37,8 +38,6 @@ const pubchemBase = process.env.PUBCHEM_BASE_URL ?? 'https://pubchem.ncbi.nlm.ni
 const cache = new Map<string, { expires: number; value: unknown }>();
 const cacheTtl = 5 * 60 * 1000;
 const maxCacheEntries = 500;
-const aiRequestWindows = new Map<string, { count: number; expiresAt: number }>();
-const spectroscopyRequestWindows = new Map<string, { count: number; expiresAt: number }>();
 let pubchemStatus: 'not checked' | 'available' | 'unavailable' = 'not checked';
 
 const app = express();
@@ -53,35 +52,18 @@ app.use((_req, res, next) => {
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
   res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
   if (isProduction) {
-    res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    res.setHeader('X-DNS-Prefetch-Control', 'off');
+    res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
     res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://unpkg.com 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://pubchem.ncbi.nlm.nih.gov; connect-src 'self' https://unpkg.com https://ep-young-block-bf7rc35d.neonauth.c-5.us-west-2.aws.neon.tech https://ep-young-block-bf7rc35d.apirest.c-5.us-west-2.aws.neon.tech; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
   }
   next();
 });
-app.use(express.json({ limit: '12mb' }));
+app.use('/api', protectApiOrigin);
+app.use(express.json({ limit: '11mb', strict: true, type: 'application/json' }));
 
-function limitAiRequests(req: express.Request, res: express.Response, next: express.NextFunction) {
-  const now = Date.now();
-  const key = req.ip || req.socket.remoteAddress || 'unknown';
-  const current = aiRequestWindows.get(key);
-  if (!current || current.expiresAt <= now) {
-    aiRequestWindows.set(key, { count: 1, expiresAt: now + 60_000 });
-  } else if (current.count >= 10) {
-    res.setHeader('Retry-After', String(Math.max(1, Math.ceil((current.expiresAt - now) / 1000))));
-    return res.status(429).json({ message: 'Too many AI requests. Wait a minute and try again.' });
-  } else {
-    current.count++;
-  }
-  if (aiRequestWindows.size > 10_000) {
-    for (const [ip, window] of aiRequestWindows) if (window.expiresAt <= now) aiRequestWindows.delete(ip);
-    while (aiRequestWindows.size > 10_000) {
-      const oldestIp = aiRequestWindows.keys().next().value;
-      if (!oldestIp) break;
-      aiRequestWindows.delete(oldestIp);
-    }
-  }
-  return next();
-}
+const limitAiRequests = createRateLimit({ scope: 'ai', limit: 10, windowMs: 60_000 });
+const limitSpectroscopyAnalysis = createRateLimit({ scope: 'spectroscopy', limit: 8, windowMs: 60_000 });
 
 function cached<T>(key: string): T | undefined {
   const entry = cache.get(key);
@@ -201,32 +183,19 @@ app.get('/api/formula', (req, res) => {
   try { return res.json(parseFormula(value)); } catch (error) { return res.status(400).json({ message: error instanceof Error ? error.message : 'Formula could not be parsed.' }); }
 });
 app.post('/api/reactions/balance', (req, res) => {
+  if (!isPlainObject(req.body) || !hasOnlyKeys(req.body, ['equation'])) return res.status(400).json({ message: 'Unexpected reaction fields.' });
   const equation = String(req.body?.equation ?? '').trim();
   if (!equation) return res.status(400).json({ message: 'Equation is required.' });
   try { return res.json(balanceReaction(equation)); } catch (error) { return res.status(400).json({ message: error instanceof Error ? error.message : 'Reaction could not be balanced.' }); }
 });
-function limitSpectroscopyAnalysis(req: express.Request, res: express.Response, next: express.NextFunction) {
-  const now = Date.now();
-  const key = req.ip || req.socket.remoteAddress || 'unknown';
-  const current = spectroscopyRequestWindows.get(key);
-  if (!current || current.expiresAt <= now) spectroscopyRequestWindows.set(key, { count: 1, expiresAt: now + 60_000 });
-  else if (current.count >= 8) {
-    res.setHeader('Retry-After', String(Math.max(1, Math.ceil((current.expiresAt - now) / 1000))));
-    return res.status(429).json({ message: 'Too many spectroscopy AI requests. Wait a minute and try again.' });
-  } else current.count++;
-  if (spectroscopyRequestWindows.size > 10_000) {
-    for (const [ip, window] of spectroscopyRequestWindows) if (window.expiresAt <= now) spectroscopyRequestWindows.delete(ip);
-  }
-  return next();
-}
-
 app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, async (req, res) => {
-  const body = req.body ?? {};
+  if (!isPlainObject(req.body) || !hasOnlyKeys(req.body, ['technique', 'xUnit', 'peaks', 'reference', 'ruleBasedHints', 'processing'])) return res.status(400).json({ message: 'Unexpected spectroscopy-analysis fields.' });
+  const body = req.body;
   const allowedTechniques = ['FTIR', 'UV-Vis', '¹H NMR', '¹³C NMR', 'Mass spectrometry'];
   if (!allowedTechniques.includes(body.technique)) return res.status(400).json({ message: 'Select a supported spectroscopy technique.' });
   if (typeof body.xUnit !== 'string' || body.xUnit.length > 20) return res.status(400).json({ message: 'A valid X-axis unit is required.' });
   if (!Array.isArray(body.peaks) || body.peaks.length < 1 || body.peaks.length > 80) return res.status(400).json({ message: 'Provide between 1 and 80 detected spectral features.' });
-  if (body.peaks.some((peak: any) => !['maximum', 'minimum'].includes(peak?.kind))) return res.status(400).json({ message: 'Each feature must be classified as a maximum or minimum.' });
+  if (body.peaks.some((peak: any) => !isPlainObject(peak) || !hasOnlyKeys(peak, ['x', 'y', 'kind', 'assignment']) || !['maximum', 'minimum'].includes(peak?.kind))) return res.status(400).json({ message: 'Each feature must be classified as a maximum or minimum.' });
   if (body.peaks.some((peak: any) => typeof peak?.x !== 'number' || typeof peak?.y !== 'number' || !Number.isFinite(peak.x) || !Number.isFinite(peak.y))) return res.status(400).json({ message: 'Each feature must include finite numeric X and Y values.' });
   const peaks: SpectroscopyEvidence['peaks'] = body.peaks.map((peak: any) => ({
     x: peak.x, y: peak.y,
@@ -270,7 +239,8 @@ app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, async (req, res
 
 
 app.post('/api/chat/documents/extract', limitAiRequests, async (req, res) => {
-  const { name, mimeType, data } = req.body ?? {};
+  if (!isPlainObject(req.body) || !hasOnlyKeys(req.body, ['name', 'mimeType', 'data'])) return res.status(400).json({ message: 'Unexpected document fields.' });
+  const { name, mimeType, data } = req.body;
   if (typeof name !== 'string' || name.length > 240 || typeof mimeType !== 'string' || typeof data !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(data)) return res.status(400).json({ message: 'The document attachment is malformed.' });
   const bytes = Buffer.from(data, 'base64');
   if (!bytes.length || bytes.length > 5 * 1024 * 1024 || bytes.toString('base64') !== data) return res.status(413).json({ message: 'The document must be a valid file up to 5 MB.' });
@@ -279,6 +249,7 @@ app.post('/api/chat/documents/extract', limitAiRequests, async (req, res) => {
 });
 
 app.post('/api/chat/generate-image', limitAiRequests, async (req, res) => {
+  if (!isPlainObject(req.body) || !hasOnlyKeys(req.body, ['prompt'])) return res.status(400).json({ message: 'Unexpected image-generation fields.' });
   const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
   if (!prompt || prompt.length > 3000) return res.status(400).json({ message: 'Provide an image prompt between 1 and 3,000 characters.' });
   try { return res.json(await generateImage(prompt)); }
@@ -286,6 +257,7 @@ app.post('/api/chat/generate-image', limitAiRequests, async (req, res) => {
 });
 
 app.post('/api/chat/generate-document', limitAiRequests, async (req, res) => {
+  if (!isPlainObject(req.body) || !hasOnlyKeys(req.body, ['prompt'])) return res.status(400).json({ message: 'Unexpected document-generation fields.' });
   const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
   if (!prompt || prompt.length > 6000) return res.status(400).json({ message: 'Provide a document request between 1 and 6,000 characters.' });
   const normalizedPrompt = prompt.toLowerCase();
@@ -302,8 +274,9 @@ app.post('/api/chat/generate-document', limitAiRequests, async (req, res) => {
   } catch (error) { return res.status(502).json({ message: error instanceof Error ? error.message : 'Document generation failed.' }); }
 });
 app.post('/api/chat/title', limitAiRequests, async (req, res) => {
+  if (!isPlainObject(req.body) || !hasOnlyKeys(req.body, ['messages'])) return res.status(400).json({ message: 'Unexpected title-generation fields.' });
   const raw = req.body?.messages;
-  if (!Array.isArray(raw) || raw.length < 1 || raw.length > 8 || raw.some((item: any) => !item || !['user', 'assistant'].includes(item.role) || typeof item.content !== 'string')) {
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > 8 || raw.some((item: any) => !isPlainObject(item) || !hasOnlyKeys(item, ['role', 'content']) || !['user', 'assistant'].includes(item.role as string) || typeof item.content !== 'string' || !item.content.trim() || item.content.length > 4000)) {
     return res.status(400).json({ message: 'Valid conversation messages are required to generate a title.' });
   }
   const context = raw.map((item: any) => (item.role === 'user' ? 'User: ' : 'Assistant: ') + item.content.slice(0, 4000)).join('\n');
@@ -319,17 +292,17 @@ app.post('/api/chat/title', limitAiRequests, async (req, res) => {
 
 app.post('/api/chat', limitAiRequests, async (req, res) => {
   const raw = req.body?.messages;
-  if (!Array.isArray(raw) || raw.length < 1 || raw.length > 20) {
+  if (!isPlainObject(req.body) || !hasOnlyKeys(req.body, ['messages', 'images', 'documents', 'documentContext']) || !Array.isArray(raw) || raw.length < 1 || raw.length > 20) {
     return res.status(400).json({ message: 'Send between 1 and 20 chat messages.' });
   }
-  if (raw.some((item: any) => !item || !['user', 'assistant'].includes(item.role) || typeof item.content !== 'string' || !item.content.trim() || (item.role === 'user' && item.content.length > 8000) || (item.role === 'assistant' && item.content.length > 100000))) {
+  if (raw.some((item: any) => !isPlainObject(item) || !hasOnlyKeys(item, ['role', 'content']) || !['user', 'assistant'].includes(item.role as string) || typeof item.content !== 'string' || !item.content.trim() || (item.role === 'user' && item.content.length > 8000) || (item.role === 'assistant' && item.content.length > 100000))) {
     return res.status(400).json({ message: 'User messages must be up to 8,000 characters and assistant messages up to 24,000 characters.' });
   }
   const messages: ChatMessage[] = raw.map((item: any) => ({ role: item.role, content: item.content.trim() }));
   if (messages[messages.length - 1].role !== 'user') return res.status(400).json({ message: 'The latest chat message must be from the user.' });
 
   const rawImages = req.body?.images;
-  if (rawImages !== undefined && (!Array.isArray(rawImages) || rawImages.length > 3)) return res.status(400).json({ message: 'Attach no more than 3 images at a time.' });
+  if (rawImages !== undefined && (!Array.isArray(rawImages) || rawImages.length > 3 || rawImages.some((item: any) => !isPlainObject(item) || !hasOnlyKeys(item, ['name', 'mimeType', 'data'])))) return res.status(400).json({ message: 'Attach no more than 3 images at a time.' });
   const images: ChatImage[] = [];
   let totalImageBytes = 0;
   for (const item of rawImages ?? []) {
@@ -351,7 +324,7 @@ app.post('/api/chat', limitAiRequests, async (req, res) => {
   }
 
   const uploaded = req.body?.documents;
-  if (uploaded !== undefined && (!Array.isArray(uploaded) || uploaded.length > 3)) return res.status(400).json({ message: 'Attach no more than 3 documents at a time.' });
+  if (uploaded !== undefined && (!Array.isArray(uploaded) || uploaded.length > 3 || uploaded.some((item: any) => !isPlainObject(item) || !hasOnlyKeys(item, ['name', 'text'])))) return res.status(400).json({ message: 'Attach no more than 3 documents at a time.' });
   if ((uploaded?.length ?? 0) + images.length > 3) return res.status(400).json({ message: 'Attach no more than 3 files in total.' });
   const documentContext: ExtractedDocument[] = [];
   for (const item of uploaded ?? []) {
@@ -360,7 +333,7 @@ app.post('/api/chat', limitAiRequests, async (req, res) => {
   }
 
   const previousContext = req.body?.documentContext;
-  if (previousContext !== undefined && (!Array.isArray(previousContext) || previousContext.length > 3 || previousContext.some((item: any) => !item || typeof item.name !== 'string' || typeof item.text !== 'string' || item.text.length > 100_000))) {
+  if (previousContext !== undefined && (!Array.isArray(previousContext) || previousContext.length > 3 || previousContext.some((item: any) => !isPlainObject(item) || !hasOnlyKeys(item, ['name', 'text']) || typeof item.name !== 'string' || typeof item.text !== 'string' || item.text.length > 100_000))) {
     return res.status(400).json({ message: 'The retained document context is invalid. Remove the document and attach it again.' });
   }
   const retained = (previousContext ?? []) as ExtractedDocument[];
@@ -382,6 +355,7 @@ app.post('/api/chat', limitAiRequests, async (req, res) => {
 });
 
 app.post('/api/reactions/analyze', limitAiRequests, async (req, res) => {
+  if (!isPlainObject(req.body) || !hasOnlyKeys(req.body, ['reactants', 'conditions'])) return res.status(400).json({ message: 'Unexpected reaction-analysis fields.' });
   const reactants = String(req.body?.reactants ?? '').trim();
   const conditions = String(req.body?.conditions ?? '').trim();
   if (!reactants) return res.status(400).json({ message: 'Enter at least one reactant or reaction context.' });
@@ -441,7 +415,7 @@ app.get('/api/compounds/search', async (req, res) => {
   }
 });
 
-app.get('/api/elements/search', (req, res) => res.json(elements.filter((element) => elementMatches(element, String(req.query.q ?? '')))));
+app.get('/api/elements/search', (req, res) => res.json(elements.filter((element) => elementMatches(element, String(req.query.q ?? '').slice(0, 120)))));
 
 if (isProduction) {
   app.use(express.static(path.join(root, 'dist')));
