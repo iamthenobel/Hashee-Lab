@@ -5,7 +5,7 @@ import { hasAnalyticsConsent, trackEvent } from '../lib/analytics';
 export function AnalyticsTracker() {
   const location = useLocation();
   useEffect(() => {
-    if (!hasAnalyticsConsent()) return;
+    if (!hasAnalyticsConsent() || location.pathname === '/analytics') return;
     const now = Date.now();
     try {
       const lastSeen = Number(localStorage.getItem('hashee.analytics.last_seen') || 0);
