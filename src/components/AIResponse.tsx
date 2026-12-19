@@ -46,6 +46,12 @@ function isTableDivider(line: string) {
   return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line);
 }
 
+function isolatedPreview(source: string) {
+  const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none';">`;
+  if (/<head(?:\\s[^>]*)?>/i.test(source)) return source.replace(/<head(?:\\s[^>]*)?>/i, head => head + policy);
+  return `<!doctype html><html><head>${policy}</head><body>${source}</body></html>`;
+}
+
 function CodeBlock({ source, language }: { source: string; language: string }) {
   const [copied, setCopied] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -71,7 +77,7 @@ function CodeBlock({ source, language }: { source: string; language: string }) {
     {preview && canPreview ? (
       <div className="ai-code-preview">
         <div className="ai-code-preview-title">Live HTML preview</div>
-        <iframe key={source} title="Generated HTML preview" sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" srcDoc={source}/>
+        <iframe key={source} title="Generated HTML preview" sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={isolatedPreview(source)}/>
       </div>
     ) : <pre className="ai-code"><code>{source}</code></pre>}
   </section>;
