@@ -16,7 +16,7 @@ function extractText(payload: any): string {
 export async function chatWithAssistant(messages: ChatMessage[], images: ChatImage[] = []): Promise<{ reply: string; provider: string }> {
   const latestUserMessage = [...messages].reverse().find(message => message.role === 'user')?.content ?? '';
   const codeTask = /\b(code|program|script|html|css|javascript|typescript|python|sql|webpage|website|component|function|class|algorithm)\b/i.test(latestUserMessage) && /\b(write|generate|create|build|make|implement|code|develop|debug|fix)\b/i.test(latestUserMessage);
-  const maxOutputTokens = codeTask ? 8192 : 1800;
+  const maxOutputTokens = codeTask ? 16384 : 8192;
   const system = [
     'You are Hashee AI, the general chemistry assistant for Hashee Lab.',
     'Help with chemistry concepts, periodic trends, compounds, molecular structures, formula calculations, analytical chemistry, symmetry, reaction balancing and interpretation, spectroscopy, thermodynamics, equilibrium, and kinetics. Also act as a capable general-purpose programming assistant when asked to write or analyze code.',
@@ -63,7 +63,7 @@ export async function chatWithAssistant(messages: ChatMessage[], images: ChatIma
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const reply = extractText(await response.json()).trim();
       if (!reply) throw new Error('AI provider returned an empty response.');
-      return { reply: reply.slice(0, 40000), provider: provider.name };
+      return { reply: reply.slice(0, 100000), provider: provider.name };
     } catch (error) {
       failures.push(`${provider.name}: ${error instanceof Error ? error.message.slice(0, 100) : 'request failed'}`);
     }
