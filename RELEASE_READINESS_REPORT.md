@@ -11,7 +11,7 @@ This is a repository-level assessment. No live staging deployment, external serv
 | Staging isolation design | Partially implemented | Separate Render blueprint and Cloudflare preview target defined; staging Neon branch, auth tenant, preview deployment, and access gate still require operator setup |
 | Production-data guard | Implemented in backend configuration | Staging startup rejects matching production/staging Neon Auth or Data API endpoints; must be exercised with real staging settings |
 | Feedback intake | Implemented; configuration pending | Staging-only endpoint, validation, rate limiting, and Data API persistence coded; migration and anon INSERT-only JWT still require setup |
-| Feedback privacy | Implemented in schema and UI | No email/contact, IP, uploads, query string, account ID, or chat payload stored by feedback schema; verify actual grants after migration |
+| Feedback privacy | Implemented in schema and UI | No dedicated email/contact/IP/account-ID fields or uploads; free-text is not PII-scanned, so user warning and review are required. Verify actual grants after migration |
 | Feedback triage | Documented | Status/owner/resolution fields and SQL workflow defined; no in-app admin console |
 | Feedback abuse control | Partial | Per-process in-memory limit is implemented; configure a Cloudflare edge rule before invitations for distributed enforcement |
 | Automated tests | Added | Schema, categories, severity, unknown fields, lengths, route sanitization, and trimming tests; current branch CI must confirm |

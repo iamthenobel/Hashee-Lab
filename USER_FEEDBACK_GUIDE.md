@@ -25,7 +25,7 @@ Choose perceived impact in the form. The team assigns final severity after triag
 
 ## Privacy and safe reporting
 
-Never submit passwords, access tokens, API keys, recovery codes, personal identifiers, patient data, unpublished/confidential research, private conversation transcripts, or proprietary files. The form accepts no file uploads or contact details. It stores the selected category/severity, summary, description, optional reproduction fields, page path without query parameters, and beta build label. The server rate-limits submissions and does not store the submitter IP address in the feedback table.
+Never submit passwords, access tokens, API keys, recovery codes, personal identifiers, patient data, unpublished/confidential research, private conversation transcripts, or proprietary files. The form accepts no file uploads or contact details. Free-text fields are not automatically scanned or redacted, so any identifying or confidential text entered may be stored; the warning is a user instruction, not a technical filter. It stores the selected category/severity, summary, description, optional reproduction fields, page path without query parameters, and beta build label. The server rate-limits submissions and does not store the submitter IP address in the feedback table.
 
 Reports are visible to authorized project maintainers through the staging Neon database. Do not assume a report is anonymous if your description identifies you. If you accidentally disclose a secret or sensitive data, notify the project contact immediately; do not repost it.
 
