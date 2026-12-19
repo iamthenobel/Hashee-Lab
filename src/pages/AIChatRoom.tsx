@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bot, Check, Copy, FileDown, FileText, ImagePlus, Paperclip, Send, Share2, User, X, FlaskConical, Search, ChartNoAxesCombined, Scale, History, Plus, MoreVertical, Pin, Trash2, Pencil, AlertTriangle } from 'lucide-react';
 import { AIResponse } from '../components/AIResponse';
 import { useAuth } from '../auth/AuthProvider';
+import { authenticatedApiFetch } from '../auth/api-fetch';
 import { appendSavedMessages, createSavedConversation, deleteSavedConversation, listSavedConversations, loadSavedMessages, renameSavedConversation, type SavedConversation } from '../lib/neon-data';
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string; attachments?: { name: string; size: number; kind: 'document' | 'image'; preview?: string }[]; generatedAsset?: { kind: 'image' | 'document'; data: string; mimeType: string; name: string; prompt?: string; model?: string } };
@@ -149,7 +150,7 @@ export function AIChatRoom() {
         await persistenceQueue.current;
         const conversationId = activeConversationRef.current;
         if (!conversationId) return;
-        const response = await fetch('/api/chat/title', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: messagesRef.current.slice(-8).map(({ role, content }) => ({ role, content })) }) });
+        const response = await authenticatedApiFetch('/api/chat/title', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: messagesRef.current.slice(-8).map(({ role, content }) => ({ role, content })) }) });
         const payload = await response.json();
         if (!response.ok || typeof payload.title !== 'string' || !payload.title.trim()) throw new Error(payload?.message || 'Title generation failed.');
         const title = payload.title.trim().slice(0, 120);
@@ -428,7 +429,7 @@ export function AIChatRoom() {
     setUploadError('');
     setLoading(true);
     try {
-      const response = await fetch('/api/chat', {
+      const response = await authenticatedApiFetch('/api/chat', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
