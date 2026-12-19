@@ -86,8 +86,16 @@ WHERE id = '00000000-0000-0000-0000-000000000000';
 
 -- Record resolution after a fix is verified
 UPDATE public.beta_feedback
-SET status = 'resolved', resolution_notes = 'Fixed in build; regression case passed.',
+SET status = 'resolved', resolution_notes = 'Fix merged in build; ready for independent retest.',
     resolved_at = now(), updated_at = now()
+WHERE id = '00000000-0000-0000-0000-000000000000';
+
+-- After the independent regression test passes, mark retested and close.
+UPDATE public.beta_feedback
+SET status = 'retested', updated_at = now()
+WHERE id = '00000000-0000-0000-0000-000000000000';
+UPDATE public.beta_feedback
+SET status = 'closed', updated_at = now()
 WHERE id = '00000000-0000-0000-0000-000000000000';
 ```
 

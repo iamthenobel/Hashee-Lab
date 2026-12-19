@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS public.beta_feedback (
   actual text NOT NULL DEFAULT '' CHECK (char_length(actual) <= 2000),
   route text NOT NULL CHECK (char_length(route) <= 160 AND left(route, 1) = '/' AND position('?' in route) = 0),
   app_version text NOT NULL CHECK (char_length(app_version) BETWEEN 1 AND 40),
-  status text NOT NULL DEFAULT 'new' CHECK (status IN ('new','triaged','in_progress','blocked','resolved','wont_fix','duplicate')),
+  status text NOT NULL DEFAULT 'new' CHECK (status IN ('new','triaged','in_progress','blocked','resolved','retested','closed','wont_fix','duplicate')),
   assigned_to text, resolution_notes text,
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), resolved_at timestamptz
 );
