@@ -48,7 +48,7 @@ const privateRoutes = [
 for (const route of privateRoutes) {
   const canonical = `${SEO_SITE_URL}${route.path}`;
   const privateHtml = appShell
-    .replace(/<title>[\\s\\S]*?<\\/title>/i, `<title>${esc(route.title)}</title>`)
+    .replace(/<title>.*?<\/title>/i, `<title>${esc(route.title)}</title>`)
     .replace(/<meta name="description" content="[^"]*"/i, `<meta name="description" content="${esc(route.description)}"`)
     .replace(/<meta name="robots" content="[^"]*"/i, '<meta name="robots" content="noindex,nofollow"')
     .replace(/<link rel="canonical" href="[^"]*"/i, `<link rel="canonical" href="${canonical}"`)
@@ -57,7 +57,7 @@ for (const route of privateRoutes) {
     .replace(/<meta property="og:url" content="[^"]*"/i, `<meta property="og:url" content="${canonical}"`)
     .replace(/<meta name="twitter:title" content="[^"]*"/i, `<meta name="twitter:title" content="${esc(route.title)}"`)
     .replace(/<meta name="twitter:description" content="[^"]*"/i, `<meta name="twitter:description" content="${esc(route.description)}"`);
-  const dir = path.join(dist, route.path.replace(/^\\//, ''));
+  const dir = path.join(dist, route.path.slice(1));
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, 'index.html'), privateHtml, 'utf8');
 }
