@@ -16,6 +16,7 @@ The canonical site origin is configured as `https://lab.hashee.space`, the inten
 - Added a semantic homepage fallback in the initial HTML so the root document contains meaningful text and links before React loads.
 - Removed the keyword meta tag; page relevance is expressed through useful copy and page structure rather than keyword stuffing.
 - Added `robots.txt`. Private routes are not blocked by robots.txt because crawlers must be able to fetch the page to observe its noindex directive. API and runtime configuration endpoints are disallowed.
+- Configured Cloudflare Static Assets `auto-trailing-slash` handling: folder-index landing pages use trailing-slash canonical URLs, while private SPA route shells are emitted as `.html` assets so their no-slash application URLs retain matching canonicals.
 - Generates `sitemap.xml` from the canonical homepage and the nine static landing pages only. Dynamic, private, and non-canonical routes are excluded.
 
 ### Static landing pages
