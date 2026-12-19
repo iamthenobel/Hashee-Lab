@@ -106,7 +106,7 @@ async function extractPdf(buffer: Buffer): Promise<string> {
 }
 
 export async function extractDocument(name: string, mimeType: string, buffer: Buffer): Promise<ExtractedDocument> {
-  if (typeof name !== 'string' || name.length > 240 || /[\\/\\0-\\x1f\\x7f]/.test(name) || name === '.' || name === '..') throw new Error('The document filename is invalid.');
+  if (typeof name !== 'string' || name.length > 240 || name.includes('/') || name.includes('\\') || /[\u0000-\u001f\u007f]/.test(name) || name === '.' || name === '..') throw new Error('The document filename is invalid.');
   if (typeof mimeType !== 'string' || mimeType.length > 120 || buffer.length === 0 || buffer.length > 5 * 1024 * 1024) throw new Error('The document metadata or size is invalid.');
   const extension = name.toLowerCase().split('.').pop() ?? '';
   let text: string;
