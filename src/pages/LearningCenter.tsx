@@ -3,8 +3,9 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowRight, BookOpen, Clock3, Search, FlaskConical } from 'lucide-react';
 import learningContent from '../../content/learning-content.json';
 
-type Category = typeof learningContent.categories[number];
-type Article = typeof learningContent.articles[number];
+type Category = { slug: string; name: string; description: string; articleSlugs: string[] };
+type Section = { heading: string; paragraphs?: string[]; steps?: string[]; equation?: string; equationCaption?: string; example?: { given: string; result: string; explanation: string }; mistakes?: string[] };
+type Article = { slug: string; title: string; category: string; summary: string; readTime: string; author: string; reviewStatus: string; reviewer: string | null; updated: string; toolPath: string; toolLabel: string; sections: Section[]; references: Array<{ title: string; publisher: string; url: string }> };
 
 export function LearningCenter() {
   const [query, setQuery] = useState('');

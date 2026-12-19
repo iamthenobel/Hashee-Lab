@@ -49,7 +49,7 @@ export function SeoManager() {
     const title = page?.title ?? 'Page Not Found | Hashee Lab';
     const description = page?.description ?? 'The requested Hashee Lab page could not be found.';
     const indexable = Boolean(page?.indexable !== false && page);
-    const canonical = `${SITE_URL}${path === '/' ? '/' : path}`;
+    const canonical = `${SITE_URL}${path === '/' ? '/' : path.startsWith('/learn/') ? path + '/' : path}`;
 
     document.title = title;
     setMeta('meta[name="description"]', 'name', 'description', description);

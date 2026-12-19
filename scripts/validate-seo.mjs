@@ -84,6 +84,14 @@ for (const route of ['/login', '/signup', '/onboarding', '/auth/callback', '/pro
   } catch { failures.push(`${route}: missing noindex route shell`); }
 }
 
+const categorySlugs = new Set(learningContent.categories.map((category) => category.slug));
+check(learningContent.categories.length === 9, 'Expected all nine educational categories');
+check(new Set(learningContent.articles.map((article) => article.slug)).size === learningContent.articles.length, 'Learning article slugs must be unique');
+for (const article of learningContent.articles) {
+  check(categorySlugs.has(article.category), article.slug + ': category is not defined');
+  check(Boolean(article.toolPath && article.toolPath.startsWith('/')), article.slug + ': tool path must be internal');
+  check(article.references.length > 0, article.slug + ': at least one reference is required');
+}
 const learningIndex = await readFile(path.join(dist, 'learn', 'index.html'), 'utf8').catch(() => '');
 check(learningIndex.includes('<h1>Learn the chemistry behind the calculation.</h1>'), 'Learning Centre index is missing its H1');
 check(learningIndex.includes('Published lessons'), 'Learning Centre index is missing published lessons');
