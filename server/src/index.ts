@@ -420,7 +420,11 @@ app.get('/api/elements/search', (req, res) => res.json(elements.filter((element)
 if (isProduction) {
   app.use(express.static(path.join(root, 'dist')));
   app.get('*', (_req, res) => res.sendFile(path.join(root, 'dist', 'index.html')));
-  app.listen(port, '0.0.0.0', () => console.log(`Hashee Lab server listening on ${port}`));
+  const server = app.listen(port, '0.0.0.0', () => console.log(`Hashee Lab server listening on ${port}`));
+  server.headersTimeout = 15_000;
+  server.requestTimeout = 120_000;
+  server.timeout = 125_000;
+  server.keepAliveTimeout = 5_000;
 } else {
   // Managed Preview proxies HTTP but does not expose Vite's internal HMR websocket.
   // Disable HMR here so the browser does not attempt a websocket connection that will close.
@@ -465,5 +469,9 @@ if (isProduction) {
     }
   });
   app.use(vite.middlewares);
-  app.listen(port, '0.0.0.0', () => console.log(`Hashee Lab dev server listening on ${port}`));
+  const server = app.listen(port, '0.0.0.0', () => console.log(`Hashee Lab dev server listening on ${port}`));
+  server.headersTimeout = 15_000;
+  server.requestTimeout = 120_000;
+  server.timeout = 125_000;
+  server.keepAliveTimeout = 5_000;
 }
