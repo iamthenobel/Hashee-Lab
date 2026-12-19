@@ -12,7 +12,7 @@ Begin with 5–10 invited testers, then expand to 20–30 only after the first c
 
 ## Staging setup checklist
 
-1. Create a new Neon branch and separate Neon Auth tenant. Prefer schema-only initialization; do not clone production user rows.
+1. Create a separate Neon project, or an empty schema-only seed branch with no production records, and a separate Neon Auth tenant. **Never create the beta branch from a production-data branch:** Neon branches can inherit production data. Do not copy production user rows, profiles, chats, or files.
 2. Apply migrations 0001, 0002, and 0003_beta_feedback.sql to staging only. Verify anonymous feedback access is INSERT-only.
 3. Create the separate Render service from render.beta.yaml. Set BETA_ENVIRONMENT=staging, BETA_FEEDBACK_ENABLED=true, staging Neon endpoints, production endpoint comparison guards, staging feedback API URL, and staging-only bearer token.
 4. Configure separate AI provider credentials and quotas. Do not copy production secrets.

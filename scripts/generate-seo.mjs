@@ -118,6 +118,7 @@ const privateRoutes = [
   { path: '/profile', title: 'Your Profile | Hashee Lab', description: 'Manage your Hashee Lab profile.' },
   { path: '/settings', title: 'Account Settings | Hashee Lab', description: 'Manage your Hashee Lab account settings.' },
   { path: '/analytics', title: 'Private Analytics Dashboard | Hashee Lab', description: 'Restricted product analytics and operational monitoring dashboard.' },
+  { path: '/feedback', title: 'Private Beta Feedback | Hashee Lab', description: 'Submit feedback to the controlled Hashee Lab beta team.' },
   { path: '/ai-chat', title: 'AI Chat Room | Hashee Lab', description: 'Private AI-assisted chemistry conversations in Hashee Lab.' }
 ];
 for (const route of privateRoutes) {
