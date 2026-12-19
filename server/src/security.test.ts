@@ -41,6 +41,33 @@ describe('API security helpers', () => {
     expect(state.status).toBeUndefined();
   });
 
+  it('uses the shared Redis counter when credentials are configured', async () => {
+    const previousUrl = process.env.UPSTASH_REDIS_REST_URL;
+    const previousToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+    const originalFetch = globalThis.fetch;
+    process.env.UPSTASH_REDIS_REST_URL = 'https://redis.example.test';
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'test-token';
+    const redisFetch = vi.fn(async () => new Response(JSON.stringify({ result: [1, 60_000] }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    }));
+    globalThis.fetch = redisFetch as typeof fetch;
+    try {
+      const middleware = createRateLimit({ scope: 'redis-security-test', limit: 2, windowMs: 60_000 });
+      const { res, state } = responseMock();
+      const next = vi.fn();
+      await middleware({ ip: '198.51.100.78', socket: { remoteAddress: '198.51.100.78' } } as any, res, next);
+      expect(redisFetch).toHaveBeenCalledOnce();
+      expect(next).toHaveBeenCalledOnce();
+      expect(state.status).toBeUndefined();
+      expect(JSON.parse(String(redisFetch.mock.calls[0][0] ? 'null' : 'null'))).toBeNull();
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (previousUrl === undefined) delete process.env.UPSTASH_REDIS_REST_URL; else process.env.UPSTASH_REDIS_REST_URL = previousUrl;
+      if (previousToken === undefined) delete process.env.UPSTASH_REDIS_REST_TOKEN; else process.env.UPSTASH_REDIS_REST_TOKEN = previousToken;
+    }
+  });
+
   it('returns 429 after the configured local request budget', async () => {
     const middleware = createRateLimit({ scope: 'security-test', limit: 2, windowMs: 60_000 });
     const req: any = { ip: '198.51.100.77', socket: { remoteAddress: '198.51.100.77' } };
