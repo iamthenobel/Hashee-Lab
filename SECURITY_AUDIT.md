@@ -9,7 +9,7 @@
 
 No confirmed critical vulnerability was identified during this source-level review. The original implementation exposed expensive AI operations without an application authentication gate and used process-local rate-limit counters. This created material abuse and cost-exhaustion risk, especially when the backend runs multiple instances. Server-side Ed25519 Neon JWT verification is now enforced on cost-bearing AI routes, and the client attaches its short-lived Neon access token. Request-origin checks, strict JSON parsing, request schema allowlists, document signature checks, bounded HTTP timeouts and edge security headers have also been added.
 
-The application is **not yet security-certified or cleared for an unrestricted public launch**. The distributed limiter requires Upstash Redis configuration, AI endpoints still do not verify a user JWT, Cloudflare WAF/bot rules have not been deployed through the Cloudflare dashboard, and runtime adversarial testing has not been performed.
+The application is **not yet security-certified or cleared for an unrestricted public launch**. The distributed limiter requires Upstash Redis configuration, Cloudflare WAF/bot rules have not been deployed through the Cloudflare dashboard, and runtime adversarial testing has not been performed. Server-side Neon JWT verification is implemented, but its live JWKS/token integration must be validated in staging.
 
 ## Architecture and trust boundaries
 
@@ -33,6 +33,7 @@ Severity reflects the observed source/configuration risk and not a completed exp
 | HL-05 | Medium | Document parsers process untrusted PDF/DOCX content in the API process. Signature, name and archive-bound checks are improved, but no malware scanning, CDR or isolated parser worker exists. | Partially mitigated |
 | HL-06 | Medium | Upstream URL configuration (`PUBCHEM_BASE_URL` and AI provider base URLs) is trusted deployment configuration. A compromised/misconfigured environment could redirect server fetches. | Operational trust boundary; URL allowlisting remains open |
 | HL-07 | Medium | Neon RLS is enabled on all four user-owned tables, but FORCE RLS is not enabled. The authenticated role has neither superuser nor BYPASSRLS. | Catalog verified; cross-user runtime test pending |
+| HL-10 | Medium | Generated HTML previews and RDKit SVG output were previously inserted into the live DOM with active markup. | Mitigated: preview iframe sandbox/CSP and SVG image-context rendering added |
 | HL-08 | Low | Public health response exposes cache-entry count and PubChem availability. No credentials or user data are included. | Accepted informational exposure |
 | HL-09 | Low | CSP retains `'unsafe-inline'` for styles and `'wasm-unsafe-eval'` for compatibility. | Accepted compatibility trade-off; review after browser testing |
 
@@ -71,6 +72,9 @@ Severity reflects the observed source/configuration risk and not a completed exp
 - Added HTTP header, request and socket timeouts.
 - Added filename, PDF/DOCX signature, ZIP central-directory and decompressed document bounds checks.
 - Added Cloudflare Worker CSP, security headers, API method allowlist, request content-length guard and no-store API responses.
+- Added authenticated Neon JWT enforcement to every cost-bearing AI route; the frontend sends bearer tokens for chat, extraction/generation, reaction AI and spectroscopy AI.
+- Isolated generated HTML previews in a script-only sandbox with a restrictive iframe CSP; rendered RDKit-generated SVG through an image data URL rather than inline DOM markup.
+- Added public API rate limits and bounded formula/reaction query lengths; restricted production PubChem to its official HTTPS hostname and disabled redirects for PubChem and AI-provider fetches.
 - Added security-helper regression tests and a production dependency audit step in CI.
 - Inspected live Neon catalog metadata: RLS is enabled on `user_profiles`, `user_settings`, `chat_conversations` and `chat_messages`; each has an owner-scoped policy. The `authenticated` role is not superuser and does not have BYPASSRLS.
 
