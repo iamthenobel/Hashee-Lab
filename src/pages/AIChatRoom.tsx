@@ -45,6 +45,8 @@ export function AIChatRoom() {
   const [savedConversations, setSavedConversations] = useState<SavedConversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [titleLoading, setTitleLoading] = useState(false);
+  const [titleRequest, setTitleRequest] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [menuPosition, setMenuPosition] = useState<{ top: number; right: number } | null>(null);
@@ -70,6 +72,8 @@ export function AIChatRoom() {
   const [generationLoading, setGenerationLoading] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const transcriptRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<ChatMessage[]>(messages);
+  messagesRef.current = messages;
 
   useEffect(() => {
     if (authLoading) return;
@@ -124,8 +128,7 @@ export function AIChatRoom() {
       const token = await getAccessToken();
       let conversationId = activeConversationRef.current;
       if (!conversationId) {
-        const firstPrompt = pending.find(message => message.role === 'user')?.content || 'New conversation';
-        const created = await createSavedConversation(token, user.id, firstPrompt);
+        const created = await createSavedConversation(token, user.id, 'Generating title…');
         conversationId = created.id;
         activeConversationRef.current = conversationId;
         setActiveConversationId(conversationId);
@@ -137,6 +140,38 @@ export function AIChatRoom() {
       setFeedback(e instanceof Error ? 'Could not save chat history: ' + e.message : 'Could not save chat history.');
     });
   }, [chatHydrated, messages, user?.id, getAccessToken]);
+
+  useEffect(() => {
+    if (!titleRequest || !user) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        await persistenceQueue.current;
+        const conversationId = activeConversationRef.current;
+        if (!conversationId) return;
+        const response = await fetch('/api/chat/title', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: messagesRef.current.slice(-8).map(({ role, content }) => ({ role, content })) }) });
+        const payload = await response.json();
+        if (!response.ok || typeof payload.title !== 'string' || !payload.title.trim()) throw new Error(payload?.message || 'Title generation failed.');
+        const title = payload.title.trim().slice(0, 120);
+        const token = await getAccessToken();
+        await renameSavedConversation(token, conversationId, title);
+        if (!cancelled) setSavedConversations(current => current.map(item => item.id === conversationId ? { ...item, title } : item));
+      } catch {
+        const fallback = titleRequest.trim().split(/\\s+/).slice(0, 7).join(' ').slice(0, 120) || 'New conversation';
+        const conversationId = activeConversationRef.current;
+        if (conversationId) {
+          try {
+            const token = await getAccessToken();
+            await renameSavedConversation(token, conversationId, fallback);
+            if (!cancelled) setSavedConversations(current => current.map(item => item.id === conversationId ? { ...item, title: fallback } : item));
+          } catch { /* Keep the placeholder if persistence is unavailable. */ }
+        }
+      } finally {
+        if (!cancelled) { setTitleLoading(false); setTitleRequest(null); }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [titleRequest, user?.id, getAccessToken]);
 
   useEffect(() => {
     const transcript = transcriptRef.current;
@@ -363,6 +398,7 @@ export function AIChatRoom() {
     const defaultPrompt = attachments.length && images.length ? 'Please analyze the attached documents and images.' : attachments.length ? 'Please analyze the attached document(s).' : 'Please analyze the attached image(s).';
     const content = text.trim() || (hasAttachments ? defaultPrompt : '');
     if ((!content && !hasAttachments) || !chatHydrated || authLoading || loading || generationLoading || preparingFiles || preparingImages || attachments.some(item => !item.extracted) || images.some(item => !item.data)) return;
+    const shouldGenerateTitle = Boolean(user && !activeConversationRef.current && messages.length === 0);
     const codeFollowUp = isCodeFollowUp(content, messages);
     const imageRequest = !hasAttachments && !codeFollowUp && isExplicitImageGenerationRequest(content);
     const documentRequest = !hasAttachments && !codeFollowUp && isExplicitDocumentGenerationRequest(content);
@@ -383,6 +419,7 @@ export function AIChatRoom() {
     ];
     const next = [...messages, { role: 'user' as const, content, attachments: messageAttachments }];
     setMessages(next);
+    if (shouldGenerateTitle) setTitleLoading(true);
     setAttachments([]);
     setImages([]);
     setDraft('');
@@ -413,10 +450,12 @@ export function AIChatRoom() {
       if (!response.ok) throw new Error(payload?.message ?? 'The AI assistant could not respond.');
       if (typeof payload.reply !== 'string' || !payload.reply.trim()) throw new Error('The AI service returned an empty reply.');
       setMessages(current => [...current, { role: 'assistant', content: payload.reply }]);
+      if (shouldGenerateTitle) setTitleRequest(content);
       if (Array.isArray(payload.documentContext)) setDocumentContext(payload.documentContext);
       if (sentImages.length) setImageContext(sentImages);
       setAttachments([]);
     } catch (e) {
+      if (shouldGenerateTitle) setTitleLoading(false);
       if (sentAttachments.length) setAttachments(current => current.length ? current : sentAttachments);
       if (sentImages.length) setImages(current => current.length ? current : sentImages);
       setError(e instanceof Error ? e.message : 'Unable to send your message.');
@@ -429,7 +468,7 @@ export function AIChatRoom() {
     <div className="ai-chat-shell card">
       <div className="ai-chat-main">
         <div className="ai-chat-toolbar">
-          <div><strong>{activeConversationId ? savedConversations.find(item => item.id === activeConversationId)?.title || 'Conversation' : 'New conversation'}</strong><span>{user ? 'Synced to your account' : 'Guest session'}</span></div>
+          <div><strong>{titleLoading ? <span className="ai-chat-title-skeleton" aria-label="Generating conversation title" /> : activeConversationId ? savedConversations.find(item => item.id === activeConversationId)?.title || 'Conversation' : 'New conversation'}</strong><span>{user ? 'Synced to your account' : 'Guest session'}</span></div>
           <button type="button" className={historyOpen ? 'is-active' : ''} onClick={() => setHistoryOpen(value => !value)} aria-expanded={historyOpen} aria-controls="ai-chat-history-panel"><History size={16}/><span>History</span></button>
         </div>
       <div className="ai-chat-transcript" ref={transcriptRef} aria-live="polite" aria-label="Conversation">
