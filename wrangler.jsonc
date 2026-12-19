@@ -10,7 +10,8 @@
       "/api/*",
       "/runtime-config.js"
     ],
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    "html_handling": "auto-trailing-slash"
   },
   "previews": {
     "vars": {
