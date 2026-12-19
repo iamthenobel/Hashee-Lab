@@ -4,7 +4,7 @@ services:
     name: hashee-lab-staging
     runtime: node
     plan: starter
-    branch: phase-8-controlled-beta-testing
+    branch: security-hardening
     buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
     startCommand: pnpm start
     healthCheckPath: /api/health

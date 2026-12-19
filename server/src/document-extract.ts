@@ -32,10 +32,11 @@ function extractDocx(buffer: Buffer): string {
   const directorySize = buffer.readUInt32LE(eocd + 12);
   const directoryOffset = buffer.readUInt32LE(eocd + 16);
   if (entries < 1 || entries > 256 || directoryOffset + directorySize > eocd || directoryOffset > buffer.length) throw new Error('The DOCX archive directory is invalid or too large.');
+  const directoryEnd = directoryOffset + directorySize;
   let cursor = directoryOffset;
   let documentXml: Buffer | undefined;
   for (let i = 0; i < entries; i++) {
-    if (cursor + 46 > buffer.length || buffer.readUInt32LE(cursor) !== 0x02014b50) break;
+    if (cursor + 46 > directoryEnd || buffer.readUInt32LE(cursor) !== 0x02014b50) throw new Error('The DOCX archive directory entry is invalid.');
     const method = buffer.readUInt16LE(cursor + 10);
     const compressedSize = buffer.readUInt32LE(cursor + 20);
     const uncompressedSize = buffer.readUInt32LE(cursor + 24);
@@ -44,6 +45,7 @@ function extractDocx(buffer: Buffer): string {
     const extraLength = buffer.readUInt16LE(cursor + 30);
     const commentLength = buffer.readUInt16LE(cursor + 32);
     const localOffset = buffer.readUInt32LE(cursor + 42);
+    if (cursor + 46 + nameLength + extraLength + commentLength > directoryEnd) throw new Error('The DOCX archive directory entry is truncated.');
     const name = buffer.toString('utf8', cursor + 46, cursor + 46 + nameLength);
     if (name === 'word/document.xml') {
       if ((flags & 1) !== 0 || ![0, 8].includes(method) || uncompressedSize > 8 * 1024 * 1024 || compressedSize > 8 * 1024 * 1024 || (compressedSize > 0 && uncompressedSize / compressedSize > 100)) throw new Error('The DOCX document entry exceeds safe extraction limits.');

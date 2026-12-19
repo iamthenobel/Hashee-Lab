@@ -373,6 +373,7 @@ app.get('/api/elements/:atomicNumber', async (req, res) => {
 app.get('/api/formula', (req, res) => {
   const value = String(req.query.q ?? '').trim();
   if (!value) return res.status(400).json({ message: 'Formula is required.' });
+  if (value.length > 256) return res.status(400).json({ message: 'Formula is too long.' });
   try { return res.json(parseFormula(value)); } catch (error) { return res.status(400).json({ message: error instanceof Error ? error.message : 'Formula could not be parsed.' }); }
 });
 app.post('/api/reactions/balance', (req, res) => {
@@ -537,7 +538,7 @@ app.post('/api/chat', limitAiRequests, async (req, res) => {
   }
 
   const previousContext = req.body?.documentContext;
-  if (previousContext !== undefined && (!Array.isArray(previousContext) || previousContext.length > 3 || previousContext.some((item: any) => !item || typeof item.name !== 'string' || typeof item.text !== 'string' || item.text.length > 100_000))) {
+  if (previousContext !== undefined && (!Array.isArray(previousContext) || previousContext.length > 3 || previousContext.some((item: any) => !isPlainRecord(item) || !hasOnlyKeys(item, ['name','text']) || typeof item.name !== 'string' || typeof item.text !== 'string' || item.text.length > 100_000))) {
     return res.status(400).json({ message: 'The retained document context is invalid. Remove the document and attach it again.' });
   }
   const retained = (previousContext ?? []) as ExtractedDocument[];

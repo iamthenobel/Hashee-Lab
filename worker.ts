@@ -37,7 +37,7 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/runtime-config.js") {
-      return new Response(
+      return withSecurityHeaders(new Response(
         `window.__APP_CONFIG__ = ${JSON.stringify(publicConfig(env))};`,
         {
           headers: {
@@ -46,7 +46,7 @@ export default {
             "X-Content-Type-Options": "nosniff",
           },
         },
-      );
+      ));
     }
 
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
