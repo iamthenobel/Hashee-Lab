@@ -281,10 +281,25 @@ app.get('/api/health/ready', async (_req, res) => {
   }
   neonProbeLatencyMs = Date.now() - neonProbeStartedAt;
 
-  const ready = neonStatus === 'ok';
+  let functionStatus: 'ok' | 'unavailable' | 'not_configured' = 'not_configured';
+  const functionHealthUrl = process.env.NEON_FUNCTIONS_HEALTH_URL;
+  if (functionHealthUrl) {
+    try {
+      const response = await fetch(functionHealthUrl.replace(/\/+$/, '') + '/health', {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(3000)
+      });
+      const payload = response.ok ? await response.json().catch(() => null) as { status?: string } | null : null;
+      functionStatus = payload?.status === 'ok' ? 'ok' : 'unavailable';
+    } catch {
+      functionStatus = 'unavailable';
+    }
+  }
+
+  const ready = neonStatus === 'ok' && functionStatus !== 'unavailable';
   return res.status(ready ? 200 : 503).json({
     status: ready ? 'ok' : 'not_ready',
-    checks: { configuration: 'ok', neonDataApi: neonStatus }
+    checks: { configuration: 'ok', neonDataApi: neonStatus, neonFunctions: functionStatus }
   });
 });
 
