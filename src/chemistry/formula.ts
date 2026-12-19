@@ -10,6 +10,9 @@ export type FormulaResult = {
   charge: number;
 };
 
+const MAX_FORMULA_LENGTH = 256;
+const MAX_ATOM_COUNT = 1_000_000;
+
 const atomicMasses = Object.fromEntries(Object.values(elementBySymbol).map((element) => [element.symbol, Number(element.atomicMass.replace(/\[|\]/g, ''))]));
 
 class FormulaCursor {
@@ -20,13 +23,27 @@ class FormulaCursor {
 }
 
 function merge(target: Composition, source: Composition, multiplier = 1) {
-  for (const [symbol, count] of Object.entries(source)) target[symbol] = (target[symbol] ?? 0) + count * multiplier;
+  if (!Number.isSafeInteger(multiplier) || multiplier < 1 || multiplier > MAX_ATOM_COUNT) {
+    throw new RangeError('Formula multipliers must be positive integers no greater than 1,000,000.');
+  }
+  for (const [symbol, count] of Object.entries(source)) {
+    const total = (target[symbol] ?? 0) + count * multiplier;
+    if (!Number.isSafeInteger(total) || total < 1 || total > MAX_ATOM_COUNT) {
+      throw new RangeError('Atom counts must be positive integers no greater than 1,000,000.');
+    }
+    target[symbol] = total;
+  }
 }
 
 function readNumber(cursor: FormulaCursor) {
   const start = cursor.index;
   while (!cursor.eof() && /\d/.test(cursor.peek())) cursor.consume();
-  return start === cursor.index ? 1 : Number(cursor.text.slice(start, cursor.index));
+  if (start === cursor.index) return 1;
+  const value = Number(cursor.text.slice(start, cursor.index));
+  if (!Number.isSafeInteger(value) || value < 1 || value > MAX_ATOM_COUNT) {
+    throw new RangeError('Formula subscripts must be positive integers no greater than 1,000,000.');
+  }
+  return value;
 }
 
 function parseGroup(cursor: FormulaCursor, stopAtClose = false): Composition {
@@ -42,6 +59,7 @@ function parseGroup(cursor: FormulaCursor, stopAtClose = false): Composition {
       cursor.consume();
       const inner = parseGroup(cursor, true);
       if (cursor.eof() && cursor.text[cursor.index - 1] !== ')') throw new Error('Unclosed parenthesis in formula.');
+      if (!Object.keys(inner).length) throw new Error('Empty parentheses are not valid in a chemical formula.');
       merge(result, inner, readNumber(cursor));
       continue;
     }
@@ -60,6 +78,9 @@ function parseCharge(text: string) {
   const match = text.match(/(?:\^(\d+)?([+-])|([+-]))$/);
   if (!match) return { body: text, charge: 0 };
   const magnitude = Number(match[1] ?? 1);
+  if (!Number.isSafeInteger(magnitude) || magnitude < 1 || magnitude > MAX_ATOM_COUNT) {
+    throw new RangeError('Ionic charge magnitude must be a positive integer no greater than 1,000,000.');
+  }
   const sign = (match[2] ?? match[3]) === '+' ? 1 : -1;
   return { body: text.slice(0, match.index), charge: sign * magnitude };
 }
@@ -80,6 +101,9 @@ export function parseFormula(input: string): FormulaResult {
     const { body, charge: segmentCharge } = index === parts.length - 1 ? parseCharge(part) : { body: part, charge: 0 };
     const leading = body.match(/^(\d+)(.*)$/);
     const multiplier = leading ? Number(leading[1]) : 1;
+    if (!Number.isSafeInteger(multiplier) || multiplier < 1 || multiplier > MAX_ATOM_COUNT) {
+      throw new RangeError('Hydrate multipliers must be positive integers no greater than 1,000,000.');
+    }
     const formulaBody = leading ? leading[2] : body;
     if (!formulaBody) throw new Error('A hydrate multiplier must be followed by a formula.');
     const cursor = new FormulaCursor(formulaBody);
@@ -88,6 +112,8 @@ export function parseFormula(input: string): FormulaResult {
     charge += segmentCharge;
   }
   const molarMass = Object.entries(composition).reduce((sum, [symbol, count]) => sum + (atomicMasses[symbol] ?? 0) * count, 0);
+  if (!Number.isFinite(molarMass) || molarMass <= 0) throw new RangeError('Formula must contain a positive, finite amount of at least one known element.');
+  if (!Number.isSafeInteger(charge)) throw new RangeError('Total ionic charge is outside the supported integer range.');
   const massPercentages = Object.fromEntries(Object.entries(composition).map(([symbol, count]) => [symbol, ((atomicMasses[symbol] * count) / molarMass) * 100]));
   return { input, formula: formatFormula(composition), composition, molarMass, massPercentages, charge };
 }
