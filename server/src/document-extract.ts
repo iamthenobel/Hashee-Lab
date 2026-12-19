@@ -38,12 +38,14 @@ function extractDocx(buffer: Buffer): string {
     const extraLength = buffer.readUInt16LE(cursor + 30);
     const commentLength = buffer.readUInt16LE(cursor + 32);
     const localOffset = buffer.readUInt32LE(cursor + 42);
+    if (cursor + 46 + nameLength + extraLength + commentLength > buffer.length) throw new Error('The DOCX archive directory is malformed.');
     const name = buffer.toString('utf8', cursor + 46, cursor + 46 + nameLength);
     if (name === 'word/document.xml') {
       if (localOffset + 30 > buffer.length || buffer.readUInt32LE(localOffset) !== 0x04034b50) throw new Error('The DOCX document entry is invalid.');
       const localNameLength = buffer.readUInt16LE(localOffset + 26);
       const localExtraLength = buffer.readUInt16LE(localOffset + 28);
       const start = localOffset + 30 + localNameLength + localExtraLength;
+      if (start < 0 || compressedSize > buffer.length || start + compressedSize > buffer.length) throw new Error('The DOCX document entry is outside the archive bounds.');
       const compressed = buffer.subarray(start, start + compressedSize);
       documentXml = method === 0 ? Buffer.from(compressed) : method === 8 ? inflateRawSync(compressed, { maxOutputLength: 8 * 1024 * 1024 }) : undefined;
       break;
@@ -104,18 +106,25 @@ async function extractPdf(buffer: Buffer): Promise<string> {
 }
 
 export async function extractDocument(name: string, mimeType: string, buffer: Buffer): Promise<ExtractedDocument> {
+  if (typeof name !== 'string' || name.length > 240 || /[\\/\\0-\\x1f\\x7f]/.test(name) || name === '.' || name === '..') throw new Error('The document filename is invalid.');
+  if (typeof mimeType !== 'string' || mimeType.length > 120 || buffer.length === 0 || buffer.length > 5 * 1024 * 1024) throw new Error('The document metadata or size is invalid.');
   const extension = name.toLowerCase().split('.').pop() ?? '';
   let text: string;
-  if (['txt', 'md', 'csv', 'tsv', 'json', 'xml'].includes(extension) || mimeType.startsWith('text/')) {
+  const textExtensions = ['txt', 'md', 'csv', 'tsv', 'json', 'xml'];
+  if (textExtensions.includes(extension)) {
     text = cleanText(buffer.toString('utf8'));
     if (!text) throw new Error('The document contains no readable text.');
     if (extension === 'json') {
       try { text = JSON.stringify(JSON.parse(text), null, 2).slice(0, MAX_EXTRACTED_CHARS); }
       catch { throw new Error('The JSON document is not valid.'); }
     }
-  } else if (extension === 'docx') text = extractDocx(buffer);
-  else if (extension === 'pdf' || mimeType === 'application/pdf') text = await extractPdf(buffer);
-  else throw new Error('Unsupported document type. Upload PDF, DOCX, TXT, MD, CSV, TSV, JSON or XML.');
+  } else if (extension === 'docx') {
+    if (!['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip', 'application/octet-stream'].includes(mimeType) || buffer.length < 4 || buffer.readUInt32LE(0) !== 0x04034b50) throw new Error('The DOCX file signature or media type is invalid.');
+    text = extractDocx(buffer);
+  } else if (extension === 'pdf') {
+    if (mimeType !== 'application/pdf' || buffer.toString('ascii', 0, 5) !== '%PDF-') throw new Error('The PDF file signature or media type is invalid.');
+    text = await extractPdf(buffer);
+  } else throw new Error('Unsupported document type. Upload PDF, DOCX, TXT, MD, CSV, TSV, JSON or XML.');
   if (!text) throw new Error('No readable text was extracted from this document.');
   return { name: name.slice(0, 160), text };
 }
