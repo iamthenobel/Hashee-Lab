@@ -301,6 +301,22 @@ app.post('/api/chat/generate-document', limitAiRequests, async (req, res) => {
     return res.json({ name: base + '.' + file.extension, mimeType: file.mimeType, data: file.buffer.toString('base64'), provider: result.provider });
   } catch (error) { return res.status(502).json({ message: error instanceof Error ? error.message : 'Document generation failed.' }); }
 });
+app.post('/api/chat/title', limitAiRequests, async (req, res) => {
+  const raw = req.body?.messages;
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > 8 || raw.some((item: any) => !item || !['user', 'assistant'].includes(item.role) || typeof item.content !== 'string')) {
+    return res.status(400).json({ message: 'Valid conversation messages are required to generate a title.' });
+  }
+  const context = raw.map((item: any) => (item.role === 'user' ? 'User: ' : 'Assistant: ') + item.content.slice(0, 4000)).join('\n');
+  try {
+    const result = await chatWithAssistant([{ role: 'user', content: 'Create a concise, descriptive title for this conversation based on its topic and intent. Return only the title, with no quotation marks, punctuation at the end, or explanation. Use 3–7 words, maximum 60 characters.\n\nConversation:\n' + context }]);
+    const title = result.reply.replace(/^["'“”]+|["'“”]+$/g, '').replace(/^#+\s*/, '').replace(/[.!?]+$/, '').trim().slice(0, 120);
+    if (!title) throw new Error('The AI returned an empty title.');
+    return res.json({ title });
+  } catch (error) {
+    return res.status(502).json({ message: error instanceof Error ? error.message : 'Conversation title generation failed.' });
+  }
+});
+
 app.post('/api/chat', limitAiRequests, async (req, res) => {
   const raw = req.body?.messages;
   if (!Array.isArray(raw) || raw.length < 1 || raw.length > 20) {
