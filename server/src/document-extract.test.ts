@@ -40,6 +40,13 @@ describe('AI chat document extraction', () => {
     expect(result.text).toContain('Café');
   });
 
+  it('rejects path-like filenames and mismatched file signatures', async () => {
+    await expect(extractDocument('../notes.txt', 'text/plain', Buffer.from('text'))).rejects.toThrow(/filename/i);
+    await expect(extractDocument('..\\\\notes.txt', 'text/plain', Buffer.from('text'))).rejects.toThrow(/filename/i);
+    await expect(extractDocument('fake.pdf', 'application/pdf', Buffer.from('not a pdf'))).rejects.toThrow(/signature/i);
+    await expect(extractDocument('fake.docx', 'application/zip', Buffer.from('not a zip'))).rejects.toThrow(/signature/i);
+  });
+
   it('rejects unsupported formats and image-only PDFs', async () => {
     await expect(extractDocument('scan.pdf', 'application/pdf', Buffer.from('%PDF-1.4'))).rejects.toThrow(/PDF|invalid|header/i);
     await expect(extractDocument('book.doc', 'application/msword', Buffer.from('text'))).rejects.toThrow(/unsupported/i);
