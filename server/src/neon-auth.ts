@@ -72,7 +72,7 @@ export async function verifyNeonAccessToken(token: string): Promise<{ userId: st
     jwk = keys.find(key => key.kid === header.kid);
   }
   if (!jwk) throw new Error('Token signing key is not recognized.');
-  const publicKey = createPublicKey({ key: jwk as JsonWebKey, format: 'jwk' });
+  const publicKey = createPublicKey({ key: jwk as import('node:crypto').JsonWebKey, format: 'jwk' });
   const valid = verifySignature(null, Buffer.from(`${parts[0]}.${parts[1]}`), publicKey, Buffer.from(parts[2], 'base64url'));
   if (!valid) throw new Error('Token signature is invalid.');
   return { userId: claims.sub };
