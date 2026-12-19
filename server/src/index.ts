@@ -211,7 +211,7 @@ app.get('/api/health/ready', async (_req, res) => {
   try {
     // Any non-5xx HTTP response proves the Neon Data API edge is reachable.
     // This is a dependency reachability probe, not a SQL transaction.
-    const response = await fetch(dataApiUrl!.replace(/\\/+$/, '') + '/', {
+    const response = await fetch(dataApiUrl!.replace(/\/+$/, '') + '/', {
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(2500)
     });
