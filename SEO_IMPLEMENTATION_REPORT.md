@@ -49,6 +49,7 @@ The destination links intentionally point to existing workspace routes. The land
 
 - Added route-level React lazy loading so the application does not eagerly load every tool page on first navigation.
 - Added vendor chunk boundaries for React, query utilities, PDF.js, molecular drawing, and KaTeX.
+- Deferred the large 3Dmol.js and RDKit browser libraries until the molecular visualization component actually needs 3D or 2D structure rendering.
 - Replaced CSS `@import` font loading with HTML preconnect and stylesheet hints; the Google Fonts URL uses `display=swap`.
 - Added a responsive, lightweight stylesheet for the static landing pages with system-font fallbacks, mobile layout rules, and reduced-motion support.
 - Static landing pages contain no hero images or other large media, avoiding unnecessary image payload and layout shifts.
