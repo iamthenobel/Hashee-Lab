@@ -30,6 +30,7 @@ const navItems = navGroups.flatMap(group => group.items);
 
 const utilityItems = [
   { to: '/documentation', label: 'Documentation', icon: BookOpen },
+  { to: '/profile', label: 'Profile', icon: UserRound },
   { to: '/settings', label: 'Settings', icon: Settings }
 ];
 
@@ -47,6 +48,14 @@ export function AppShell() {
   useEffect(() => {
     if (window.matchMedia('(max-width: 720px)').matches) setCollapsed(false);
   }, [location.pathname]);
+  useEffect(() => {
+    const syncTheme = (event: Event) => {
+      const theme = (event as CustomEvent<'dark' | 'light'>).detail;
+      if (theme === 'dark' || theme === 'light') setDark(theme === 'dark');
+    };
+    window.addEventListener('hashee:theme-change', syncTheme);
+    return () => window.removeEventListener('hashee:theme-change', syncTheme);
+  }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     try { localStorage.setItem('hashee.theme', dark ? 'dark' : 'light'); } catch { /* Storage can be disabled. */ }
