@@ -40,6 +40,19 @@ function unwrapAuthResult<T>(response: any): T {
   return (response?.data ?? response) as T;
 }
 
+export async function getNeonAccessToken(): Promise<string> {
+  const sessionResponse = await authClient.getSession();
+  const sessionResult = unwrapAuthResult<{ session?: any }>(sessionResponse);
+  let token = sessionResult?.session?.access_token || sessionResult?.session?.token;
+  if (typeof token !== 'string' || !token) {
+    const tokenResponse = await (authClient as unknown as { token: () => Promise<unknown> }).token();
+    const tokenResult = unwrapAuthResult<{ token?: string }>(tokenResponse);
+    token = tokenResult?.token;
+  }
+  if (typeof token !== 'string' || !token) throw new Error('No valid Neon Auth access token is available. Please sign in again.');
+  return token;
+}
+
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -109,25 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const getAccessToken = useCallback(async () => {
-    // Managed Neon Auth returns its Data API JWT as session.token.
-    // Prefer that session JWT, especially after OAuth, where the callback
-    // exchange may already have finalized the session cookie.
-    const sessionResponse = await authClient.getSession();
-    const sessionResult = unwrapAuthResult<{ session?: any }>(sessionResponse);
-    let token = sessionResult?.session?.access_token || sessionResult?.session?.token;
-
-    // Older SDK responses may omit the JWT from getSession(); use the
-    // dedicated JWT endpoint as a compatibility fallback.
-    if (typeof token !== 'string' || !token) {
-      const tokenResponse = await (authClient as unknown as { token: () => Promise<unknown> }).token();
-      const tokenResult = unwrapAuthResult<{ token?: string }>(tokenResponse);
-      token = tokenResult?.token;
-    }
-
-    if (typeof token !== 'string' || !token) {
-      throw new Error('Neon Auth session is active, but no Data API JWT was returned. Please retry sign-in. If this persists, the session response needs inspection.');
-    }
-
+    const token = await getNeonAccessToken();
     setSession(current => ({ ...current, token }));
     return token;
   }, []);
