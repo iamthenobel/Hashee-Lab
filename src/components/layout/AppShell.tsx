@@ -48,8 +48,8 @@ export function AppShell() {
       <div className="rail-spacer" /><div className="rail-label"><><span className="rail-label-full">SYSTEM</span><span className="rail-label-short">SYS</span></></div>
       <nav className="nav-list" aria-label="System navigation">{utilityItems.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} className="nav-item" aria-label={collapsed ? label : undefined} title={collapsed ? label : undefined}><Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span></NavLink>)}</nav>
     </aside>
+    <a className="skip-link" href="#main-content">Skip to main content</a>
     <main className="main-canvas" id="main-content" tabIndex={-1}>
-        <a className="skip-link" href="#main-content">Skip to main content</a>
       <header className="topbar">
         <button className="icon-button mobile-toggle" onClick={() => setCollapsed(value => !value)} aria-label={collapsed ? 'Close navigation' : 'Open navigation'} aria-controls="primary-sidebar" aria-expanded={collapsed}><PanelLeftOpen size={17} /></button>
         <div className="breadcrumb" aria-label={'Current page: ' + pageLabel}><span>HASHEE LAB</span><i aria-hidden="true">/</i><strong>{pageLabel.toUpperCase()}</strong></div>
