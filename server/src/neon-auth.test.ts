@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { generateKeyPairSync, sign } from 'node:crypto';
 
 const issuer = 'https://auth.example.test/neondb/auth';
-const userId = '6f9619ff-8b86-d011-b42d-00cf4fc964ff';
+const userId = '6f9619ff-8b86-4111-b42d-00cf4fc964ff';
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
 const publicJwk = publicKey.export({ format: 'jwk' });
 const jwk = { ...publicJwk, kid: 'test-key', alg: 'EdDSA', use: 'sig' };
