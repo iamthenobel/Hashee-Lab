@@ -4,9 +4,13 @@ import type { NextFunction, Request, Response } from 'express';
 type RateLimitOptions = { scope: string; limit: number; windowMs: number };
 type LocalWindow = { count: number; expiresAt: number };
 const localWindows = new Map<string, LocalWindow>();
-const UPSTASH_URL = process.env.UPSTASH_REDIS_REST_URL?.replace(/\/$/, '');
-const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
-const production = process.env.NODE_ENV === 'production';
+function upstashConfig() {
+  return {
+    url: process.env.UPSTASH_REDIS_REST_URL?.replace(/\\/$/, ''),
+    token: process.env.UPSTASH_REDIS_REST_TOKEN
+  };
+}
+const production = process.env.NODE_ENV === 'production' || process.argv.includes('--production');
 
 const incrementScript = [
   "local count = redis.call('INCR', KEYS[1])",
@@ -21,10 +25,11 @@ function clientKey(req: Request): string {
 }
 
 async function consumeDistributed(key: string, windowMs: number): Promise<{ count: number; ttl: number }> {
-  if (!UPSTASH_URL || !UPSTASH_TOKEN) throw new Error('Distributed rate-limit storage is not configured.');
-  const response = await fetch(UPSTASH_URL, {
+  const config = upstashConfig();
+  if (!config.url || !config.token) throw new Error('Distributed rate-limit storage is not configured.');
+  const response = await fetch(config.url, {
     method: 'POST',
-    headers: { authorization: `Bearer ${UPSTASH_TOKEN}`, 'content-type': 'application/json' },
+    headers: { authorization: `Bearer ${config.token}`, 'content-type': 'application/json' },
     body: JSON.stringify(['EVAL', incrementScript, '1', key, String(windowMs)]),
     signal: AbortSignal.timeout(2500)
   });
@@ -61,7 +66,8 @@ export function createRateLimit(options: RateLimitOptions) {
     const digest = createHash('sha256').update(clientKey(req)).digest('hex').slice(0, 32);
     const key = `hashee:rate:${options.scope}:${digest}`;
     try {
-      const state = UPSTASH_URL && UPSTASH_TOKEN
+      const config = upstashConfig();
+      const state = config.url && config.token
         ? await consumeDistributed(key, options.windowMs)
         : consumeLocal(key, options.windowMs);
       if (state.count > options.limit) {
@@ -72,7 +78,8 @@ export function createRateLimit(options: RateLimitOptions) {
     } catch {
       // A configured shared store failing must not silently downgrade to a
       // process-local limiter in production, since that enables easy bypass.
-      if (production && UPSTASH_URL && UPSTASH_TOKEN) {
+      const config = upstashConfig();
+      if (production && config.url && config.token) {
         return res.status(503).json({ message: 'Request protection is temporarily unavailable. Please retry shortly.' });
       }
       const state = consumeLocal(key, options.windowMs);
