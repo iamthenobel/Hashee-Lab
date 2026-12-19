@@ -41,11 +41,6 @@ export function AppShell() {
   const location = useLocation();
   const pageLabel = [...navItems, ...utilityItems, { to: '/privacy', label: 'Privacy Policy' }, { to: '/terms', label: 'Terms and Conditions' }].find((item) => item.to === location.pathname)?.label ?? 'Workbench';
   useEffect(() => {
-    document.title = location.pathname === '/'
-      ? 'Hashee Lab · Interactive Chemistry Tools & Calculators'
-      : `${pageLabel} · Hashee Lab`;
-  }, [location.pathname, pageLabel]);
-  useEffect(() => {
     if (window.matchMedia('(max-width: 720px)').matches) setCollapsed(false);
   }, [location.pathname]);
   useEffect(() => {
