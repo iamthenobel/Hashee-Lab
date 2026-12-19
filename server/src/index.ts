@@ -151,6 +151,8 @@ app.post('/api/analytics/events', (req, res) => {
   const body = req.body as Record<string, unknown> | undefined;
   const name = body?.event, route = body?.route, clientId = body?.clientId, sessionId = body?.sessionId;
   if (!body || typeof body !== 'object' || Array.isArray(body)
+    || Object.keys(body).some((key) => !['event','route','clientId','sessionId','occurredAt'].includes(key))
+    || (typeof req.headers['content-length'] === 'string' && Number(req.headers['content-length']) > 2048)
     || typeof name !== 'string' || !productEventNames.has(name as ProductEventName)
     || typeof route !== 'string' || !safeProductRoutes.has(route)
     || typeof clientId !== 'string' || clientId.length < 8 || clientId.length > 100
