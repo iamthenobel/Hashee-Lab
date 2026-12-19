@@ -65,6 +65,7 @@ app.use(express.json({ limit: '11mb', strict: true, type: 'application/json' }))
 
 const limitAiRequests = createRateLimit({ scope: 'ai', limit: 10, windowMs: 60_000 });
 const limitSpectroscopyAnalysis = createRateLimit({ scope: 'spectroscopy', limit: 8, windowMs: 60_000 });
+const limitPublicApi = createRateLimit({ scope: 'public-api', limit: 120, windowMs: 60_000 });
 
 function cached<T>(key: string): T | undefined {
   const entry = cache.get(key);
@@ -125,7 +126,7 @@ async function loadPubChemElementReference(): Promise<typeof elements> {
   if (elementReferenceCache && elementReferenceCache.expiresAt > Date.now()) return elementReferenceCache.value;
   if (elementReferenceRequest) return elementReferenceRequest;
   elementReferenceRequest = (async () => {
-    const response = await fetch(`${pubchemBase}/periodictable/CSV`, { signal: AbortSignal.timeout(12000) });
+    const response = await fetch(`${pubchemBase}/periodictable/CSV`, { signal: AbortSignal.timeout(12000), redirect: 'error' });
     if (!response.ok) throw new Error(`PubChem periodic table returned HTTP ${response.status}`);
     const lines = (await response.text()).trim().split(/\r?\n/);
     if (lines.length < 2) throw new Error('PubChem returned an empty periodic table.');
@@ -171,23 +172,25 @@ async function loadPubChemElementReference(): Promise<typeof elements> {
   return elementReferenceRequest;
 }
 
-app.get('/api/elements', async (_req, res) => res.json(await loadPubChemElementReference()));
-app.get('/api/elements/:atomicNumber', async (req, res) => {
+app.get('/api/elements', limitPublicApi, async (_req, res) => res.json(await loadPubChemElementReference()));
+app.get('/api/elements/:atomicNumber', limitPublicApi, async (req, res) => {
   const atomicNumber = Number(req.params.atomicNumber);
   const element = (await loadPubChemElementReference())[atomicNumber - 1];
   if (!element || element.atomicNumber !== atomicNumber) return res.status(404).json({ message: 'Element not found.' });
   return res.json(element);
 });
-app.get('/api/formula', (req, res) => {
+app.get('/api/formula', limitPublicApi, (req, res) => {
   const value = String(req.query.q ?? '').trim();
   if (!value) return res.status(400).json({ message: 'Formula is required.' });
+  if (value.length > 200) return res.status(400).json({ message: 'Formula query is too long.' });
   try { return res.json(parseFormula(value)); } catch (error) { return res.status(400).json({ message: error instanceof Error ? error.message : 'Formula could not be parsed.' }); }
 });
-app.post('/api/reactions/balance', (req, res) => {
+app.post('/api/reactions/balance', limitPublicApi, (req, res) => {
   if (!isPlainObject(req.body) || !hasOnlyKeys(req.body, ['equation'])) return res.status(400).json({ message: 'Unexpected reaction fields.' });
   if (typeof req.body.equation !== 'string') return res.status(400).json({ message: 'Equation must be a string.' });
   const equation = req.body.equation.trim();
   if (!equation) return res.status(400).json({ message: 'Equation is required.' });
+  if (equation.length > 2000) return res.status(413).json({ message: 'Equation is too long.' });
   try { return res.json(balanceReaction(equation)); } catch (error) { return res.status(400).json({ message: error instanceof Error ? error.message : 'Reaction could not be balanced.' }); }
 });
 app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, requireNeonAuth, async (req, res) => {
@@ -369,7 +372,7 @@ app.post('/api/reactions/analyze', limitAiRequests, requireNeonAuth, async (req,
   try { return res.json(await analyzeReaction(reactants, conditions)); } catch (error) { return res.status(502).json({ message: error instanceof Error ? error.message : 'Reaction analysis failed.' }); }
 });
 
-app.get('/api/compounds/search', async (req, res) => {
+app.get('/api/compounds/search', limitPublicApi, async (req, res) => {
   const query = String(req.query.q ?? '').trim();
   if (!query) return res.status(400).json({ message: 'Search for a name, formula, CID, SMILES, or InChI.' });
   if (query.length > 300) return res.status(400).json({ message: 'Search query is too long (maximum 300 characters).' });
@@ -381,19 +384,19 @@ app.get('/api/compounds/search', async (req, res) => {
   try {
     const kind = classifyCompoundQuery(query);
     const lookup = kind === 'cid' ? `cid/${encoded}` : `${kind}/${encoded}`;
-    const cidResponse = await fetch(`${pubchemBase}/compound/${lookup}/cids/JSON`, { signal: AbortSignal.timeout(7000) });
+    const cidResponse = await fetch(`${pubchemBase}/compound/${lookup}/cids/JSON`, { signal: AbortSignal.timeout(7000), redirect: 'error' });
     if (!cidResponse.ok) throw new Error('No PubChem record matched that query.');
     const cidPayload = await cidResponse.json() as { IdentifierList?: { CID?: number[] } };
     const cid = cidPayload.IdentifierList?.CID?.[0];
     if (!cid) throw new Error('No PubChem CID was returned for that query.');
     pubchemStatus = 'available';
-    const propertiesResponse = await fetch(`${pubchemBase}/compound/cid/${cid}/property/${propertyNames}/JSON`, { signal: AbortSignal.timeout(7000) });
+    const propertiesResponse = await fetch(`${pubchemBase}/compound/cid/${cid}/property/${propertyNames}/JSON`, { signal: AbortSignal.timeout(7000), redirect: 'error' });
     if (!propertiesResponse.ok) throw new Error('PubChem properties were unavailable.');
     const propertyPayload = await propertiesResponse.json() as { PropertyTable?: { Properties?: Array<Record<string, string | number>> } };
     const properties = propertyPayload.PropertyTable?.Properties?.[0] ?? {};
     let sdf = '';
     try {
-      const sdfResponse = await fetch(`${pubchemBase}/compound/cid/${cid}/record/SDF?record_type=3d`, { signal: AbortSignal.timeout(7000) });
+      const sdfResponse = await fetch(`${pubchemBase}/compound/cid/${cid}/record/SDF?record_type=3d`, { signal: AbortSignal.timeout(7000), redirect: 'error' });
       if (sdfResponse.ok) sdf = await sdfResponse.text();
     } catch { /* A missing conformer is a valid unavailable state. */ }
     const compound = {
@@ -421,7 +424,7 @@ app.get('/api/compounds/search', async (req, res) => {
   }
 });
 
-app.get('/api/elements/search', (req, res) => res.json(elements.filter((element) => elementMatches(element, String(req.query.q ?? '').slice(0, 120)))));
+app.get('/api/elements/search', limitPublicApi, (req, res) => res.json(elements.filter((element) => elementMatches(element, String(req.query.q ?? '').slice(0, 120)))));
 
 if (isProduction) {
   app.use(express.static(path.join(root, 'dist')));
