@@ -323,7 +323,7 @@ export function AIChatRoom() {
     try {
       const prepared = await Promise.all(incoming.map(async file => {
         const data = await encodeFile(file);
-        const response = await fetch('/api/chat/documents/extract', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: file.name, mimeType: file.type || 'application/octet-stream', data }) });
+        const response = await authenticatedApiFetch('/api/chat/documents/extract', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: file.name, mimeType: file.type || 'application/octet-stream', data }) });
         const responseType = response.headers.get('content-type') ?? '';
         if (!responseType.includes('application/json')) {
           const body = await response.text();
@@ -372,7 +372,7 @@ export function AIChatRoom() {
     if (!prompt || loading || generationLoading) return;
     setGenerationLoading(true); setError('');
     try {
-      const response = await fetch('/api/chat/generate-image', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt }) });
+      const response = await authenticatedApiFetch('/api/chat/generate-image', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt }) });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.message ?? 'Image generation failed.');
       if (typeof payload.data !== 'string' || !payload.data) throw new Error('The image service returned no image data.');
@@ -386,7 +386,7 @@ export function AIChatRoom() {
     if (!prompt || loading || generationLoading) return;
     setGenerationLoading(true); setError('');
     try {
-      const response = await fetch('/api/chat/generate-document', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt }) });
+      const response = await authenticatedApiFetch('/api/chat/generate-document', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt }) });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.message ?? 'Document generation failed.');
       if (typeof payload.data !== 'string' || !payload.data || typeof payload.name !== 'string') throw new Error('The document service returned an invalid file.');
