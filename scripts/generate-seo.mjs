@@ -54,7 +54,7 @@ for (const route of PUBLIC_APP_ROUTES) {
     : '';
   const routeMain = `<main id="main-content" class="seo-home-fallback"><p class="eyebrow">HASHEE LAB · CHEMISTRY WORKSPACE</p><h1>${esc(route.heading)}</h1><p>${esc(route.intro)}</p>${related}<p><a href="/">Return to Hashee Lab home</a></p></main>`;
   const routeHtml = appShell
-    .replace(/<title>.*?<\\/title>/i, `<title>${esc(route.title)}</title>`)
+    .replace(/<title>.*?<\/title>/i, `<title>${esc(route.title)}</title>`)
     .replace(/<meta name="description" content="[^"]*"/i, `<meta name="description" content="${esc(route.description)}"`)
     .replace(/<meta name="robots" content="[^"]*"/i, '<meta name="robots" content="index,follow,max-image-preview:large"')
     .replace(/<link rel="canonical" href="[^"]*"/i, `<link rel="canonical" href="${canonical}"`)
@@ -63,7 +63,7 @@ for (const route of PUBLIC_APP_ROUTES) {
     .replace(/<meta property="og:url" content="[^"]*"/i, `<meta property="og:url" content="${canonical}"`)
     .replace(/<meta name="twitter:title" content="[^"]*"/i, `<meta name="twitter:title" content="${esc(route.title)}"`)
     .replace(/<meta name="twitter:description" content="[^"]*"/i, `<meta name="twitter:description" content="${esc(route.description)}"`)
-    .replace(/<main id="main-content" class="seo-home-fallback">[\\s\\S]*?<\\/main>/i, routeMain)
+    .replace(/<main id="main-content" class="seo-home-fallback">[\s\S]*?<\/main>/i, routeMain)
     .replace('</head>', `<script type="application/ld+json">${structured}</script></head>`);
   const file = path.join(dist, `${route.path.slice(1)}.html`);
   await mkdir(path.dirname(file), { recursive: true });
