@@ -322,7 +322,7 @@ app.post('/api/chat', limitAiRequests, async (req, res) => {
   if (!Array.isArray(raw) || raw.length < 1 || raw.length > 20) {
     return res.status(400).json({ message: 'Send between 1 and 20 chat messages.' });
   }
-  if (raw.some((item: any) => !item || !['user', 'assistant'].includes(item.role) || typeof item.content !== 'string' || !item.content.trim() || (item.role === 'user' && item.content.length > 8000) || (item.role === 'assistant' && item.content.length > 24000))) {
+  if (raw.some((item: any) => !item || !['user', 'assistant'].includes(item.role) || typeof item.content !== 'string' || !item.content.trim() || (item.role === 'user' && item.content.length > 8000) || (item.role === 'assistant' && item.content.length > 100000))) {
     return res.status(400).json({ message: 'User messages must be up to 8,000 characters and assistant messages up to 24,000 characters.' });
   }
   const messages: ChatMessage[] = raw.map((item: any) => ({ role: item.role, content: item.content.trim() }));
