@@ -26,7 +26,7 @@ for (const page of SEO_PAGES) {
   const file = path.join(dist, 'tools', page.slug, 'index.html');
   let html;
   try { html = await readFile(file, 'utf8'); } catch { failures.push(`Missing prerendered page: ${page.slug}`); continue; }
-  const title = html.match(/<title>([\s\S]*?)<\/title>/i)?.[1];
+    const title = html.match(/<title>([\s\S]*?)<\/title>/i)?.[1];
   const description = html.match(/<meta name="description" content="([^"]*)"/i)?.[1];
   const canonical = html.match(/<link rel="canonical" href="([^"]+)"/i)?.[1];
   const h1Count = (html.match(/<h1\b/gi) ?? []).length;
@@ -58,7 +58,7 @@ for (const route of PUBLIC_APP_ROUTES) {
   const file = path.join(dist, `${route.path.slice(1)}.html`);
   try {
     const html = await readFile(file, 'utf8');
-    const title = html.match(/<title>([\\s\\S]*?)<\\/title>/i)?.[1];
+    const title = html.match(/<title>([\s\S]*?)<\/title>/i)?.[1];
     const description = html.match(/<meta name="description" content="([^"]*)"/i)?.[1];
     const canonical = html.match(/<link rel="canonical" href="([^"]+)"/i)?.[1];
     const h1Count = (html.match(/<h1\\b/gi) ?? []).length;
