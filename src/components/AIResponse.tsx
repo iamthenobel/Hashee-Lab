@@ -48,7 +48,7 @@ function isTableDivider(line: string) {
 
 function isolatedPreview(source: string) {
   const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none';">`;
-  if (/<head(?:\\s[^>]*)?>/i.test(source)) return source.replace(/<head(?:\\s[^>]*)?>/i, head => head + policy);
+  if (/<head[^>]*>/i.test(source)) return source.replace(/<head[^>]*>/i, head => head + policy);
   return `<!doctype html><html><head>${policy}</head><body>${source}</body></html>`;
 }
 
