@@ -42,7 +42,7 @@ function assertBetaEnvironmentConfiguration() {
   const names = ['VITE_NEON_AUTH_URL','VITE_NEON_DATA_API_URL','BETA_PRODUCTION_NEON_AUTH_URL','BETA_PRODUCTION_NEON_DATA_API_URL','BETA_FEEDBACK_DATA_API_URL','BETA_FEEDBACK_BEARER_TOKEN'];
   const missing = names.filter((name) => !process.env[name]?.trim());
   if (missing.length) throw new Error('Staging isolation configuration is incomplete: ' + missing.join(', '));
-  const trim = (value: string) => value.replace(/\\/$/, '');
+  const trim = (value: string) => value.endsWith('/') ? value.slice(0, -1) : value;
   const auth = trim(process.env.VITE_NEON_AUTH_URL!);
   const data = trim(process.env.VITE_NEON_DATA_API_URL!);
   if (auth === trim(process.env.BETA_PRODUCTION_NEON_AUTH_URL!) || data === trim(process.env.BETA_PRODUCTION_NEON_DATA_API_URL!)) throw new Error('Staging Neon endpoints must be separate from production.');
