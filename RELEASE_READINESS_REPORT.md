@@ -21,7 +21,7 @@ This is a repository-level assessment. No live staging deployment, external serv
 
 ## Blocking prerequisites
 
-1. Create a dedicated Neon staging branch and auth tenant. Apply migrations to staging only; do not copy production users, profiles, chats, or feedback.
+1. Create a separate Neon project or an empty schema-only seed branch and auth tenant. Never branch from a production-data branch because Neon branches can inherit production records. Apply migrations to staging only; do not copy production users, profiles, chats, or feedback.
 2. Create the separate Render staging service from render.beta.yaml and populate all staging and production-comparison variables. Startup fails if staging and production Neon endpoints match.
 3. Replace .invalid Cloudflare preview values with actual staging Neon endpoints; route the preview backend to the staging Render service.
 4. Configure Cloudflare Access or equivalent authentication before inviting testers. A hard-to-guess URL is not access control.
