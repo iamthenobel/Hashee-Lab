@@ -1,10 +1,11 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SEO_SITE_URL, SEO_PAGES } from './seo-pages.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
+const appShell = await readFile(path.join(dist, 'index.html'), 'utf8');
 const esc = (value) => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const jsonLd = (page) => ({
   '@context': 'https://schema.org',
@@ -34,4 +35,31 @@ const urls = [
 ];
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((url) => `  <url><loc>${url.loc}</loc><changefreq>${url.changefreq}</changefreq><priority>${url.priority}</priority></url>`).join('\n')}\n</urlset>\n`;
 await writeFile(path.join(dist, 'sitemap.xml'), sitemap, 'utf8');
-console.log(`Generated ${SEO_PAGES.length} prerendered SEO pages and sitemap.xml`);
+
+const privateRoutes = [
+  { path: '/login', title: 'Sign In | Hashee Lab', description: 'Sign in to your Hashee Lab account.' },
+  { path: '/signup', title: 'Create Account | Hashee Lab', description: 'Create a Hashee Lab account.' },
+  { path: '/onboarding', title: 'Account Setup | Hashee Lab', description: 'Complete your Hashee Lab account setup.' },
+  { path: '/auth/callback', title: 'Authentication | Hashee Lab', description: 'Complete account authentication.' },
+  { path: '/profile', title: 'Your Profile | Hashee Lab', description: 'Manage your Hashee Lab profile.' },
+  { path: '/settings', title: 'Account Settings | Hashee Lab', description: 'Manage your Hashee Lab account settings.' },
+  { path: '/ai-chat', title: 'AI Chat Room | Hashee Lab', description: 'Private AI-assisted chemistry conversations in Hashee Lab.' }
+];
+for (const route of privateRoutes) {
+  const canonical = `${SEO_SITE_URL}${route.path}`;
+  const privateHtml = appShell
+    .replace(/<title>[\\s\\S]*?<\\/title>/i, `<title>${esc(route.title)}</title>`)
+    .replace(/<meta name="description" content="[^"]*"/i, `<meta name="description" content="${esc(route.description)}"`)
+    .replace(/<meta name="robots" content="[^"]*"/i, '<meta name="robots" content="noindex,nofollow"')
+    .replace(/<link rel="canonical" href="[^"]*"/i, `<link rel="canonical" href="${canonical}"`)
+    .replace(/<meta property="og:title" content="[^"]*"/i, `<meta property="og:title" content="${esc(route.title)}"`)
+    .replace(/<meta property="og:description" content="[^"]*"/i, `<meta property="og:description" content="${esc(route.description)}"`)
+    .replace(/<meta property="og:url" content="[^"]*"/i, `<meta property="og:url" content="${canonical}"`)
+    .replace(/<meta name="twitter:title" content="[^"]*"/i, `<meta name="twitter:title" content="${esc(route.title)}"`)
+    .replace(/<meta name="twitter:description" content="[^"]*"/i, `<meta name="twitter:description" content="${esc(route.description)}"`);
+  const dir = path.join(dist, route.path.replace(/^\\//, ''));
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, 'index.html'), privateHtml, 'utf8');
+}
+
+console.log(`Generated ${SEO_PAGES.length} prerendered SEO pages, ${privateRoutes.length} noindex route shells, and sitemap.xml`);
