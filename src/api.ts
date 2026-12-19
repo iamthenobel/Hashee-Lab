@@ -1,3 +1,4 @@
+import { authenticatedApiFetch } from './auth/api-fetch';
 import type { ElementRecord } from './data/elements';
 export type Compound = {
   cid?: number;
@@ -53,7 +54,7 @@ export async function searchCompound(query: string): Promise<Compound> {
 }
 
 export async function analyzeReaction(reactants: string, conditions: string): Promise<ReactionAnalysis> {
-  const response = await fetch('/api/reactions/analyze', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reactants, conditions }) });
+  const response = await authenticatedApiFetch('/api/reactions/analyze', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reactants, conditions }) });
   if (!response.ok) throw new Error((await response.json().catch(() => null))?.message ?? 'Reaction analysis failed.');
   return response.json();
 }
@@ -87,7 +88,7 @@ export type SpectroscopyAdvice = {
 };
 
 export async function analyzeSpectrum(evidence: SpectroscopyEvidence): Promise<SpectroscopyAdvice> {
-  const response = await fetch('/api/spectroscopy/analyze', {
+  const response = await authenticatedApiFetch('/api/spectroscopy/analyze', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(evidence)
