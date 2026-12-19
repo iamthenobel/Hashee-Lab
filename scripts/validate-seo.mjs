@@ -11,6 +11,8 @@ const check = (condition, message) => { if (!condition) failures.push(message); 
 const sitemap = await readFile(path.join(dist, 'sitemap.xml'), 'utf8');
 const robots = await readFile(path.join(dist, 'robots.txt'), 'utf8');
 const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+const seenTitles = new Set();
+const seenDescriptions = new Set();
 check(sitemap.startsWith('<?xml version="1.0"'), 'sitemap.xml must have an XML declaration');
 check(sitemap.includes('xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'), 'sitemap.xml must use the standard sitemap namespace');
 check(new Set(sitemapUrls).size === sitemapUrls.length, 'sitemap.xml contains duplicate canonical URLs');
@@ -50,7 +52,7 @@ for (const page of SEO_PAGES) {
 
 
 for (const route of ['/login', '/signup', '/onboarding', '/auth/callback', '/profile', '/settings', '/ai-chat']) {
-  const file = path.join(dist, route.replace(/^\\//, ''), 'index.html');
+  const file = path.join(dist, route.slice(1), 'index.html');
   try {
     const html = await readFile(file, 'utf8');
     check(/<meta name="robots" content="noindex,nofollow"/i.test(html), `${route}: initial HTML must carry noindex`);
