@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SEO_SITE_URL, SEO_PAGES } from './seo-pages.mjs';
+import { PUBLIC_APP_ROUTES } from './app-routes.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
@@ -51,6 +52,29 @@ for (const page of SEO_PAGES) {
 }
 
 
+
+for (const route of PUBLIC_APP_ROUTES) {
+  const url = `${SEO_SITE_URL}${route.path}`;
+  const file = path.join(dist, `${route.path.slice(1)}.html`);
+  try {
+    const html = await readFile(file, 'utf8');
+    const title = html.match(/<title>([\\s\\S]*?)<\\/title>/i)?.[1];
+    const description = html.match(/<meta name="description" content="([^"]*)"/i)?.[1];
+    const canonical = html.match(/<link rel="canonical" href="([^"]+)"/i)?.[1];
+    const h1Count = (html.match(/<h1\\b/gi) ?? []).length;
+    check(title === route.title, `${route.path}: route title mismatch`);
+    check(!seenTitles.has(title), `${route.path}: duplicate title`);
+    seenTitles.add(title);
+    check(description === route.description, `${route.path}: route description mismatch`);
+    check(!seenDescriptions.has(description), `${route.path}: duplicate description`);
+    seenDescriptions.add(description);
+    check(canonical === url, `${route.path}: route canonical mismatch`);
+    check(h1Count === 1, `${route.path}: expected exactly one H1`);
+    check(/<meta name="robots" content="index,follow/i.test(html), `${route.path}: public route must be indexable`);
+    check(sitemapUrls.includes(url), `${route.path}: public app route missing from sitemap`);
+  } catch { failures.push(`${route.path}: missing prerendered public route shell`); }
+}
+
 for (const route of ['/login', '/signup', '/onboarding', '/auth/callback', '/profile', '/settings', '/ai-chat']) {
   const file = path.join(dist, `${route.slice(1)}.html`);
   try {
@@ -59,7 +83,7 @@ for (const route of ['/login', '/signup', '/onboarding', '/auth/callback', '/pro
   } catch { failures.push(`${route}: missing noindex route shell`); }
 }
 
-const allowed = new Set([SEO_SITE_URL + '/', ...SEO_PAGES.map((page) => `${SEO_SITE_URL}/tools/${page.slug}/`)]);
+const allowed = new Set([SEO_SITE_URL + '/', ...SEO_PAGES.map((page) => `${SEO_SITE_URL}/tools/${page.slug}/`), ...PUBLIC_APP_ROUTES.map((route) => `${SEO_SITE_URL}${route.path}`)]);
 for (const url of sitemapUrls) check(allowed.has(url), `Sitemap includes a non-approved or non-canonical URL: ${url}`);
 if (failures.length) {
   console.error('SEO validation failed:\n' + failures.map((failure) => `- ${failure}`).join('\n'));
