@@ -29,7 +29,11 @@ for (const page of SEO_PAGES) {
   const h1Count = (html.match(/<h1\b/gi) ?? []).length;
   const jsonLdText = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/i)?.[1];
   check(Boolean(title), `${page.slug}: missing title`);
+  check(!seenTitles.has(title), `${page.slug}: duplicate title`);
+  seenTitles.add(title);
   check(Boolean(description), `${page.slug}: missing meta description`);
+  check(!seenDescriptions.has(description), `${page.slug}: duplicate meta description`);
+  seenDescriptions.add(description);
   check(canonical === url, `${page.slug}: canonical URL mismatch`);
   check(h1Count === 1, `${page.slug}: expected exactly one H1`);
   check(Boolean(html.match(/<main\b/i)) && Boolean(html.match(/<article\b/i)), `${page.slug}: missing semantic main/article landmarks`);
@@ -42,6 +46,15 @@ for (const page of SEO_PAGES) {
     check(data['@graph']?.some((node) => node['@type'] === 'WebPage'), `${page.slug}: WebPage JSON-LD missing`);
     check(data['@graph']?.some((node) => node['@type'] === 'BreadcrumbList'), `${page.slug}: BreadcrumbList JSON-LD missing`);
   } catch { failures.push(`${page.slug}: JSON-LD is not valid JSON`); }
+}
+
+
+for (const route of ['/login', '/signup', '/onboarding', '/auth/callback', '/profile', '/settings', '/ai-chat']) {
+  const file = path.join(dist, route.replace(/^\\//, ''), 'index.html');
+  try {
+    const html = await readFile(file, 'utf8');
+    check(/<meta name="robots" content="noindex,nofollow"/i.test(html), `${route}: initial HTML must carry noindex`);
+  } catch { failures.push(`${route}: missing noindex route shell`); }
 }
 
 const allowed = new Set([SEO_SITE_URL + '/', ...SEO_PAGES.map((page) => `${SEO_SITE_URL}/tools/${page.slug}/`)]);
