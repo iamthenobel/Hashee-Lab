@@ -17,7 +17,7 @@ The canonical site origin is configured as `https://lab.hashee.space`, the inten
 - Removed the keyword meta tag; page relevance is expressed through useful copy and page structure rather than keyword stuffing.
 - Added `robots.txt`. Private routes are not blocked by robots.txt because crawlers must be able to fetch the page to observe its noindex directive. API and runtime configuration endpoints are disallowed.
 - Configured Cloudflare Static Assets `auto-trailing-slash` handling: folder-index landing pages use trailing-slash canonical URLs, while private SPA route shells are emitted as `.html` assets so their no-slash application URLs retain matching canonicals. The Express static server also resolves `.html` extensionless paths, preserving the same initial noindex response when the backend origin is requested directly.
-- Generates `sitemap.xml` from the canonical homepage and the nine static landing pages only. Dynamic, private, and non-canonical routes are excluded.
+- Generates `sitemap.xml` from the canonical homepage, nine SEO landing pages, and twelve public application routes. Private, dynamic-only, and non-canonical routes are excluded.
 
 ### Static landing pages
 
@@ -79,7 +79,7 @@ This repository change does not claim that Google has indexed the pages or that 
 
 ## Post-deployment checklist
 
-1. Verify `https://lab.hashee.space/`, each `/tools/<slug>/` page, `/robots.txt`, and `/sitemap.xml` return HTTP 200 from the production Worker.
+1. Verify `https://lab.hashee.space/`, each `/tools/<slug>/` landing page, public app routes, `/robots.txt`, and `/sitemap.xml` return HTTP 200 from the production Worker.
 2. Inspect page source (not only the rendered DOM) and confirm each landing page has its own title, description, canonical URL, H1, and JSON-LD.
 3. Validate JSON-LD with Google's Rich Results Test or Schema Markup Validator. BreadcrumbList/WebPage may be valid structured data without qualifying for a rich result.
 4. Run Lighthouse on mobile and desktop for the homepage and representative tool pages. Record LCP, INP, CLS, TBT, accessibility, and performance scores; optimize against field data when available.
@@ -90,6 +90,7 @@ This repository change does not claim that Google has indexed the pages or that 
 ## Files
 
 - `scripts/seo-pages.mjs`: canonical site origin and landing-page content.
+- `scripts/app-routes.mjs`: metadata and crawlable fallback content for public application routes.
 - `scripts/generate-seo.mjs`: static HTML and sitemap generation.
 - `scripts/validate-seo.mjs`: build-time SEO assertions.
 - `src/components/SeoManager.tsx`: route metadata and noindex controls.
