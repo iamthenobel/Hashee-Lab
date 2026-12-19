@@ -48,7 +48,7 @@ const requestSamples: Array<{ route: string; status: number; durationMs: number 
 const maxTelemetryRecords = 50000;
 const safeProductRoutes = new Set(['/', '/periodic-table', '/compounds', '/visualizer', '/formula', '/analytical-calculator', '/symmetry', '/spectroscopy', '/thermodynamics', '/ai-chat', '/reactions', '/documentation', '/profile', '/settings', '/privacy', '/terms']);
 function normalizedApiRoute(pathname: string) {
-  return pathname.replace(/\/[0-9a-f-]{16,}\\b/gi, '/:id').replace(/\/\\d+(?=\/|$)/g, '/:id').slice(0, 120);
+  return pathname.replace(/\/[0-9a-f-]{16,}\b/gi, '/:id').replace(/\/\d+(?=\/|$)/g, '/:id').slice(0, 120);
 }
 
 const app = express();
