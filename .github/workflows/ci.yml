@@ -8,30 +8,55 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
+    name: validate
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
         with:
           version: 12.28.0
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Check production dependency advisories
+        run: pnpm audit --prod --audit-level high
+
       - name: Type-check
         run: pnpm typecheck
+        env:
+          VITE_NEON_AUTH_URL: https://unit-test.neon.invalid/auth
+          VITE_NEON_DATA_API_URL: https://unit-test.neon.invalid/rest/v1
+
       - name: Run tests
         run: pnpm test
         env:
           # Public placeholder URLs only; unit tests must not contact Neon.
           VITE_NEON_AUTH_URL: https://unit-test.neon.invalid/auth
           VITE_NEON_DATA_API_URL: https://unit-test.neon.invalid/rest/v1
+
       - name: Build application
         run: pnpm build
+        env:
+          # Public build-time configuration placeholders; no credentials.
+          VITE_NEON_AUTH_URL: https://unit-test.neon.invalid/auth
+          VITE_NEON_DATA_API_URL: https://unit-test.neon.invalid/rest/v1
+
+      - name: Validate Cloudflare Worker bundle
+        run: npx --yes wrangler@4 deploy --dry-run
