@@ -12,7 +12,7 @@ The canonical site origin is configured as `https://lab.hashee.space`, the inten
 
 - Added route-aware unique titles and meta descriptions for the application's public routes.
 - Added canonical URLs, Open Graph title/description/type/site-name/url, and Twitter summary card metadata.
-- Added `noindex,nofollow` for sign-in, sign-up, onboarding, auth callback, profile, settings, and private AI chat routes.
+- Added `noindex,nofollow` for sign-in, sign-up, onboarding, auth callback, profile, settings, and private AI chat routes in both the initial static HTML response and the client-side route metadata.
 - Added a semantic homepage fallback in the initial HTML so the root document contains meaningful text and links before React loads.
 - Removed the keyword meta tag; page relevance is expressed through useful copy and page structure rather than keyword stuffing.
 - Added `robots.txt`. Private routes are not blocked by robots.txt because crawlers must be able to fetch the page to observe its noindex directive. API and runtime configuration endpoints are disallowed.
