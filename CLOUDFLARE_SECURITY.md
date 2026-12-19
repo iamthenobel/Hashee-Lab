@@ -17,8 +17,7 @@ Review in log mode before enforcement and replace the hostname if the applicatio
 
 1. Block unsupported methods on API paths:
    (http.host eq "lab.hashee.space" and starts_with(http.request.uri.path, "/api/") and not http.request.method in {"GET" "HEAD" "POST"})
-2. Challenge suspicious automated traffic to AI endpoints after reviewing verified-bot exceptions:
-   (http.host eq "lab.hashee.space" and starts_with(http.request.uri.path, "/api/chat") and cf.client.bot)
+2. If Bot Management is licensed, challenge requests to costly AI routes with a low bot score (for example, score below 30). Exempt verified good bots and review false positives before enforcement; the bot-score field is not available on every Cloudflare plan.
 
 ## Rate-limit policy
 
