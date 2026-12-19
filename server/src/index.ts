@@ -45,7 +45,11 @@ function assertBetaEnvironmentConfiguration() {
   const trim = (value: string) => value.endsWith('/') ? value.slice(0, -1) : value;
   const auth = trim(process.env.VITE_NEON_AUTH_URL!);
   const data = trim(process.env.VITE_NEON_DATA_API_URL!);
-  if (auth === trim(process.env.BETA_PRODUCTION_NEON_AUTH_URL!) || data === trim(process.env.BETA_PRODUCTION_NEON_DATA_API_URL!)) throw new Error('Staging Neon endpoints must be separate from production.');
+  const authHost = new URL(auth).host.toLowerCase(); const dataHost = new URL(data).host.toLowerCase();
+  const productionAuthHost = new URL(trim(process.env.BETA_PRODUCTION_NEON_AUTH_URL!)).host.toLowerCase();
+  const productionDataHost = new URL(trim(process.env.BETA_PRODUCTION_NEON_DATA_API_URL!)).host.toLowerCase();
+  if (authHost === productionAuthHost || dataHost === productionDataHost) throw new Error('Staging Neon endpoint hosts must be separate from production.');
+  if (!auth.startsWith('https://') || !data.startsWith('https://')) throw new Error('Staging Neon endpoints must use HTTPS.');
   if (trim(process.env.BETA_FEEDBACK_DATA_API_URL!) !== data) throw new Error('Feedback storage must use the staging Neon Data API endpoint.');
 }
 assertBetaEnvironmentConfiguration();
