@@ -4,6 +4,7 @@ export async function generateImage(prompt: string): Promise<{ data: string; mim
   const model = process.env.AI_OPENAI_IMAGE_MODEL ?? 'gpt-image-2.6-flare';
   const response = await fetch(`${(process.env.AI_OPENAI_BASE_URL ?? 'https://api.openai.com/v1').replace(/\/$/, '')}/images/generations`, {
     method: 'POST',
+    redirect: 'error',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
     body: JSON.stringify({ model, prompt, n: 1, size: '1024x1024', quality: 'medium', output_format: 'png' }),
     signal: AbortSignal.timeout(120000)
