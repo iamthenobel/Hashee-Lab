@@ -29,5 +29,9 @@ jobs:
         run: pnpm typecheck
       - name: Run tests
         run: pnpm test
+        env:
+          # Public placeholder URLs only; unit tests must not contact Neon.
+          VITE_NEON_AUTH_URL: https://unit-test.neon.invalid/auth
+          VITE_NEON_DATA_API_URL: https://unit-test.neon.invalid/rest/v1
       - name: Build application
         run: pnpm build
