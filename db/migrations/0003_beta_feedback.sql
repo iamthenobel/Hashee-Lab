@@ -22,5 +22,6 @@ DROP POLICY IF EXISTS beta_feedback_anon_insert ON public.beta_feedback;
 CREATE POLICY beta_feedback_anon_insert ON public.beta_feedback FOR INSERT TO anon
   WITH CHECK (status = 'new' AND assigned_to IS NULL AND resolution_notes IS NULL AND resolved_at IS NULL);
 REVOKE ALL ON public.beta_feedback FROM PUBLIC, anon, authenticated;
+GRANT USAGE ON SCHEMA public TO anon;
 GRANT INSERT ON public.beta_feedback TO anon;
 -- No anonymous/authenticated SELECT, UPDATE, or DELETE. Maintainers triage in Neon SQL Editor.

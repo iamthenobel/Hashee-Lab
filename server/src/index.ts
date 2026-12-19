@@ -103,7 +103,7 @@ app.use((req, res, next) => {
   });
   next();
 });
-app.use(express.json({ limit: '12mb' }));
+app.use(express.json({ limit: '12mb', verify: (req, _res, buffer) => { if (req.path === '/api/beta/feedback' && buffer.length > 12000) { const error = new Error('Feedback submission is too large.') as Error & { status: number }; error.status = 413; throw error; } } }));
 
 function limitAiRequests(req: express.Request, res: express.Response, next: express.NextFunction) {
   const now = Date.now();
@@ -170,8 +170,8 @@ app.post('/api/beta/feedback', async (req, res) => {
   if (!current || current.expiresAt <= now) betaFeedbackRateWindows.set(rateKey, { count: 1, expiresAt: now + 1800000 });
   else if (current.count >= 5) { res.setHeader('Retry-After', String(Math.max(1, Math.ceil((current.expiresAt - now) / 1000)))); return res.status(429).json({ message: 'Feedback limit reached. Try again in 30 minutes.' }); }
   else current.count++;
-  if (betaFeedbackRateWindows.size > 10000) { for (const [key, window] of betaFeedbackRateWindows) if (window.expiresAt <= now) betaFeedbackRateWindows.delete(key); }
-  const endpoint = process.env.BETA_FEEDBACK_DATA_API_URL!.replace(/\\/$/, '') + '/beta_feedback';
+  if (betaFeedbackRateWindows.size > 10000) { for (const [key, window] of betaFeedbackRateWindows) if (window.expiresAt <= now) betaFeedbackRateWindows.delete(key); while (betaFeedbackRateWindows.size > 10000) { const oldest = betaFeedbackRateWindows.keys().next().value; if (!oldest) break; betaFeedbackRateWindows.delete(oldest); } }
+  const feedbackBase = process.env.BETA_FEEDBACK_DATA_API_URL!; const endpoint = (feedbackBase.endsWith('/') ? feedbackBase.slice(0, -1) : feedbackBase) + '/beta_feedback';
   try {
     const response = await fetch(endpoint, { method: 'POST', headers: { Authorization: 'Bearer ' + process.env.BETA_FEEDBACK_BEARER_TOKEN, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(validated.value), signal: AbortSignal.timeout(8000) });
     if (!response.ok) { console.error(JSON.stringify({ level: 'error', event: 'beta_feedback_store_failed', statusCode: response.status })); return res.status(503).json({ message: 'Feedback storage is temporarily unavailable. Please retry later.' }); }

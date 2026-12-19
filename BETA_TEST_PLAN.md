@@ -64,7 +64,34 @@ A suspected scientific calculation concern is initially S1 until independently a
 
 New → Triaged → In progress → Blocked → Resolved → Retested → Closed. Duplicate and Won't fix are terminal outcomes with rationale. Each report gets category, severity, owner, reproducibility, affected build, target fix, resolution note, and retest evidence. Group related reports under one root-cause issue.
 
-Daily during beta: review S0/S1 immediately, triage the rest, update owners/blockers, and communicate status. Weekly: report counts by category/severity/status, recurrence, time-to-triage, time-to-resolution, reopen rate, and affected journeys.
+Maintainers use the staging Neon SQL Editor with administrative credentials. Anonymous beta users can INSERT reports but cannot read or update them.
+
+```sql
+-- Triage queue and recurrence overview
+SELECT category, severity, status, count(*) AS reports
+FROM public.beta_feedback
+GROUP BY category, severity, status
+ORDER BY severity, category, status;
+
+-- Review newest untriaged reports
+SELECT id, category, severity, summary, description, steps, expected, actual, route, app_version, created_at
+FROM public.beta_feedback
+WHERE status = 'new'
+ORDER BY created_at ASC;
+
+-- Assign and triage (replace example UUID and owner)
+UPDATE public.beta_feedback
+SET severity = 'high', status = 'triaged', assigned_to = 'qa-owner', updated_at = now()
+WHERE id = '00000000-0000-0000-0000-000000000000';
+
+-- Record resolution after a fix is verified
+UPDATE public.beta_feedback
+SET status = 'resolved', resolution_notes = 'Fixed in build; regression case passed.',
+    resolved_at = now(), updated_at = now()
+WHERE id = '00000000-0000-0000-0000-000000000000';
+```
+
+Use a separate issue tracker for engineering work and keep resolution notes concise. Do not export raw reports to public issues. Daily during beta, review S0/S1 immediately and triage the remainder. Weekly, report counts by category/severity/status, recurrence, time-to-triage, time-to-resolution, reopen rate, and affected journeys.
 
 ## Exit criteria
 

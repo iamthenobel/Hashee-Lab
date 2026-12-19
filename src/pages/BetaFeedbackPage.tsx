@@ -17,6 +17,7 @@ const severities: Array<{ value: Severity; label: string }> = [
 ];
 export function BetaFeedbackPage() {
   const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [reportedRoute] = useState(() => { try { const source = new URL(document.referrer); return source.origin === window.location.origin ? source.pathname.slice(0, 160) : window.location.pathname; } catch { return window.location.pathname; } });
   const [category, setCategory] = useState<Category>('bug');
   const [severity, setSeverity] = useState<Severity>('medium');
   const [summary, setSummary] = useState('');
@@ -30,7 +31,7 @@ export function BetaFeedbackPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSubmitting(true); setMessage('');
     try {
-      const response = await fetch('/api/beta/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ category, severity, summary, description, steps, expected, actual, route: window.location.pathname, app_version: 'beta-1' }) });
+      const response = await fetch('/api/beta/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ category, severity, summary, description, steps, expected, actual, route: reportedRoute, app_version: 'beta-1' }) });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.message || 'Feedback could not be submitted.');
       setMessage('Feedback received. Thank you for helping test Hashee Lab.');
@@ -50,7 +51,7 @@ export function BetaFeedbackPage() {
         <label>Steps to reproduce (optional)<textarea value={steps} onChange={(e) => setSteps(e.target.value)} maxLength={3000} rows={4} placeholder="1. Open… 2. Enter… 3. Select…" /></label>
         <label>Expected result (optional)<textarea value={expected} onChange={(e) => setExpected(e.target.value)} maxLength={2000} rows={3} /></label>
         <label>Actual result (optional)<textarea value={actual} onChange={(e) => setActual(e.target.value)} maxLength={2000} rows={3} /></label>
-        <p className="beta-feedback-context">Page path: <code>{window.location.pathname}</code>. No query string, account ID, email address, or file is collected by this form.</p>
+        <p className="beta-feedback-context">Page path: <code>{reportedRoute}</code>. No query string, account ID, email address, or file is collected by this form.</p>
         <button className="primary-button" type="submit" disabled={submitting}>{submitting ? 'Submitting…' : 'Submit feedback'}</button>
         {message && <p role="status" aria-live="polite">{message}</p>}
       </form>
