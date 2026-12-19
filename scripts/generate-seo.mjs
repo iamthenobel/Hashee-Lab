@@ -30,8 +30,37 @@ for (const page of SEO_PAGES) {
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, 'index.html'), html(page), 'utf8');
 }
+
+const learningContent = JSON.parse(await readFile(path.join(root, 'content', 'learning-content.json'), 'utf8'));
+const learningEsc = esc;
+const learningCategory = (slug) => learningContent.categories.find((category) => category.slug === slug)?.name ?? 'Chemistry';
+const learningArticleHtml = (article) => {
+  const canonical = `${SEO_SITE_URL}/learn/${article.slug}/`;
+  const sections = article.sections.map((section) => {
+    const paragraphs = (section.paragraphs ?? []).map((paragraph) => `<p>${learningEsc(paragraph)}</p>`).join('');
+    const equation = section.equation ? `<figure class="equation"><div>${learningEsc(section.equation)}</div>${section.equationCaption ? `<figcaption>${learningEsc(section.equationCaption)}</figcaption>` : ''}</figure>` : '';
+    const steps = section.steps ? `<ol>${section.steps.map((step) => `<li>${learningEsc(step)}</li>`).join('')}</ol>` : '';
+    const mistakes = section.mistakes ? `<ul>${section.mistakes.map((item) => `<li>${learningEsc(item)}</li>`).join('')}</ul>` : '';
+    const example = section.example ? `<aside><h3>Worked example</h3><p><strong>Given:</strong> ${learningEsc(section.example.given)}</p><p><strong>Result:</strong> ${learningEsc(section.example.result)}</p><p>${learningEsc(section.example.explanation)}</p></aside>` : '';
+    return `<section><h2>${learningEsc(section.heading)}</h2>${paragraphs}${equation}${steps}${example}${mistakes}</section>`;
+  }).join('');
+  const references = article.references.map((reference) => `<li><a href="${learningEsc(reference.url)}" target="_blank" rel="noopener noreferrer">${learningEsc(reference.title)}</a> — ${learningEsc(reference.publisher)}</li>`).join('');
+  const structured = JSON.stringify({ '@context':'https://schema.org', '@type':'Article', headline:article.title, description:article.summary, dateModified:article.updated, author:{'@type':'Organization',name:article.author}, publisher:{'@type':'Organization',name:'Hashee Lab'}, mainEntityOfPage:canonical, inLanguage:'en' }).replace(/</g,'\\u003c');
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${learningEsc(article.title)} | Hashee Lab</title><meta name="description" content="${learningEsc(article.summary)}"><meta name="robots" content="index,follow,max-image-preview:large"><link rel="canonical" href="${canonical}"><meta property="og:type" content="article"><meta property="og:site_name" content="Hashee Lab"><meta property="og:title" content="${learningEsc(article.title)}"><meta property="og:description" content="${learningEsc(article.summary)}"><meta property="og:url" content="${canonical}"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="${learningEsc(article.title)}"><meta name="twitter:description" content="${learningEsc(article.summary)}"><link rel="icon" href="/hashee-favicon.svg"><link rel="stylesheet" href="/seo.css"><script type="application/ld+json">${structured}</script></head><body><a class="skip" href="#main">Skip to content</a><header class="site-header"><a class="brand" href="/"><img src="/hashee-favicon.svg" width="32" height="32" alt=""><span>Hashee Lab</span></a><nav><a href="/">Home</a> / <a href="/learn/">Learning Centre</a> / <span>${learningEsc(learningCategory(article.category))}</span></nav></header><main id="main"><article class="article"><p class="eyebrow">SCIENTIFIC LEARNING · ${learningEsc(learningCategory(article.category).toUpperCase())}</p><h1>${learningEsc(article.title)}</h1><p class="intro">${learningEsc(article.summary)}</p><p>By ${learningEsc(article.author)} · ${learningEsc(article.readTime)} · Updated ${learningEsc(article.updated)}</p><aside><strong>Editorial status:</strong> ${learningEsc(article.reviewStatus)}</aside>${sections}<section><h2>Apply the concept</h2><p>Use the relevant Hashee Lab workspace to apply the method to your own inputs.</p><p><a class="cta" href="${learningEsc(article.toolPath)}">${learningEsc(article.toolLabel)} →</a></p></section><section><h2>References and further reading</h2><ol>${references}</ol></section><section><h2>Authorship and review</h2><p>Author: ${learningEsc(article.author)}.</p><p>Scientific review: ${learningEsc(article.reviewer ?? 'Not yet assigned. Independent subject-matter review is pending.')}</p></section><p><a href="/learn/">Back to the Learning Centre</a></p></article></main><footer><a href="/">Hashee Lab</a><span>Interactive chemistry tools and scientific learning</span></footer></body></html>`;
+};
+const learningIndex = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chemistry Learning Centre | Hashee Lab</title><meta name="description" content="Browse chemistry tutorials, scientific principles, equations, worked examples, and practical applications across nine subject areas."><meta name="robots" content="index,follow,max-image-preview:large"><link rel="canonical" href="${SEO_SITE_URL}/learn/"><meta property="og:type" content="website"><meta property="og:title" content="Chemistry Learning Centre | Hashee Lab"><meta property="og:description" content="Chemistry tutorials, worked examples, equations, and practical applications."><meta property="og:url" content="${SEO_SITE_URL}/learn/"><link rel="stylesheet" href="/seo.css"></head><body><header class="site-header"><a class="brand" href="/">Hashee Lab</a><nav><a href="/">Home</a> / Learning Centre</nav></header><main id="main"><article class="article"><p class="eyebrow">HASHEE LAB · SCIENTIFIC LEARNING</p><h1>Learn the chemistry behind the calculation.</h1><p class="intro">Evidence-led explanations, worked examples, equations, and practical workflows across nine chemistry subjects.</p><h2>Browse by subject</h2><ul>${learningContent.categories.map((category) => `<li><strong>${learningEsc(category.name)}</strong> — ${learningEsc(category.description)}</li>`).join('')}</ul><h2>Published lessons</h2><ul>${learningContent.articles.map((article) => `<li><a href="/learn/${article.slug}/">${learningEsc(article.title)}</a> — ${learningEsc(article.summary)}</li>`).join('')}</ul><p>Lessons include worked examples, assumptions, common errors, references, and links to relevant calculators.</p></article></main><footer><a href="/">Hashee Lab</a></footer></body></html>`;
+await mkdir(path.join(dist, 'learn'), { recursive: true });
+await writeFile(path.join(dist, 'learn', 'index.html'), learningIndex, 'utf8');
+for (const article of learningContent.articles) {
+  const dir = path.join(dist, 'learn', article.slug);
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, 'index.html'), learningArticleHtml(article), 'utf8');
+}
+
 const urls = [
   { loc: SEO_SITE_URL + '/', changefreq: 'weekly', priority: '1.0' },
+  { loc: SEO_SITE_URL + '/learn/', changefreq: 'weekly', priority: '0.8' },
+  ...learningContent.articles.map((article) => ({ loc: `${SEO_SITE_URL}/learn/${article.slug}/`, changefreq: 'monthly', priority: '0.8' })),
   ...SEO_PAGES.map((page) => ({ loc: `${SEO_SITE_URL}/tools/${page.slug}/`, changefreq: 'monthly', priority: '0.8' })),
   ...PUBLIC_APP_ROUTES.map((route) => ({ loc: `${SEO_SITE_URL}${route.path}`, changefreq: 'monthly', priority: '0.6' }))
 ];
