@@ -5,7 +5,7 @@ services:
     runtime: node
     plan: starter
     branch: phase-8-controlled-beta-testing
-    buildCommand: corepack enable && pnpm install --frozen-lockfile
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
     startCommand: pnpm start
     healthCheckPath: /api/health
     autoDeploy: false
