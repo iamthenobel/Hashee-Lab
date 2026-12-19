@@ -47,10 +47,14 @@ describe('API security helpers', () => {
     const originalFetch = globalThis.fetch;
     process.env.UPSTASH_REDIS_REST_URL = 'https://redis.example.test';
     process.env.UPSTASH_REDIS_REST_TOKEN = 'test-token';
-    const redisFetch = vi.fn(async () => new Response(JSON.stringify({ result: [1, 60_000] }), {
-      status: 200,
-      headers: { 'content-type': 'application/json' }
-    }));
+    const redisFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const command = JSON.parse(String(init?.body)) as unknown[];
+      expect(command[0]).toBe('EVAL');
+      return new Response(JSON.stringify({ result: [1, 60_000] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' }
+      });
+    });
     globalThis.fetch = redisFetch as typeof fetch;
     try {
       const middleware = createRateLimit({ scope: 'redis-security-test', limit: 2, windowMs: 60_000 });
@@ -60,7 +64,6 @@ describe('API security helpers', () => {
       expect(redisFetch).toHaveBeenCalledOnce();
       expect(next).toHaveBeenCalledOnce();
       expect(state.status).toBeUndefined();
-      expect(JSON.parse(String(redisFetch.mock.calls[0][0] ? 'null' : 'null'))).toBeNull();
     } finally {
       globalThis.fetch = originalFetch;
       if (previousUrl === undefined) delete process.env.UPSTASH_REDIS_REST_URL; else process.env.UPSTASH_REDIS_REST_URL = previousUrl;
