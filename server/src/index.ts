@@ -41,6 +41,7 @@ const maxCacheEntries = 500;
 const aiRequestWindows = new Map<string, { count: number; expiresAt: number }>();
 const spectroscopyRequestWindows = new Map<string, { count: number; expiresAt: number }>();
 let pubchemStatus: 'not checked' | 'available' | 'unavailable' = 'not checked';
+let neonProbeLatencyMs: number | null = null;
 type ProductEventName = 'page_view' | 'tool_open' | 'calculation_completed' | 'calculation_failed' | 'user_registered' | 'returning_user' | 'document_export' | 'feature_engagement';
 const productEventNames = new Set<ProductEventName>(['page_view','tool_open','calculation_completed','calculation_failed','user_registered','returning_user','document_export','feature_engagement']);
 const productEvents: Array<{ name: ProductEventName; route: string; visitor: string; session: string; at: number }> = [];
@@ -196,7 +197,7 @@ app.get('/api/analytics/summary', (req, res) => {
       p95ResponseMs: durations.length ? durations[Math.min(durations.length - 1, Math.ceil(durations.length * .95) - 1)] : 0,
       byRoute: [...byApiRoute.entries()].map(([route, value]) => ({ route, requests: value.requests, errors: value.errors, averageMs: Math.round(value.totalMs / value.requests) })).sort((a,b) => b.requests-a.requests)
     },
-    dependencies: { pubchem: pubchemStatus, uptimeSeconds: Math.floor(process.uptime()), cacheEntries: cache.size }
+    dependencies: { pubchem: pubchemStatus, neonProbeLatencyMs, uptimeSeconds: Math.floor(process.uptime()), cacheEntries: cache.size, memoryRssMb: Math.round(process.memoryUsage().rss / 1048576), heapUsedMb: Math.round(process.memoryUsage().heapUsed / 1048576) }
   });
 });
 
@@ -217,6 +218,7 @@ app.get('/api/health/ready', async (_req, res) => {
   }
 
   let neonStatus: 'ok' | 'unavailable' = 'unavailable';
+  const neonProbeStartedAt = Date.now();
   try {
     // Any non-5xx HTTP response proves the Neon Data API edge is reachable.
     // This is a dependency reachability probe, not a SQL transaction.
@@ -228,6 +230,7 @@ app.get('/api/health/ready', async (_req, res) => {
   } catch {
     neonStatus = 'unavailable';
   }
+  neonProbeLatencyMs = Date.now() - neonProbeStartedAt;
 
   const ready = neonStatus === 'ok';
   return res.status(ready ? 200 : 503).json({
