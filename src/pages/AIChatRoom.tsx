@@ -157,7 +157,7 @@ export function AIChatRoom() {
         await renameSavedConversation(token, conversationId, title);
         if (!cancelled) setSavedConversations(current => current.map(item => item.id === conversationId ? { ...item, title } : item));
       } catch {
-        const fallback = titleRequest.trim().split(/\\s+/).slice(0, 7).join(' ').slice(0, 120) || 'New conversation';
+        const fallback = titleRequest.trim().split(/\s+/).slice(0, 7).join(' ').slice(0, 120) || 'New conversation';
         const conversationId = activeConversationRef.current;
         if (conversationId) {
           try {
