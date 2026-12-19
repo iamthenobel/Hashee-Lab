@@ -1,0 +1,25 @@
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Git and local tooling
+.git
+.github
+.wrangler
+.vscode
+.idea
+
+# Dependencies and build output
+node_modules
+dist
+coverage
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
