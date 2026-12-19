@@ -8,7 +8,7 @@
 - Chat, title, reaction and spectroscopy request objects reject unexpected keys and enforce stricter field bounds.
 - Document extraction validates filenames, MIME types and file signatures, and rejects unsafe ZIP metadata and expansion patterns.
 - Analytics payloads are independently capped after parsing.
-- Cloudflare static responses receive a CSP. HTML preview no longer permits form submission and remains sandboxed.
+- Cloudflare static responses receive a CSP. HTML preview uses a sandboxed opaque origin and a restrictive srcdoc CSP that blocks network connections and form submission.
 - Migration 0004 forces RLS on user-owned tables and removes anonymous grants.
 - CI adds CodeQL, Gitleaks and Dependabot configuration.
 
