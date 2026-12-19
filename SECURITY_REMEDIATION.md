@@ -4,6 +4,7 @@
 
 | Area | Change | Verification |
 |---|---|---|
+| API authentication | Added server-side Ed25519 Neon JWT verification using the Neon Auth JWKS, checking issuer, expiry, not-before, subject UUID and authenticated role. Frontend AI API calls now attach the short-lived bearer token. | Cryptographic unit tests added; live Neon issuer/JWKS integration test pending. |
 | API request origins | Added exact allowlist checks and cross-site Fetch Metadata rejection. | Regression tests added; CI pending. |
 | Request parsing | JSON parser now uses strict mode and an 11 MB limit. | Source reviewed. |
 | Schema validation | Rejects unknown keys and malformed nested objects on AI/chat/reaction/spectroscopy/document endpoints. | Regression coverage for common schema helpers added. |
@@ -40,11 +41,9 @@ Cloudflare plan availability and rule syntax should be confirmed in the account 
 
 ## Open high-priority work
 
-### 1. Add server-side API authentication
+### 1. Validate Neon JWT deployment configuration
 
-The current React client authenticates with Neon Auth, but the Express AI routes do not independently verify a Neon JWT. Add a JWT verifier using the Neon Auth issuer/JWKS and verify signature, issuer, audience, expiry and subject. Do not trust user IDs from request bodies. Then enforce authenticated access or explicit anonymous quotas on AI endpoints. Update frontend API calls to send a short-lived bearer token and add tests for missing, expired, malformed and wrong-audience tokens.
-
-Do not deploy a guessed JWKS URL or accept decoded-but-unverified JWT claims. Confirm the actual Neon Auth issuer/JWKS metadata first.
+The server-side Ed25519 verifier is implemented and all expensive AI routes require it. The default JWKS URL is derived as `{NEON_AUTH_BASE_URL}/.well-known/jwks.json`; configure `NEON_AUTH_JWKS_URL` and `NEON_AUTH_ISSUER` explicitly if the active Neon Auth branch uses a different value. Verify issuer and JWKS metadata against the active branch, then test sign-in, token refresh, expiry and key rotation in staging. The verifier fails closed with HTTP 503 if signing keys cannot be loaded.
 
 ### 2. Verify RLS with two real test identities
 
