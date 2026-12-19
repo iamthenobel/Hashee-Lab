@@ -54,7 +54,13 @@ Production responses include a restrictive content security policy and browser s
 
 ## Deployment
 
-The included `Dockerfile` builds the Vite frontend and starts the Express container on `PORT` (default 3000). For managed Webdev publication, keep `/api/*` routed to the server and the SPA routes pointed to the built frontend.
+Production serves the SPA and proxies `/api/*` through Cloudflare Workers to the Render Express service. Render builds the Docker image and runs the backend; Neon provides Auth and the Data API. The Docker image includes a liveness health check and runs as the unprivileged Node user. See:
+
+- [Production deployment runbook](./PRODUCTION_DEPLOYMENT.md)
+- [Infrastructure architecture](./INFRASTRUCTURE_ARCHITECTURE.md)
+- [Disaster recovery plan](./DISASTER_RECOVERY.md)
+
+The API exposes `/api/health/live` for liveness and `/api/health/ready` for readiness/Neon Data API edge reachability. Readiness does not execute SQL. Configure the Render health-check path as documented; repository changes do not automatically modify Render or Cloudflare dashboard settings.
 
 
 ## Thermochemistry & Chemical Equilibrium Studio
