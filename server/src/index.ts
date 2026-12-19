@@ -36,6 +36,10 @@ async function loadEnvironmentFile() {
 await loadEnvironmentFile();
 const port = Number(process.env.PORT ?? 3000);
 const pubchemBase = process.env.PUBCHEM_BASE_URL ?? 'https://pubchem.ncbi.nlm.nih.gov/rest/pug';
+const pubchemBaseUrl = new URL(pubchemBase);
+if (isProduction && (pubchemBaseUrl.protocol !== 'https:' || pubchemBaseUrl.hostname !== 'pubchem.ncbi.nlm.nih.gov' || pubchemBaseUrl.username || pubchemBaseUrl.password || pubchemBaseUrl.search || pubchemBaseUrl.hash)) {
+  throw new Error('Production PubChem upstream must use the official HTTPS PubChem host.');
+}
 const cache = new Map<string, { expires: number; value: unknown }>();
 const cacheTtl = 5 * 60 * 1000;
 const maxCacheEntries = 500;
