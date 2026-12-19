@@ -21,7 +21,7 @@ export function validateBetaFeedback(input: unknown):
   }
   const value = Object.fromEntries(Object.keys(limits).map((key) => [key, (body[key] as string).trim()])) as Omit<BetaFeedbackInput, 'category' | 'severity'>;
   if (value.summary.length < 5 || value.description.length < 20) return { ok: false, message: 'Provide a short summary and at least 20 characters of detail.' };
-  if (!value.route.startsWith('/') || value.route.includes('?') || value.route.includes('#') || /[\\r\\n]/.test(value.route)) return { ok: false, message: 'The page route is invalid.' };
+  if (!value.route.startsWith('/') || value.route.includes('?') || value.route.includes('#') || value.route.includes(String.fromCharCode(10)) || value.route.includes(String.fromCharCode(13))) return { ok: false, message: 'The page route is invalid.' };
   if (!value.app_version) return { ok: false, message: 'Application version is required.' };
   return { ok: true, value: { ...value, category: body.category as BetaFeedbackCategory, severity: body.severity as BetaFeedbackSeverity } };
 }
