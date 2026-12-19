@@ -24,6 +24,7 @@ function token(claimOverrides: Record<string, unknown> = {}, tamper = false) {
 
 describe('Neon Auth JWT verification', () => {
   let verifyNeonAccessToken: (value: string) => Promise<{ userId: string }>;
+  let requireNeonAuth: (req: any, res: any, next: any) => Promise<unknown>;
   const originalFetch = globalThis.fetch;
   const previous = {
     base: process.env.NEON_AUTH_BASE_URL,
@@ -39,7 +40,7 @@ describe('Neon Auth JWT verification', () => {
       status: 200,
       headers: { 'content-type': 'application/json' }
     })) as typeof fetch;
-    ({ verifyNeonAccessToken } = await import('./neon-auth'));
+    ({ verifyNeonAccessToken, requireNeonAuth } = await import('./neon-auth'));
   });
 
   afterAll(() => {
@@ -47,6 +48,18 @@ describe('Neon Auth JWT verification', () => {
     if (previous.base === undefined) delete process.env.NEON_AUTH_BASE_URL; else process.env.NEON_AUTH_BASE_URL = previous.base;
     if (previous.issuer === undefined) delete process.env.NEON_AUTH_ISSUER; else process.env.NEON_AUTH_ISSUER = previous.issuer;
     if (previous.jwks === undefined) delete process.env.NEON_AUTH_JWKS_URL; else process.env.NEON_AUTH_JWKS_URL = previous.jwks;
+  });
+
+  it('rejects requests without a bearer token', async () => {
+    const state: { status?: number; body?: unknown } = {};
+    const res: any = {
+      status: (code: number) => { state.status = code; return res; },
+      json: (body: unknown) => { state.body = body; return res; }
+    };
+    const next = vi.fn();
+    await requireNeonAuth({ get: () => undefined } as any, res, next);
+    expect(state.status).toBe(401);
+    expect(next).not.toHaveBeenCalled();
   });
 
   it('accepts a valid Ed25519 Neon JWT and returns its subject', async () => {
