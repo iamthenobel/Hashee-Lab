@@ -1265,3 +1265,10 @@ button,input,select,textarea { accent-color:var(--accent); }
 .learning-back-link { display:inline-block; margin:20px 0; font-size:12px; }
 @media(max-width:760px) { .learning-category-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .learning-article-grid { grid-template-columns:1fr; } .learning-tool-callout { align-items:flex-start; flex-direction:column; } }
 @media(max-width:420px) { .learning-category-grid { grid-template-columns:1fr; } .learning-byline { gap:9px; } .learning-example dl { grid-template-columns:1fr; gap:3px; } .learning-example dd { margin-bottom:8px; } }
+
+.learning-diagram { margin:22px 0 30px; padding:18px; border:1px solid var(--line); border-radius:9px; background:var(--surface); }
+.learning-diagram svg { display:block; width:100%; height:auto; overflow:visible; }
+.learning-diagram svg text { fill:var(--text); font:12px 'IBM Plex Mono',monospace; }
+.learning-diagram svg rect { fill:color-mix(in srgb,var(--accent) 12%,var(--surface-2)); stroke:var(--accent-dim); }
+.learning-diagram svg path { fill:none; stroke:var(--accent-dim); stroke-width:2; }
+.learning-diagram figcaption { margin-top:10px; color:var(--muted); font-size:11px; line-height:1.6; }

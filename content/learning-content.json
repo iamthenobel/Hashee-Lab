@@ -141,7 +141,9 @@
           "publisher": "IUPAC",
           "url": "https://goldbook.iupac.org/"
         }
-      ]
+      ],
+      "diagram": "atom-balance",
+      "diagramCaption": "Atom inventory before and after balancing: four hydrogen atoms and two oxygen atoms on each side."
     },
     {
       "slug": "molar-mass-from-a-chemical-formula",
@@ -230,7 +232,9 @@
           "publisher": "OpenStax, Rice University",
           "url": "https://openstax.org/books/chemistry-2e/pages/2-introduction"
         }
-      ]
+      ],
+      "diagram": "molar-mass",
+      "diagramCaption": "The molar-mass contributions for water sum to 18.015 g mol⁻¹ using the representative atomic weights stated above."
     },
     {
       "slug": "first-order-reaction-kinetics",
@@ -310,7 +314,9 @@
           "publisher": "IUPAC",
           "url": "https://goldbook.iupac.org/"
         }
-      ]
+      ],
+      "diagram": "kinetics",
+      "diagramCaption": "Schematic first-order decay: concentration halves after each equal half-life interval."
     }
   ]
 }
