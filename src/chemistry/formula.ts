@@ -91,6 +91,8 @@ function formatFormula(composition: Composition) {
 }
 
 export function parseFormula(input: string): FormulaResult {
+  if (typeof input !== 'string') throw new TypeError('Chemical formula must be text.');
+  if (input.length > MAX_FORMULA_LENGTH) throw new RangeError('Chemical formula is too long (maximum 256 characters).');
   const normalized = input.replace(/\s+/g, '').replace(/[·]/g, '.');
   if (!normalized) throw new Error('Enter a chemical formula to calculate.');
   const parts = normalized.split('.');
