@@ -194,10 +194,10 @@ app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, requireNeonAuth
   if (!isPlainObject(req.body) || !hasOnlyKeys(req.body, ['technique', 'xUnit', 'peaks', 'reference', 'ruleBasedHints', 'processing'])) return res.status(400).json({ message: 'Unexpected spectroscopy-analysis fields.' });
   const body = req.body;
   const allowedTechniques = ['FTIR', 'UV-Vis', '¹H NMR', '¹³C NMR', 'Mass spectrometry'];
-  if (!allowedTechniques.includes(body.technique)) return res.status(400).json({ message: 'Select a supported spectroscopy technique.' });
+  if (typeof body.technique !== 'string' || !allowedTechniques.includes(body.technique)) return res.status(400).json({ message: 'Select a supported spectroscopy technique.' });
   if (typeof body.xUnit !== 'string' || !body.xUnit.trim() || body.xUnit.length > 20) return res.status(400).json({ message: 'A valid X-axis unit is required.' });
   if (!Array.isArray(body.peaks) || body.peaks.length < 1 || body.peaks.length > 80) return res.status(400).json({ message: 'Provide between 1 and 80 detected spectral features.' });
-  if (body.peaks.some((peak: any) => !isPlainObject(peak) || !hasOnlyKeys(peak, ['x', 'y', 'kind', 'assignment']) || !['maximum', 'minimum'].includes(peak?.kind))) return res.status(400).json({ message: 'Each feature must be classified as a maximum or minimum.' });
+  if (body.peaks.some((peak: any) => !isPlainObject(peak) || !hasOnlyKeys(peak, ['x', 'y', 'kind', 'assignment']) || (typeof peak?.kind !== 'string' || !['maximum', 'minimum'].includes(peak.kind)))) return res.status(400).json({ message: 'Each feature must be classified as a maximum or minimum.' });
   if (body.peaks.some((peak: any) => typeof peak?.x !== 'number' || typeof peak?.y !== 'number' || !Number.isFinite(peak.x) || !Number.isFinite(peak.y))) return res.status(400).json({ message: 'Each feature must include finite numeric X and Y values.' });
   const peaks: SpectroscopyEvidence['peaks'] = body.peaks.map((peak: any) => ({
     x: peak.x, y: peak.y,
