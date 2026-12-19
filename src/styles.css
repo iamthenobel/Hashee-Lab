@@ -1177,3 +1177,22 @@ button,input,select,textarea { accent-color:var(--accent); }
 @media(prefers-reduced-motion:reduce) { .sidebar,.nav-item,.btn,.quick-link { transition:none!important; } }
 
 :root[data-theme='light'] .btn-primary { color: #fff; }
+
+
+/* Phase 6 — analytics dashboard */
+.analytics-gate { max-width: 560px; margin: 28px auto; display: grid; gap: 13px; }
+.analytics-gate h2 { margin: 0; font-size: 19px; }
+.analytics-gate p { color: var(--muted); font-size: 13px; line-height: 1.6; }
+.analytics-gate label { font-size: 12px; font-weight: 650; }
+.analytics-gate input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.analytics-gate-icon { color: var(--accent); }
+.analytics-status { display: flex; align-items: center; gap: 8px; margin: 0 0 18px; color: var(--muted); font-size: 11px; }
+.analytics-columns { margin-top: 20px; }
+.analytics-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); text-transform: capitalize; font-size: 12px; }
+.analytics-row strong { font-variant-numeric: tabular-nums; }
+.analytics-route-table { margin-top: 20px; }
+.analytics-table-wrap { width: 100%; overflow-x: auto; }
+.analytics-table-wrap table { width: 100%; min-width: 460px; border-collapse: collapse; text-align: left; font-size: 12px; }
+.analytics-table-wrap th, .analytics-table-wrap td { padding: 11px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.analytics-table-wrap th { color: var(--muted); font-weight: 650; }
+.analytics-table-wrap code { font-size: 11px; }
