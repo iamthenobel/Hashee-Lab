@@ -7,7 +7,7 @@ const routes: Record<string, { title: string; description: string; indexable?: b
   '/': { title: 'Hashee Lab | Interactive Chemistry Tools & Calculators', description: 'Explore chemistry tools, molecular formula calculations, reaction analysis, thermodynamics, spectroscopy, and molecular visualization.' },
   '/periodic-table': { title: 'Interactive Periodic Table | Hashee Lab', description: 'Explore the chemical elements, atomic numbers, periodic groups, and selected physical and chemical properties.' },
   '/compounds': { title: 'Compound Explorer | Hashee Lab', description: 'Search chemical compounds and inspect formulas, identifiers, and available reference information.' },
-  '/visualizer': { title: 'Molecular Structure Viewer | Hashee Lab', description: 'Explore molecular connectivity and available two-dimensional and three-dimensional structure representations.' },
+  '/visualizer': { title: 'Molecular Visualizer Workspace | Hashee Lab', description: 'Explore molecular connectivity and available two-dimensional and three-dimensional structure representations.' },
   '/formula': { title: 'Chemical Formula Calculator | Hashee Lab', description: 'Inspect chemical formula composition and calculate molar mass from elemental atomic weights.' },
   '/analytical-calculator': { title: 'Analytical Chemistry Calculator | Hashee Lab', description: 'Work with analytical chemistry quantities, measurements, units, and calculation workflows.' },
   '/symmetry': { title: 'Molecular Symmetry Calculator | Hashee Lab', description: 'Explore symmetry concepts and molecular point-group analysis in the Hashee Lab workspace.' },
