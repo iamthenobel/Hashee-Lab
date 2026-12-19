@@ -1,4 +1,5 @@
 import express from 'express';
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,10 +53,82 @@ app.use((_req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
   res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
-  if (isProduction) {
+  app.use((error: unknown, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  const requestId = res.getHeader('X-Request-ID');
+  const status = (error as { status?: number; statusCode?: number })?.statusCode
+    ?? (error as { status?: number })?.status
+    ?? 500;
+  console.error(JSON.stringify({
+    level: 'error',
+    event: 'request_error',
+    requestId,
+    method: req.method,
+    path: req.path,
+    statusCode: status,
+    error: error instanceof Error ? error.message : 'Unknown request error'
+  }));
+  if (res.headersSent) return;
+  return res.status(status >= 400 && status < 600 ? status : 500).json({
+    message: status >= 500 ? 'An unexpected server error occurred.' : 'The request could not be processed.',
+    requestId
+  });
+});
+
+function startHttpServer() {
+  const server = app.listen(port, '0.0.0.0', () => {
+    console.log(JSON.stringify({ level: 'info', event: 'server_started', port, environment: isProduction ? 'production' : 'development' }));
+  });
+  server.requestTimeout = 120_000;
+  server.headersTimeout = 65_000;
+  server.keepAliveTimeout = 5_000;
+  server.timeout = 130_000;
+
+  let shuttingDown = false;
+  const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(JSON.stringify({ level: 'info', event: 'server_shutdown_started', signal }));
+    server.close((error) => {
+      if (error) {
+        console.error(JSON.stringify({ level: 'error', event: 'server_shutdown_error', message: error.message }));
+        process.exitCode = 1;
+      }
+    });
+    const forceClose = setTimeout(() => {
+      console.error(JSON.stringify({ level: 'error', event: 'server_shutdown_timeout' }));
+      server.closeAllConnections();
+    }, 10_000);
+    forceClose.unref();
+  };
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+  process.once('SIGINT', () => shutdown('SIGINT'));
+  server.on('error', (error) => {
+    console.error(JSON.stringify({ level: 'error', event: 'server_error', message: error.message }));
+    process.exitCode = 1;
+  });
+}
+
+if (isProduction) {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000');
     res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://unpkg.com 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://pubchem.ncbi.nlm.nih.gov; connect-src 'self' https://unpkg.com https://ep-young-block-bf7rc35d.neonauth.c-5.us-west-2.aws.neon.tech https://ep-young-block-bf7rc35d.apirest.c-5.us-west-2.aws.neon.tech; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
   }
+  next();
+});
+app.use((req, res, next) => {
+  const requestId = randomUUID();
+  const startedAt = Date.now();
+  res.setHeader('X-Request-ID', requestId);
+  res.on('finish', () => {
+    console.log(JSON.stringify({
+      level: res.statusCode >= 500 ? 'error' : 'info',
+      event: 'http_request',
+      requestId,
+      method: req.method,
+      path: req.path,
+      statusCode: res.statusCode,
+      durationMs: Date.now() - startedAt
+    }));
+  });
   next();
 });
 app.use(express.json({ limit: '12mb' }));
@@ -111,7 +184,48 @@ app.get('/runtime-config.js', (_req, res) => {
   );
 });
 
-app.get('/api/health', (_req, res) => res.json({ status: 'ok', pubchem: pubchemStatus, cacheEntries: cache.size }));
+app.get('/api/health', (_req, res) => res.json({
+  status: 'ok',
+  pubchem: pubchemStatus,
+  cacheEntries: cache.size,
+  uptimeSeconds: Math.floor(process.uptime())
+}));
+
+app.get('/api/health/live', (_req, res) => res.status(200).json({
+  status: 'ok',
+  check: 'liveness',
+  uptimeSeconds: Math.floor(process.uptime())
+}));
+
+app.get('/api/health/ready', async (_req, res) => {
+  const dataApiUrl = process.env.VITE_NEON_DATA_API_URL;
+  const authUrl = process.env.VITE_NEON_AUTH_URL;
+  const missing: string[] = [];
+  if (!dataApiUrl) missing.push('VITE_NEON_DATA_API_URL');
+  if (!authUrl) missing.push('VITE_NEON_AUTH_URL');
+  if (missing.length) {
+    return res.status(503).json({ status: 'not_ready', checks: { configuration: 'failed' }, missing });
+  }
+
+  let neonStatus: 'ok' | 'unavailable' = 'unavailable';
+  try {
+    // Any non-5xx HTTP response proves the Neon Data API edge is reachable.
+    // This is a dependency reachability probe, not a SQL transaction.
+    const response = await fetch(dataApiUrl!.replace(/\\/+$/, '') + '/', {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(2500)
+    });
+    neonStatus = response.status < 500 ? 'ok' : 'unavailable';
+  } catch {
+    neonStatus = 'unavailable';
+  }
+
+  const ready = neonStatus === 'ok';
+  return res.status(ready ? 200 : 503).json({
+    status: ready ? 'ok' : 'not_ready',
+    checks: { configuration: 'ok', neonDataApi: neonStatus }
+  });
+});
 
 let elementReferenceCache: { expiresAt: number; value: typeof elements } | undefined;
 let elementReferenceRequest: Promise<typeof elements> | undefined;
@@ -446,7 +560,7 @@ app.get('/api/elements/search', (req, res) => res.json(elements.filter((element)
 if (isProduction) {
   app.use(express.static(path.join(root, 'dist')));
   app.get('*', (_req, res) => res.sendFile(path.join(root, 'dist', 'index.html')));
-  app.listen(port, '0.0.0.0', () => console.log(`Hashee Lab server listening on ${port}`));
+  startHttpServer();
 } else {
   // Managed Preview proxies HTTP but does not expose Vite's internal HMR websocket.
   // Disable HMR here so the browser does not attempt a websocket connection that will close.
@@ -491,5 +605,5 @@ if (isProduction) {
     }
   });
   app.use(vite.middlewares);
-  app.listen(port, '0.0.0.0', () => console.log(`Hashee Lab dev server listening on ${port}`));
+  startHttpServer();
 }
