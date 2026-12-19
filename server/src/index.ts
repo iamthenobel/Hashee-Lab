@@ -202,6 +202,7 @@ app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, requireNeonAuth
   const body = req.body;
   const allowedTechniques = ['FTIR', 'UV-Vis', '¹H NMR', '¹³C NMR', 'Mass spectrometry'];
   if (typeof body.technique !== 'string' || !allowedTechniques.includes(body.technique)) return res.status(400).json({ message: 'Select a supported spectroscopy technique.' });
+  const technique = body.technique as SpectroscopyEvidence['technique'];
   if (typeof body.xUnit !== 'string' || !body.xUnit.trim() || body.xUnit.length > 20) return res.status(400).json({ message: 'A valid X-axis unit is required.' });
   if (!Array.isArray(body.peaks) || body.peaks.length < 1 || body.peaks.length > 80) return res.status(400).json({ message: 'Provide between 1 and 80 detected spectral features.' });
   if (body.peaks.some((peak: any) => !isPlainObject(peak) || !hasOnlyKeys(peak, ['x', 'y', 'kind', 'assignment']) || (typeof peak?.kind !== 'string' || !['maximum', 'minimum'].includes(peak.kind)))) return res.status(400).json({ message: 'Each feature must be classified as a maximum or minimum.' });
@@ -237,7 +238,7 @@ app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, requireNeonAuth
     })()
   } : undefined;
   const evidence: SpectroscopyEvidence = {
-    technique: body.technique,
+    technique,
     xUnit: body.xUnit,
     peaks,
     reference,
