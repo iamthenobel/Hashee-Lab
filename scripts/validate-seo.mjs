@@ -75,7 +75,7 @@ for (const route of PUBLIC_APP_ROUTES) {
   } catch { failures.push(`${route.path}: missing prerendered public route shell`); }
 }
 
-for (const route of ['/login', '/signup', '/onboarding', '/auth/callback', '/profile', '/settings', '/ai-chat']) {
+for (const route of ['/login', '/signup', '/onboarding', '/auth/callback', '/profile', '/settings', '/ai-chat', '/analytics']) {
   const file = path.join(dist, `${route.slice(1)}.html`);
   try {
     const html = await readFile(file, 'utf8');
