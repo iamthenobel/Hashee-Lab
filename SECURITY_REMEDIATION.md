@@ -54,6 +54,12 @@
 - Medium: CSP retains inline styles and wasm-unsafe-eval for compatibility. A nonce/hash-based CSP rollout has not been performed.
 - Low: telemetry is process-memory-only; centralized security alerting and retention are not configured.
 
+## Automated verification
+
+- CI run 50511283492: passed dependency advisory audit, TypeScript type-check, 17 test files / 98 tests, production build, SEO validation and Cloudflare Wrangler dry-run.
+- Security run 50511283166: CodeQL analysis passed; Gitleaks secret scan passed.
+- PR head tested: 71ff1382c35a1ea313f87d17a4fef951a71ce01a.
+
 ## Penetration-testing status
 
 Not performed. This branch contains source-review-driven code fixes and regression tests. It does not establish that authentication bypass, privilege escalation, cross-user access, session manipulation or live rate-limit bypass is impossible.
