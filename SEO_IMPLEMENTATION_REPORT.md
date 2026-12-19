@@ -21,7 +21,7 @@ The canonical site origin is configured as `https://lab.hashee.space`, the inten
 
 ### Static landing pages
 
-The build generates these stable, pre-rendered URLs:
+The build generates these stable, pre-rendered URLs for the nine search-focused guides:
 
 | Landing page | Canonical URL | Existing workspace destination |
 |---|---|---|
@@ -38,6 +38,10 @@ The build generates these stable, pre-rendered URLs:
 Each page has original explanatory copy, one H1, hierarchical H2 sections, a practical workflow, FAQs, a clear link into the application, descriptive logo alt text, canonical metadata, Open Graph/Twitter metadata, and JSON-LD WebPage/BreadcrumbList structured data. The copy distinguishes calculation conventions from scientific proof and states relevant model limitations. No fabricated ratings, citations, or scientific performance claims are used.
 
 The destination links intentionally point to existing workspace routes. The landing pages do not claim that a new standalone calculator UI was created where the repository only contains a related workspace.
+
+### Public application routes
+
+The existing public SPA routes (periodic table, compounds, visualizer, formula calculator, analytical calculator, symmetry, spectroscopy, thermodynamics, reactions, documentation, privacy, and terms) also receive path-specific static HTML shells. Each shell has its own title, description, canonical URL, Open Graph/Twitter metadata, one H1, and meaningful introductory text before React loads. The React application then mounts the interactive route. These public route canonicals are included in the sitemap. Private routes use separate noindex shells and are excluded.
 
 ### Structured data
 
