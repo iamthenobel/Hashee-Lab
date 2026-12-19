@@ -464,7 +464,8 @@ export function AIChatRoom() {
     }
   };
 
-  return <section className="ai-chat-page" aria-label="Hashee Lab AI Chat Room">
+  return <section className="ai-chat-page" aria-labelledby="ai-chat-page-title">
+    <h1 id="ai-chat-page-title" className="sr-only">Hashee Lab AI Chat Room</h1>
     <div className="ai-chat-shell card">
       <div className="ai-chat-main">
         <div className="ai-chat-toolbar">
