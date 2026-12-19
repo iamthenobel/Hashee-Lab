@@ -23,6 +23,7 @@ const routes: Record<string, { title: string; description: string; indexable?: b
   '/auth/callback': { title: 'Authentication | Hashee Lab', description: 'Complete account authentication.', indexable: false },
   '/profile': { title: 'Your Profile | Hashee Lab', description: 'Manage your Hashee Lab profile.', indexable: false },
   '/settings': { title: 'Account Settings | Hashee Lab', description: 'Manage your Hashee Lab account settings.', indexable: false },
+  '/analytics': { title: 'Private Analytics Dashboard | Hashee Lab', description: 'Restricted product analytics and operational monitoring dashboard.', indexable: false },
   '/ai-chat': { title: 'AI Chat Room | Hashee Lab', description: 'Private AI-assisted chemistry conversations in Hashee Lab.', indexable: false }
 };
 
