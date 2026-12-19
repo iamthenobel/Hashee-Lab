@@ -13,6 +13,8 @@ import { FormulaCalculator } from './pages/FormulaCalculator';
 import { ReactionLaboratory } from './pages/ReactionLaboratory';
 import { Documentation } from './pages/Documentation';
 import { Settings } from './pages/Settings';
+import { Profile } from './pages/Profile';
+import { PrivacyPolicy, TermsAndConditions } from './pages/LegalPages';
 import { AnalyticalCalculator } from './pages/AnalyticalCalculator';
 import { SymmetryCalculator } from './pages/SymmetryCalculator';
 import { SpectroscopyStudio } from './pages/SpectroscopyStudio';
@@ -26,5 +28,5 @@ export function App() {
     <Route path="/login" element={<AuthPage mode="login" />} />
     <Route path="/signup" element={<AuthPage mode="signup" />} />
     <Route path="/onboarding" element={<OnboardingPage />} />
-    <Route path="/auth/callback" element={<AuthCallbackPage />} /><Route element={<AppShell />}><Route path="/" element={<Dashboard />} /><Route path="/periodic-table" element={<PeriodicTable />} /><Route path="/compounds" element={<CompoundExplorer />} /><Route path="/visualizer" element={<MolecularVisualizer />} /><Route path="/formula" element={<FormulaCalculator />} /><Route path="/analytical-calculator" element={<AnalyticalCalculator />} /><Route path="/symmetry" element={<SymmetryCalculator />} /><Route path="/spectroscopy" element={<SpectroscopyStudio />} /><Route path="/thermodynamics" element={<ThermodynamicsStudio />} /><Route path="/ai-chat" element={<AIChatRoom />} /><Route path="/reactions" element={<ReactionLaboratory />} /><Route path="/documentation" element={<Documentation />} /><Route path="/settings" element={<Settings />} /></Route></Routes></BrowserRouter></AuthProvider></QueryClientProvider>;
+    <Route path="/auth/callback" element={<AuthCallbackPage />} /><Route element={<AppShell />}><Route path="/" element={<Dashboard />} /><Route path="/periodic-table" element={<PeriodicTable />} /><Route path="/compounds" element={<CompoundExplorer />} /><Route path="/visualizer" element={<MolecularVisualizer />} /><Route path="/formula" element={<FormulaCalculator />} /><Route path="/analytical-calculator" element={<AnalyticalCalculator />} /><Route path="/symmetry" element={<SymmetryCalculator />} /><Route path="/spectroscopy" element={<SpectroscopyStudio />} /><Route path="/thermodynamics" element={<ThermodynamicsStudio />} /><Route path="/ai-chat" element={<AIChatRoom />} /><Route path="/reactions" element={<ReactionLaboratory />} /><Route path="/documentation" element={<Documentation />} /><Route path="/profile" element={<Profile />} /><Route path="/settings" element={<Settings />} /><Route path="/privacy" element={<PrivacyPolicy />} /><Route path="/terms" element={<TermsAndConditions />} /></Route></Routes></BrowserRouter></AuthProvider></QueryClientProvider>;
 }
