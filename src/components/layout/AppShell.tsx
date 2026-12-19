@@ -21,6 +21,11 @@ export function AppShell() {
   const pageLabel = [...navItems, ...utilityItems, { to: '/privacy', label: 'Privacy Policy' }, { to: '/terms', label: 'Terms and Conditions' }].find((item) => item.to === location.pathname)?.label ?? 'Workbench';
   useEffect(() => { if (window.matchMedia('(max-width: 720px)').matches) setCollapsed(false); }, [location.pathname]);
   useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape" && collapsed) setCollapsed(false); };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [collapsed]);
+  useEffect(() => {
     const syncTheme = (event: Event) => { const theme = (event as CustomEvent<'dark' | 'light'>).detail; if (theme === 'dark' || theme === 'light') setDark(theme === 'dark'); };
     window.addEventListener('hashee:theme-change', syncTheme);
     return () => window.removeEventListener('hashee:theme-change', syncTheme);
@@ -44,6 +49,7 @@ export function AppShell() {
       <nav className="nav-list" aria-label="System navigation">{utilityItems.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} className="nav-item" aria-label={collapsed ? label : undefined} title={collapsed ? label : undefined}><Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span></NavLink>)}</nav>
     </aside>
     <main className="main-canvas" id="main-content" tabIndex={-1}>
+        <a className="skip-link" href="#main-content">Skip to main content</a>
       <header className="topbar">
         <button className="icon-button mobile-toggle" onClick={() => setCollapsed(value => !value)} aria-label={collapsed ? 'Close navigation' : 'Open navigation'} aria-controls="primary-sidebar" aria-expanded={collapsed}><PanelLeftOpen size={17} /></button>
         <div className="breadcrumb" aria-label={'Current page: ' + pageLabel}><span>HASHEE LAB</span><i aria-hidden="true">/</i><strong>{pageLabel.toUpperCase()}</strong></div>
