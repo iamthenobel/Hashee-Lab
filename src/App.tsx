@@ -1,32 +1,66 @@
+import { lazy, Suspense } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthProvider';
-import { AuthPage } from './pages/AuthPage';
-import { OnboardingPage } from './pages/OnboardingPage';
-import { AuthCallbackPage } from './pages/AuthCallbackPage';
+import { SeoManager } from './components/SeoManager';
 import { AppShell } from './components/layout/AppShell';
-import { Dashboard } from './pages/Dashboard';
-import { PeriodicTable } from './pages/PeriodicTable';
-import { CompoundExplorer } from './pages/CompoundExplorer';
-import { MolecularVisualizer } from './pages/MolecularVisualizer';
-import { FormulaCalculator } from './pages/FormulaCalculator';
-import { ReactionLaboratory } from './pages/ReactionLaboratory';
-import { Documentation } from './pages/Documentation';
-import { Settings } from './pages/Settings';
-import { Profile } from './pages/Profile';
-import { PrivacyPolicy, TermsAndConditions } from './pages/LegalPages';
-import { AnalyticalCalculator } from './pages/AnalyticalCalculator';
-import { SymmetryCalculator } from './pages/SymmetryCalculator';
-import { SpectroscopyStudio } from './pages/SpectroscopyStudio';
-import { ThermodynamicsStudio } from './pages/ThermodynamicsStudio';
-import { AIChatRoom } from './pages/AIChatRoom';
+
+const AuthPage = lazy(() => import('./pages/AuthPage').then((module) => ({ default: module.AuthPage })));
+const OnboardingPage = lazy(() => import('./pages/OnboardingPage').then((module) => ({ default: module.OnboardingPage })));
+const AuthCallbackPage = lazy(() => import('./pages/AuthCallbackPage').then((module) => ({ default: module.AuthCallbackPage })));
+const Dashboard = lazy(() => import('./pages/Dashboard').then((module) => ({ default: module.Dashboard })));
+const PeriodicTable = lazy(() => import('./pages/PeriodicTable').then((module) => ({ default: module.PeriodicTable })));
+const CompoundExplorer = lazy(() => import('./pages/CompoundExplorer').then((module) => ({ default: module.CompoundExplorer })));
+const MolecularVisualizer = lazy(() => import('./pages/MolecularVisualizer').then((module) => ({ default: module.MolecularVisualizer })));
+const FormulaCalculator = lazy(() => import('./pages/FormulaCalculator').then((module) => ({ default: module.FormulaCalculator })));
+const ReactionLaboratory = lazy(() => import('./pages/ReactionLaboratory').then((module) => ({ default: module.ReactionLaboratory })));
+const Documentation = lazy(() => import('./pages/Documentation').then((module) => ({ default: module.Documentation })));
+const Settings = lazy(() => import('./pages/Settings').then((module) => ({ default: module.Settings })));
+const Profile = lazy(() => import('./pages/Profile').then((module) => ({ default: module.Profile })));
+const PrivacyPolicy = lazy(() => import('./pages/LegalPages').then((module) => ({ default: module.PrivacyPolicy })));
+const TermsAndConditions = lazy(() => import('./pages/LegalPages').then((module) => ({ default: module.TermsAndConditions })));
+const AnalyticalCalculator = lazy(() => import('./pages/AnalyticalCalculator').then((module) => ({ default: module.AnalyticalCalculator })));
+const SymmetryCalculator = lazy(() => import('./pages/SymmetryCalculator').then((module) => ({ default: module.SymmetryCalculator })));
+const SpectroscopyStudio = lazy(() => import('./pages/SpectroscopyStudio').then((module) => ({ default: module.SpectroscopyStudio })));
+const ThermodynamicsStudio = lazy(() => import('./pages/ThermodynamicsStudio').then((module) => ({ default: module.ThermodynamicsStudio })));
+const AIChatRoom = lazy(() => import('./pages/AIChatRoom').then((module) => ({ default: module.AIChatRoom })));
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000, retry: 1 } } });
 
 export function App() {
-  return <QueryClientProvider client={queryClient}><AuthProvider><BrowserRouter><Routes>
-    <Route path="/login" element={<AuthPage mode="login" />} />
-    <Route path="/signup" element={<AuthPage mode="signup" />} />
-    <Route path="/onboarding" element={<OnboardingPage />} />
-    <Route path="/auth/callback" element={<AuthCallbackPage />} /><Route element={<AppShell />}><Route path="/" element={<Dashboard />} /><Route path="/periodic-table" element={<PeriodicTable />} /><Route path="/compounds" element={<CompoundExplorer />} /><Route path="/visualizer" element={<MolecularVisualizer />} /><Route path="/formula" element={<FormulaCalculator />} /><Route path="/analytical-calculator" element={<AnalyticalCalculator />} /><Route path="/symmetry" element={<SymmetryCalculator />} /><Route path="/spectroscopy" element={<SpectroscopyStudio />} /><Route path="/thermodynamics" element={<ThermodynamicsStudio />} /><Route path="/ai-chat" element={<AIChatRoom />} /><Route path="/reactions" element={<ReactionLaboratory />} /><Route path="/documentation" element={<Documentation />} /><Route path="/profile" element={<Profile />} /><Route path="/settings" element={<Settings />} /><Route path="/privacy" element={<PrivacyPolicy />} /><Route path="/terms" element={<TermsAndConditions />} /></Route></Routes></BrowserRouter></AuthProvider></QueryClientProvider>;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <BrowserRouter>
+          <SeoManager />
+          <Suspense fallback={<main className="page-loading" role="status" aria-live="polite">Loading Hashee Lab…</main>}>
+            <Routes>
+              <Route path="/login" element={<AuthPage mode="login" />} />
+              <Route path="/signup" element={<AuthPage mode="signup" />} />
+              <Route path="/onboarding" element={<OnboardingPage />} />
+              <Route path="/auth/callback" element={<AuthCallbackPage />} />
+              <Route element={<AppShell />}>
+                <Route path="/" element={<Dashboard />} />
+                <Route path="/periodic-table" element={<PeriodicTable />} />
+                <Route path="/compounds" element={<CompoundExplorer />} />
+                <Route path="/visualizer" element={<MolecularVisualizer />} />
+                <Route path="/formula" element={<FormulaCalculator />} />
+                <Route path="/analytical-calculator" element={<AnalyticalCalculator />} />
+                <Route path="/symmetry" element={<SymmetryCalculator />} />
+                <Route path="/spectroscopy" element={<SpectroscopyStudio />} />
+                <Route path="/thermodynamics" element={<ThermodynamicsStudio />} />
+                <Route path="/ai-chat" element={<AIChatRoom />} />
+                <Route path="/reactions" element={<ReactionLaboratory />} />
+                <Route path="/documentation" element={<Documentation />} />
+                <Route path="/profile" element={<Profile />} />
+                <Route path="/settings" element={<Settings />} />
+                <Route path="/privacy" element={<PrivacyPolicy />} />
+                <Route path="/terms" element={<TermsAndConditions />} />
+              </Route>
+            </Routes>
+          </Suspense>
+        </BrowserRouter>
+      </AuthProvider>
+    </QueryClientProvider>
+  );
 }

@@ -6,11 +6,12 @@
   "packageManager": "pnpm@12.28.0",
   "scripts": {
     "dev": "node --env-file-if-exists=.env --import tsx server/src/index.ts",
-    "build": "vite build",
+    "build": "vite build && node scripts/generate-seo.mjs && node scripts/validate-seo.mjs",
     "start": "node --env-file-if-exists=.env --import tsx server/src/index.ts --production",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "seo:generate": "node scripts/generate-seo.mjs"
   },
   "dependencies": {
     "@neon/auth": "^0.8.1",

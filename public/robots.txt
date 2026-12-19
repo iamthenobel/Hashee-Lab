@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /runtime-config.js
+
+Sitemap: https://lab.hashee.space/sitemap.xml

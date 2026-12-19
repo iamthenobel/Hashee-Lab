@@ -563,7 +563,7 @@ function startHttpServer() {
 }
 
 if (isProduction) {
-  app.use(express.static(path.join(root, 'dist')));
+  app.use(express.static(path.join(root, 'dist'), { extensions: ['html'] }));
   app.get('*', (_req, res) => res.sendFile(path.join(root, 'dist', 'index.html')));
   startHttpServer();
 } else {

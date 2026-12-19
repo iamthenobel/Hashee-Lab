@@ -41,11 +41,6 @@ export function AppShell() {
   const location = useLocation();
   const pageLabel = [...navItems, ...utilityItems, { to: '/privacy', label: 'Privacy Policy' }, { to: '/terms', label: 'Terms and Conditions' }].find((item) => item.to === location.pathname)?.label ?? 'Workbench';
   useEffect(() => {
-    document.title = location.pathname === '/'
-      ? 'Hashee Lab · Interactive Chemistry Tools & Calculators'
-      : `${pageLabel} · Hashee Lab`;
-  }, [location.pathname, pageLabel]);
-  useEffect(() => {
     if (window.matchMedia('(max-width: 720px)').matches) setCollapsed(false);
   }, [location.pathname]);
   useEffect(() => {
@@ -69,7 +64,7 @@ export function AppShell() {
       <aside className="sidebar" aria-label="Main sidebar navigation">
         <button className="mobile-close" onClick={() => setCollapsed(false)} aria-label="Close navigation"><X size={17} /></button>
         <div className="brand-lockup">
-          <img className="brand-logo" src="/hashee-favicon.svg?v=2" alt="Hashee Lab" />
+          <img className="brand-logo" src="/hashee-favicon.svg?v=2" alt="Hashee Lab logo" width={32} height={32} decoding="async" />
           <div className="brand-copy"><div className="brand-name">Hashee <em>Lab</em></div><div className="brand-subtitle">CHEMISTRY WORKBENCH</div></div>
         </div>
         <nav aria-label="Primary navigation">
@@ -88,7 +83,7 @@ export function AppShell() {
           <div className="topbar-actions">
             {location.pathname === '/ai-chat' && <button className="icon-button ai-chat-history-toggle" onClick={() => window.dispatchEvent(new Event('hashee:toggle-chat-history'))} aria-label="Toggle chat history" title="Chat history"><MessageCircle size={16} /></button>}
             {!user && <Link to="/login" className="topbar-sign-in"><LogIn size={15}/><span>Sign in</span></Link>}
-            {user && <details className="topbar-profile"><summary aria-label="Open profile menu">{user.image ? <img src={user.image} alt=""/> : <span>{(user.name || user.email || 'U').trim().charAt(0).toUpperCase()}</span>}<span className="topbar-profile-name">{user.name || user.email}</span></summary><div className="topbar-profile-menu"><div className="topbar-profile-identity"><strong>{user.name || 'Account'}</strong><small>{user.email}</small></div><Link to="/profile">View profile</Link><Link to="/settings">Account settings</Link><button type="button" onClick={() => void signOut()}>Sign out</button></div></details>}
+            {user && <details className="topbar-profile"><summary aria-label="Open profile menu">{user.image ? <img src={user.image} alt={`${user.name || "Account"} profile photo`} width={32} height={32} loading="lazy" decoding="async"/> : <span>{(user.name || user.email || 'U').trim().charAt(0).toUpperCase()}</span>}<span className="topbar-profile-name">{user.name || user.email}</span></summary><div className="topbar-profile-menu"><div className="topbar-profile-identity"><strong>{user.name || 'Account'}</strong><small>{user.email}</small></div><Link to="/profile">View profile</Link><Link to="/settings">Account settings</Link><button type="button" onClick={() => void signOut()}>Sign out</button></div></details>}
             <button className="icon-button" onClick={() => setDark((value) => !value)} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}>{dark ? <Sun size={16} /> : <Moon size={16} />}</button>
             <button className="icon-button desktop-toggle" onClick={() => setCollapsed((value) => !value)} aria-label="Collapse sidebar">{collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}</button>
           </div>

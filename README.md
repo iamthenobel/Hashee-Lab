@@ -63,6 +63,10 @@ Production serves the SPA and proxies `/api/*` through Cloudflare Workers to the
 The API exposes `/api/health/live` for liveness and `/api/health/ready` for readiness/Neon Data API edge reachability. Readiness does not execute SQL. Configure the Render health-check path as documented; repository changes do not automatically modify Render or Cloudflare dashboard settings.
 
 
+## Search indexing and technical SEO
+
+The production build prerenders nine chemistry learning pages under `/tools/`, generates `sitemap.xml`, and validates canonical URLs, metadata, structured data, and noindex route shells. The sitemap is emitted to `dist/sitemap.xml`; `robots.txt` is served from `public/robots.txt`. Canonical URLs currently target `https://lab.hashee.space`. Review [SEO_IMPLEMENTATION_REPORT.md](./SEO_IMPLEMENTATION_REPORT.md) before submitting the sitemap to Search Console.
+
 ## Thermochemistry & Chemical Equilibrium Studio
 
 The staged implementation plan and scientific conventions are tracked in [THERMODYNAMICS_STUDIO_PLAN.md](./THERMODYNAMICS_STUDIO_PLAN.md). The `/thermodynamics` workspace includes a shared KaTeX equation renderer, SI physical constants, tested temperature/energy primitives, calorimetry, formation-enthalpy and Hess-law calculations, standard reaction entropy and Gibbs-energy calculations, dimensionless equilibrium quotients, Kc/Kp conversion and a one-reaction ICE solver. Advanced equilibrium adds Le Chatelier perturbations, van ’t Hoff temperature shifts, weak-acid/water speciation, Davies activity coefficients, activity-based reaction quotients and local sensitivity estimates. Chemical kinetics now includes Arrhenius temperature corrections, zero-/first-/second-order integrated rate laws, experimental reaction-order fitting, nonlinear model comparison, uncertainty estimates and residual plots. The Davies and van ’t Hoff models expose their validity assumptions; coupled-reaction and gas-fugacity solvers remain future work. The project-wide AI Chat Room provides a conversational chemistry assistant across Hashee Lab tools. AI explanations are advisory and do not replace deterministic numerical results.
