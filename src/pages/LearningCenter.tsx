@@ -13,7 +13,7 @@ export function LearningCenter() {
   const articles = learningContent.articles as Article[];
   const categories = learningContent.categories as Category[];
   const filtered = useMemo(() => articles.filter((article) => {
-    const matchesCategory = category === 'all' || article.category === category;
+    const matchesCategory = category === 'all' || Boolean(categories.find((item) => item.slug === category)?.articleSlugs.includes(article.slug));
     const haystack = [article.title, article.summary, article.category, ...article.sections.map((section) => section.heading)].join(' ').toLowerCase();
     return matchesCategory && haystack.includes(query.trim().toLowerCase());
   }), [articles, category, query]);
