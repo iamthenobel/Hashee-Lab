@@ -30,3 +30,7 @@ services:
         sync: false
       - key: TRUST_PROXY
         value: "true"
+      - key: REQUIRE_EDGE_PROXY_AUTH
+        value: "true"
+      - key: EDGE_PROXY_SHARED_SECRET
+        sync: false

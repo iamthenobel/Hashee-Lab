@@ -44,4 +44,13 @@ describe('AI chat document extraction', () => {
     await expect(extractDocument('scan.pdf', 'application/pdf', Buffer.from('%PDF-1.4'))).rejects.toThrow(/PDF|invalid|header/i);
     await expect(extractDocument('book.doc', 'application/msword', Buffer.from('text'))).rejects.toThrow(/unsupported/i);
   });
+  it('rejects path-like filenames and MIME/extension mismatches', async () => {
+    await expect(extractDocument('../secret.txt', 'text/plain', Buffer.from('secret'))).rejects.toThrow(/filename/i);
+    await expect(extractDocument('payload.pdf', 'text/plain', Buffer.from('not a pdf'))).rejects.toThrow(/type|signature/i);
+  });
+
+  it('rejects invalid DOCX ZIP signatures before extraction', async () => {
+    await expect(extractDocument('bad.docx', 'application/octet-stream', Buffer.from('not a zip'))).rejects.toThrow(/signature/i);
+  });
+
 });

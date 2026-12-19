@@ -15,6 +15,7 @@ import { generateImage } from './image-generate';
 import { generateDocument } from './document-generate';
 import { classifyCompoundQuery, localCompoundReference } from './compound-search';
 import { validateBetaFeedback } from './beta-feedback';
+import { constantTimeStringEqual, hasOnlyKeys, isPlainRecord } from './security';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '../..');
@@ -86,15 +87,18 @@ app.use((_req, res, next) => {
   res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
   if (isProduction) {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://unpkg.com 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://pubchem.ncbi.nlm.nih.gov; connect-src 'self' https://unpkg.com https://ep-young-block-bf7rc35d.neonauth.c-5.us-west-2.aws.neon.tech https://ep-young-block-bf7rc35d.apirest.c-5.us-west-2.aws.neon.tech; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://unpkg.com 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://pubchem.ncbi.nlm.nih.gov; connect-src 'self' https://unpkg.com https://ep-young-block-bf7rc35d.neonauth.c-5.us-west-2.aws.neon.tech https://ep-young-block-bf7rc35d.apirest.c-5.us-west-2.aws.neon.tech https://*.neon.tech; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
   }
   next();
 });
 app.use((req, res, next) => {
-  const incomingRequestId = req.header('X-Request-ID');
-  const requestId = incomingRequestId && /^[a-zA-Z0-9-]{8,128}$/.test(incomingRequestId)
-    ? incomingRequestId
-    : randomUUID();
+  if (process.env.REQUIRE_EDGE_PROXY_AUTH === 'true') {
+    if (!constantTimeStringEqual(process.env.EDGE_PROXY_SHARED_SECRET ?? '', req.header('X-Edge-Proxy-Secret') ?? '')) return res.status(403).json({ message: 'Forbidden.' });
+  }
+  next();
+});
+app.use((req, res, next) => {
+  const requestId = randomUUID();
   const startedAt = Date.now();
   res.setHeader('X-Request-ID', requestId);
   res.on('finish', () => {
@@ -107,7 +111,7 @@ app.use((req, res, next) => {
   });
   next();
 });
-app.use(express.json({ limit: '12mb', verify: (req, _res, buffer) => { if (req.url?.split('?')[0] === '/api/beta/feedback' && buffer.length > 12000) { const error = new Error('Feedback submission is too large.') as Error & { status: number }; error.status = 413; throw error; } } }));
+app.use(express.json({ limit: '9mb', inflate: false, strict: true, type: 'application/json', verify: (req, _res, buffer) => { if (req.url?.split('?')[0] === '/api/beta/feedback' && buffer.length > 12000) { const error = new Error('Feedback submission is too large.') as Error & { status: number }; error.status = 413; throw error; } } }));
 
 function limitAiRequests(req: express.Request, res: express.Response, next: express.NextFunction) {
   const now = Date.now();
@@ -199,7 +203,7 @@ app.post('/api/analytics/events', (req, res) => {
     || typeof name !== 'string' || !productEventNames.has(name as ProductEventName)
     || typeof route !== 'string' || !safeProductRoutes.has(route)
     || typeof clientId !== 'string' || clientId.length < 8 || clientId.length > 100
-    || typeof sessionId !== 'string' || sessionId.length < 8 || sessionId.length > 100) {
+    || typeof sessionId !== 'string' || sessionId.length < 8 || sessionId.length > 100 || JSON.stringify(body).length > 2048) {
     return res.status(400).json({ message: 'Event schema rejected.' });
   }
   const visitor = createHash('sha256').update(clientId).digest('hex').slice(0, 24);
@@ -393,24 +397,26 @@ function limitSpectroscopyAnalysis(req: express.Request, res: express.Response, 
 
 app.post('/api/spectroscopy/analyze', limitSpectroscopyAnalysis, async (req, res) => {
   const body = req.body ?? {};
+  if (!isPlainRecord(body) || !hasOnlyKeys(body, ['technique','xUnit','peaks','reference','ruleBasedHints','processing'])) return res.status(400).json({ message: 'Spectroscopy request schema rejected.' });
   const allowedTechniques = ['FTIR', 'UV-Vis', '¹H NMR', '¹³C NMR', 'Mass spectrometry'];
   if (!allowedTechniques.includes(body.technique)) return res.status(400).json({ message: 'Select a supported spectroscopy technique.' });
   if (typeof body.xUnit !== 'string' || body.xUnit.length > 20) return res.status(400).json({ message: 'A valid X-axis unit is required.' });
   if (!Array.isArray(body.peaks) || body.peaks.length < 1 || body.peaks.length > 80) return res.status(400).json({ message: 'Provide between 1 and 80 detected spectral features.' });
-  if (body.peaks.some((peak: any) => !['maximum', 'minimum'].includes(peak?.kind))) return res.status(400).json({ message: 'Each feature must be classified as a maximum or minimum.' });
-  if (body.peaks.some((peak: any) => typeof peak?.x !== 'number' || typeof peak?.y !== 'number' || !Number.isFinite(peak.x) || !Number.isFinite(peak.y))) return res.status(400).json({ message: 'Each feature must include finite numeric X and Y values.' });
+  if (body.peaks.some((peak: any) => !isPlainRecord(peak) || !hasOnlyKeys(peak, ['kind','x','y','assignment']) || !['maximum', 'minimum'].includes(peak.kind) || (peak.assignment !== undefined && (typeof peak.assignment !== 'string' || peak.assignment.length > 160)))) return res.status(400).json({ message: 'Each feature must be classified as a maximum or minimum.' });
+  if (body.peaks.some((peak: any) => typeof peak?.x !== 'number' || typeof peak?.y !== 'number' || !Number.isFinite(peak.x) || !Number.isFinite(peak.y) || Math.abs(peak.x) > 1e9 || Math.abs(peak.y) > 1e9)) return res.status(400).json({ message: 'Each feature must include finite numeric X and Y values.' });
   const peaks: SpectroscopyEvidence['peaks'] = body.peaks.map((peak: any) => ({
     x: peak.x, y: peak.y,
     kind: peak.kind,
     assignment: typeof peak?.assignment === 'string' ? peak.assignment.slice(0, 160) : undefined
   }));
   if (peaks.some(peak => !Number.isFinite(peak.x) || !Number.isFinite(peak.y))) return res.status(400).json({ message: 'Each feature must include finite X and Y values.' });
+  if (body.reference !== undefined && (!isPlainRecord(body.reference) || !hasOnlyKeys(body.reference, ['label','tolerance','positions']))) return res.status(400).json({ message: 'Reference schema rejected.' });
   const referenceInput = body.reference && typeof body.reference === 'object' ? {
     label: String(body.reference.label ?? 'User reference').slice(0, 120),
     tolerance: Number(body.reference.tolerance),
-    positions: Array.isArray(body.reference.positions) ? body.reference.positions.slice(0, 80) : []
+    positions: Array.isArray(body.reference.positions) && body.reference.positions.length <= 80 ? body.reference.positions : []
   } : undefined;
-  if (referenceInput && (!Number.isFinite(referenceInput.tolerance) || referenceInput.tolerance <= 0 || referenceInput.positions.length === 0 || referenceInput.positions.some((position: unknown) => typeof position !== 'number' || !Number.isFinite(position)))) return res.status(400).json({ message: 'Reference positions and tolerance must be finite; tolerance must be positive.' });
+  if (referenceInput && (!Number.isFinite(referenceInput.tolerance) || referenceInput.tolerance <= 0 || referenceInput.tolerance > 1e9 || referenceInput.positions.length === 0 || referenceInput.positions.some((position: unknown) => typeof position !== 'number' || !Number.isFinite(position) || Math.abs(position) > 1e9))) return res.status(400).json({ message: 'Reference positions and tolerance must be finite; tolerance must be positive.' });
   const reference = referenceInput ? {
     ...referenceInput,
     matches: (() => {
@@ -474,7 +480,7 @@ app.post('/api/chat/generate-document', limitAiRequests, async (req, res) => {
 });
 app.post('/api/chat/title', limitAiRequests, async (req, res) => {
   const raw = req.body?.messages;
-  if (!Array.isArray(raw) || raw.length < 1 || raw.length > 8 || raw.some((item: any) => !item || !['user', 'assistant'].includes(item.role) || typeof item.content !== 'string')) {
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > 8 || raw.some((item: any) => !isPlainRecord(item) || !hasOnlyKeys(item, ['role','content']) || !['user', 'assistant'].includes(item.role) || typeof item.content !== 'string' || item.content.length > 4000)) {
     return res.status(400).json({ message: 'Valid conversation messages are required to generate a title.' });
   }
   const context = raw.map((item: any) => (item.role === 'user' ? 'User: ' : 'Assistant: ') + item.content.slice(0, 4000)).join('\n');
@@ -490,10 +496,10 @@ app.post('/api/chat/title', limitAiRequests, async (req, res) => {
 
 app.post('/api/chat', limitAiRequests, async (req, res) => {
   const raw = req.body?.messages;
-  if (!Array.isArray(raw) || raw.length < 1 || raw.length > 20) {
+  if (!isPlainRecord(req.body) || !hasOnlyKeys(req.body, ['messages','images','documents','documentContext']) || !Array.isArray(raw) || raw.length < 1 || raw.length > 20) {
     return res.status(400).json({ message: 'Send between 1 and 20 chat messages.' });
   }
-  if (raw.some((item: any) => !item || !['user', 'assistant'].includes(item.role) || typeof item.content !== 'string' || !item.content.trim() || (item.role === 'user' && item.content.length > 8000) || (item.role === 'assistant' && item.content.length > 100000))) {
+  if (raw.some((item: any) => !isPlainRecord(item) || !hasOnlyKeys(item, ['role','content']) || !['user', 'assistant'].includes(item.role) || typeof item.content !== 'string' || !item.content.trim() || (item.role === 'user' && item.content.length > 8000) || (item.role === 'assistant' && item.content.length > 24000))) {
     return res.status(400).json({ message: 'User messages must be up to 8,000 characters and assistant messages up to 24,000 characters.' });
   }
   const messages: ChatMessage[] = raw.map((item: any) => ({ role: item.role, content: item.content.trim() }));
@@ -549,12 +555,13 @@ app.post('/api/chat', limitAiRequests, async (req, res) => {
   try {
     const result = await chatWithAssistant(modelMessages, images);
     return res.json({ ...result, documentContext: context });
-  } catch (error) { return res.status(502).json({ message: error instanceof Error ? error.message : 'AI chat failed.' }); }
+  } catch (error) { console.error(JSON.stringify({ level: 'error', event: 'ai_chat_failed', reason: error instanceof Error ? error.name : 'unknown' })); return res.status(502).json({ message: 'AI chat is temporarily unavailable.' }); }
 });
 
 app.post('/api/reactions/analyze', limitAiRequests, async (req, res) => {
-  const reactants = String(req.body?.reactants ?? '').trim();
-  const conditions = String(req.body?.conditions ?? '').trim();
+  if (!isPlainRecord(req.body) || !hasOnlyKeys(req.body, ['reactants','conditions']) || typeof req.body.reactants !== 'string' || (req.body.conditions !== undefined && typeof req.body.conditions !== 'string')) return res.status(400).json({ message: 'Reaction request schema rejected.' });
+  const reactants = req.body.reactants.trim();
+  const conditions = (req.body.conditions ?? '').trim();
   if (!reactants) return res.status(400).json({ message: 'Enter at least one reactant or reaction context.' });
   if (reactants.length > 1000 || conditions.length > 1000) return res.status(413).json({ message: 'Reaction context is too long.' });
   try { return res.json(await analyzeReaction(reactants, conditions)); } catch (error) { return res.status(502).json({ message: error instanceof Error ? error.message : 'Reaction analysis failed.' }); }

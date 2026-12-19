@@ -71,7 +71,7 @@ function CodeBlock({ source, language }: { source: string; language: string }) {
     {preview && canPreview ? (
       <div className="ai-code-preview">
         <div className="ai-code-preview-title">Live HTML preview</div>
-        <iframe key={source} title="Generated HTML preview" sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" srcDoc={source}/>
+        <iframe key={source} title="Generated HTML preview" sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={source}/>
       </div>
     ) : <pre className="ai-code"><code>{source}</code></pre>}
   </section>;
