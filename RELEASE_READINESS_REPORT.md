@@ -13,6 +13,7 @@ This is a repository-level assessment. No live staging deployment, external serv
 | Feedback intake | Implemented; configuration pending | Staging-only endpoint, validation, rate limiting, and Data API persistence coded; migration and anon INSERT-only JWT still require setup |
 | Feedback privacy | Implemented in schema and UI | No email/contact, IP, uploads, query string, account ID, or chat payload stored by feedback schema; verify actual grants after migration |
 | Feedback triage | Documented | Status/owner/resolution fields and SQL workflow defined; no in-app admin console |
+| Feedback abuse control | Partial | Per-process in-memory limit is implemented; configure a Cloudflare edge rule before invitations for distributed enforcement |
 | Automated tests | Added | Schema, categories, severity, unknown fields, lengths, route sanitization, and trimming tests; current branch CI must confirm |
 | Product regression | Not executed | Requires staging deployment, synthetic accounts, supported devices, and independent scientific references |
 | Scientific sign-off | Not complete | Qualified reviewer must verify representative calculations and AI limitations |

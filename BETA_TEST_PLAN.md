@@ -62,7 +62,7 @@ A suspected scientific calculation concern is initially S1 until independently a
 
 ## Feedback workflow
 
-New → Triaged → In progress → Blocked → Resolved → Retested → Closed. Duplicate and Won't fix are terminal outcomes with rationale. Each report gets category, severity, owner, reproducibility, affected build, target fix, resolution note, and retest evidence. Group related reports under one root-cause issue.
+New → Triaged → In progress → Blocked → Resolved → Retested → Closed. Duplicate and Won't fix are terminal outcomes with rationale. Each report gets category, severity, owner, reproducibility, affected build, target fix, resolution note, and retest evidence. The application rate limiter is in-memory and per backend process; it resets on restart and is not a distributed abuse-control boundary. Configure a Cloudflare edge rate-limit rule before invitations, especially if staging runs multiple instances. Group related reports under one root-cause issue.
 
 Maintainers use the staging Neon SQL Editor with administrative credentials. Anonymous beta users can INSERT reports but cannot read or update them.
 
