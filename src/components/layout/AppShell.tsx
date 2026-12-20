@@ -12,7 +12,7 @@ const navGroups = [
   { label: 'PHYSICAL CHEMISTRY', short: 'PHYS', items: [{ to: '/thermodynamics', label: 'Thermodynamics Studio', icon: Thermometer }] }
 ];
 const navItems = navGroups.flatMap(group => group.items);
-const utilityItems = [{ to: '/feedback', label: 'Beta Feedback', icon: MessageCircle }, { to: '/documentation', label: 'Documentation', icon: BookOpen }, { to: '/analytics', label: 'Analytics', icon: ChartNoAxesCombined }, { to: '/profile', label: 'Profile', icon: UserRound }, { to: '/settings', label: 'Settings', icon: Settings }];
+const utilityItems = [{ to: '/feedback', label: 'Beta Feedback', icon: MessageCircle }, { to: '/documentation', label: 'Documentation', icon: BookOpen }, { to: '/profile', label: 'Profile', icon: UserRound }, { to: '/settings', label: 'Settings', icon: Settings }];
 
 export function AppShell() {
   const [collapsed, setCollapsed] = useState(false);
