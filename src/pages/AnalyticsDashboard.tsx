@@ -40,7 +40,7 @@ export function AnalyticsDashboard() {
 
   async function loadDirectory() {
     if (!user) return;
-    const dataApiUrl = publicConfig.neonDataApiUrl.replace(/\\/$/, '');
+    const dataApiUrl = publicConfig.neonDataApiUrl.replace(/\/$/, '');
     if (!dataApiUrl) {
       setError('Neon Data API is not configured.');
       return;
@@ -96,7 +96,7 @@ export function AnalyticsDashboard() {
     ];
     const rows = [columns.map(csvCell).join(',')];
     for (const lead of filteredLeads) rows.push(columns.map((column) => csvCell(lead[column])).join(','));
-    const blob = new Blob([rows.join('\\r\\n')], { type: 'text/csv;charset=utf-8' });
+    const blob = new Blob([rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
