@@ -53,5 +53,5 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.admin_lead_directory() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.admin_lead_directory() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.admin_lead_directory() TO authenticated;
