@@ -1,4 +1,16 @@
 -- NDPA/GAID privacy operations: user-submitted rights requests and consent evidence.
+-- Reassert RLS and FORCE RLS for all existing user-owned tables.
+-- Policies and grants were inspected in production before enabling FORCE.
+ALTER TABLE public.user_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_profiles FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.user_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_settings FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.chat_conversations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.chat_conversations FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.chat_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.chat_messages FORCE ROW LEVEL SECURITY;
+
+
 -- This migration is additive. It does not delete or alter existing user data.
 
 CREATE TABLE IF NOT EXISTS public.privacy_requests (
