@@ -16,6 +16,9 @@ type AuthContextValue = {
   signInWithGoogle: (callbackURL?: string) => Promise<void>;
   signOut: () => Promise<void>;
   getAccessToken: () => Promise<string>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  resetPassword: (token: string, newPassword: string) => Promise<void>;
+  sendVerificationEmail: (email: string) => Promise<void>;
   refreshSession: () => Promise<AuthUser | null>;
 };
 
@@ -57,7 +60,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             id: result.user.id,
             name: result.user.name || '',
             email: result.user.email || '',
-            image: result.user.image
+            image: result.user.image,
+            emailVerified: typeof result.user.emailVerified === 'boolean' ? result.user.emailVerified : null
           }
         : null;
 
@@ -87,13 +91,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       id: result.user.id,
       name: result.user.name || input.name,
       email: result.user.email || input.email,
-      image: result.user.image
+      image: result.user.image,
+      emailVerified: typeof result.user.emailVerified === 'boolean' ? result.user.emailVerified : null
     } : null);
   }, [refreshSession]);
 
   const signIn = useCallback(async (input: { email: string; password: string }) => {
     unwrapAuthResult(await authClient.signIn.email(input));
-    await refreshSession();
+    return refreshSession();
   }, [refreshSession]);
 
   const signInWithGoogle = useCallback(async (callbackURL = window.location.origin + '/auth/callback') => {
@@ -163,8 +168,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => ({
     user, session, loading, signUp, signIn, signInWithGoogle,
-    signOut, getAccessToken, refreshSession
-  }), [user, session, loading, signUp, signIn, signInWithGoogle, signOut, getAccessToken, refreshSession]);
+    signOut, getAccessToken, requestPasswordReset, resetPassword, sendVerificationEmail, refreshSession
+  }), [user, session, loading, signUp, signIn, signInWithGoogle, signOut, getAccessToken, requestPasswordReset, resetPassword, sendVerificationEmail, refreshSession]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
