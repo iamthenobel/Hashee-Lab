@@ -1,0 +1,44 @@
+# Hashee Lab — implementation verification report
+
+**Date:** 22 December 2026  
+**PR:** https://github.com/iamthenobel/Hashee-Lab/pull/80  
+**Status:** In progress; no production application deployment has occurred.
+
+## Checks performed
+
+| Check | Result | Evidence / limitation |
+|---|---|---|
+| Repository/source review | Completed for key application, auth, API, Worker, database and configuration paths | Not a line-by-line review of every source file or live penetration test |
+| Production auth configuration | Updated and re-read successfully | Neon Managed Auth requires email verification, sends OTP on sign-up/sign-in, and revokes sessions after password reset |
+| Existing production accounts | 4 total; 0 unverified at time of auth change | Count only; no account credentials or user records were changed |
+| Existing production RLS policies | Verified | All four user-owned tables have ownership policies; authenticated role has required CRUD grants; anonymous role has no SELECT/INSERT |
+| Existing production FORCE RLS | Corrected and verified | user_profiles, user_settings, chat_conversations and chat_messages now report RLS enabled and FORCE RLS true |
+| Privacy migration | Applied to isolated Hashee Staging Neon branch | Tables, policies, grants and admin RPC functions created; production migration 0006 not yet applied |
+| Staging privacy table permissions | Verified | RLS enabled + forced; authenticated SELECT/INSERT allowed; anonymous SELECT/INSERT denied |
+| Staging admin RPC permissions | Verified | SECURITY DEFINER; authenticated EXECUTE allowed; anonymous EXECUTE denied |
+| Two-account RLS isolation | Not yet tested | Staging branch currently has no test accounts; requires two disposable verified accounts and real Data API JWTs |
+| Registration / login / OTP delivery | Not yet end-to-end tested | Production configuration changed; test email delivery should be verified using disposable account on staging |
+| Password reset / session revocation | Not yet end-to-end tested | UI and Managed Auth settings implemented; requires OTP email delivery and multi-session test |
+| Privacy export / request flow | Not yet browser-tested | Frontend code and staging schema exist; requires authenticated browser session |
+| Cookie consent | Not yet browser-tested | Code implements accept/reject/manage; verify no analytics event reaches the API before opt-in |
+| Account deletion | Not implemented end-to-end | Intake queue exists; Managed Auth deletion and downstream erasure remain manual |
+| Cloudflare Worker build | Pending latest CI run | CI workflow includes Wrangler dry-run |
+| TypeScript, unit tests, Vite build, dependency audit | Pending latest CI run | See PR checks |
+
+## Production changes already made
+
+1. Neon Managed Better Auth: email verification required; OTP sent on signup/sign-in; auto sign-in after verification; session revocation on password reset.
+2. Existing user-owned tables: FORCE ROW LEVEL SECURITY enabled for profiles, settings, conversations and messages.
+3. No production migration 0006 has been applied. No user profile, chat, account or password data was deleted or modified.
+
+## Required tests before production application deployment
+
+- Use two disposable test accounts and prove account A cannot select, insert, update or delete account B's profile, settings, conversations, messages, privacy requests or consent events.
+- Confirm anonymous Data API role cannot access any of those tables or admin RPCs.
+- Complete email OTP verification, password reset and session revocation using actual emails.
+- Verify consent accept/reject/manage and inspect network requests to prove analytics is blocked before opt-in and after withdrawal.
+- Test export completeness, pagination, special characters and large account histories.
+- Test privacy request submission, admin-only queue access, and status updates.
+- Complete account deletion integration against Neon Auth and all processors before claiming erasure functionality.
+- Verify legal links and all responsive breakpoints in a browser.
+- Verify Cloudflare production Worker deployment, Render environment configuration and live security headers after approved release.
