@@ -7,7 +7,7 @@ import { getUserProfile, saveUserProfile } from '../lib/neon-data';
 export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, signUp, signIn, signInWithGoogle, getAccessToken } = useAuth();
+  const { user, signUp, signIn, signInWithGoogle, getAccessToken, sendVerificationEmail, signOut } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -20,7 +20,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const [marketingConsent, setMarketingConsent] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState('');\n  const [notice, setNotice] = useState('');
   const requestedNext = new URLSearchParams(location.search).get('next') || '/ai-chat';
   const next = requestedNext.startsWith('/') && !requestedNext.startsWith('//') ? requestedNext : '/ai-chat';
   const finishLogin = async () => {
@@ -30,19 +30,36 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   };
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    setBusy(true); setError('');
+    setBusy(true); setError(''); setNotice('');
     try {
       if (mode === 'signup') {
         const createdUser = await signUp({ name: name.trim(), email: email.trim(), password });
+        if (!createdUser?.id) {
+          await sendVerificationEmail(email.trim());
+          setNotice('If this address is eligible for registration, a verification message has been sent. Check your inbox and spam folder before signing in.');
+          return;
+        }
         const token = await getAccessToken();
-        const profileUser = createdUser || user;
-        if (!profileUser?.id) throw new Error('Account created, but the session is not ready. Please sign in.');
         await saveUserProfile(token, {
-          user_id: profileUser.id, full_name: name.trim(), age: Number(age), primary_use: primaryUse,
+          user_id: createdUser.id, full_name: name.trim(), age: Number(age), primary_use: primaryUse,
           discovery_source: discoverySource, occupation, education_level: education, country,
           marketing_consent: marketingConsent
         });
-      } else await signIn({ email: email.trim(), password });
+        if (createdUser.emailVerified === false) {
+          await sendVerificationEmail(createdUser.email || email.trim());
+          await signOut();
+          setNotice('Your account has been created. Verify your email using the message we sent before signing in.');
+          return;
+        }
+      } else {
+        const signedInUser = await signIn({ email: email.trim(), password });
+        if (signedInUser?.emailVerified === false) {
+          await sendVerificationEmail(signedInUser.email || email.trim());
+          await signOut();
+          setNotice('Your email address is not verified. We sent a verification message; verify it before signing in.');
+          return;
+        }
+      }
       await finishLogin();
     } catch (e) { setError(e instanceof Error ? e.message : 'Unable to complete authentication.'); }
     finally { setBusy(false); }
@@ -63,14 +80,15 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
         {mode === 'signup' && <label>Full name<input value={name} onChange={e=>setName(e.target.value)} autoComplete="name" required maxLength={120} placeholder="Your name"/></label>}
         <label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" required maxLength={254} placeholder="you@example.com"/></label>
         <label>Password<div className="auth-password-field"><input type={showPassword?'text':'password'} value={password} onChange={e=>setPassword(e.target.value)} autoComplete={mode==='signup'?'new-password':'current-password'} minLength={12} maxLength={128} required placeholder="At least 12 characters"/><button type="button" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?'Hide password':'Show password'}>{showPassword?<EyeOff size={16}/>:<Eye size={16}/>}</button></div></label>
-        {mode === 'login' && <p className="auth-privacy"><Link to="/forgot-password">Forgot your password?</Link></p>}\n        {mode === 'signup' && <div className="auth-lead-fields">
+        {mode === 'login' && <p className="auth-privacy"><Link to="/forgot-password">Forgot your password?</Link></p>}
+        {mode === 'signup' && <div className="auth-lead-fields">
           <div className="auth-form-row"><label>Age<input type="number" min="13" max="120" value={age} onChange={e=>setAge(e.target.value)} required/></label><label>Country<input value={country} onChange={e=>setCountry(e.target.value)} autoComplete="country-name" placeholder="Optional"/></label></div>
           <label>What will you mainly use Hashee Lab for?<select value={primaryUse} onChange={e=>setPrimaryUse(e.target.value)}><option>Learning and study</option><option>Academic research</option><option>Teaching and education</option><option>Laboratory and professional work</option><option>Programming and data analysis</option><option>Personal curiosity</option><option>Other</option></select></label>
           <label>How did you hear about us?<select value={discoverySource} onChange={e=>setDiscoverySource(e.target.value)} required><option value="">Select one</option><option>Google search</option><option>Social media</option><option>Friend or colleague</option><option>School or university</option><option>Online community or forum</option><option>Blog, article or newsletter</option><option>Other</option></select></label>
           <div className="auth-form-row"><label>Occupation<input value={occupation} onChange={e=>setOccupation(e.target.value)} placeholder="Optional"/></label><label>Education level<select value={education} onChange={e=>setEducation(e.target.value)}><option value="">Prefer not to say</option><option>Secondary school</option><option>Undergraduate</option><option>Graduate</option><option>Postgraduate</option><option>Professional</option></select></label></div>
           <label className="auth-consent"><input type="checkbox" checked={marketingConsent} onChange={e=>setMarketingConsent(e.target.checked)}/> I agree to receive occasional product updates and research-related announcements. (Optional)</label>
         </div>}
-        {error && <p className="auth-error" role="alert">{error}</p>}
+        {error && <p className="auth-error" role="alert">{error}</p>}\n        {notice && <p className="account-feedback is-success" role="status">{notice}</p>}
         <button className="auth-submit" type="submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'} <span>→</span></button>
       </form>
       <p className="auth-switch">{mode === 'signup' ? 'Already have an account?' : 'New to Hashee Lab?'} <Link to={mode === 'signup' ? '/login' : '/signup'}>{mode === 'signup' ? 'Sign in' : 'Create an account'}</Link></p>
