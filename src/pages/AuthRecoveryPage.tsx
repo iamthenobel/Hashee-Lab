@@ -32,8 +32,8 @@ export function AuthRecoveryPage({ mode }: { mode: 'request' | 'reset' }) {
         setPassword('');
         setConfirmation('');
       }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The request could not be completed. Please retry.');
+    } catch {
+      setError('The code is invalid or expired, or the reset could not be completed. Request a new code and retry.');
     } finally { setBusy(false); }
   }
 
