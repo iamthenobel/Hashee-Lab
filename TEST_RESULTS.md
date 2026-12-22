@@ -15,8 +15,10 @@
 | Existing production FORCE RLS | Corrected and verified | user_profiles, user_settings, chat_conversations and chat_messages now report RLS enabled and FORCE RLS true |
 | Privacy migration | Applied to isolated Hashee Staging Neon branch | Tables, policies, grants and admin RPC functions created; production migration 0006 not yet applied |
 | Staging privacy table permissions | Verified | RLS enabled + forced; authenticated SELECT/INSERT allowed; anonymous SELECT/INSERT denied |
+| Staging two-account isolation | Passed for read paths | Created two synthetic staging users and rows; authenticated A saw only A's profile, settings, conversations, messages and privacy requests; authenticated B saw only B's corresponding rows |
+| Staging privacy request / consent insert | Passed for own rows | Authenticated test account inserted its own request and analytics consent event under RLS |
 | Staging admin RPC permissions | Verified | SECURITY DEFINER; authenticated EXECUTE allowed; anonymous EXECUTE denied |
-| Two-account RLS isolation | Not yet tested | Staging branch currently has no test accounts; requires two disposable verified accounts and real Data API JWTs |
+| Real JWT/browser RLS isolation | Not yet tested | SQL session-claim tests passed with two synthetic staging users; actual Neon-issued JWTs and browser Data API calls still need testing |
 | Registration / login / OTP delivery | Not yet end-to-end tested | Production configuration changed; test email delivery should be verified using disposable account on staging |
 | Password reset / session revocation | Not yet end-to-end tested | UI and Managed Auth settings implemented; requires OTP email delivery and multi-session test |
 | Privacy export / request flow | Not yet browser-tested | Frontend code and staging schema exist; requires authenticated browser session |
