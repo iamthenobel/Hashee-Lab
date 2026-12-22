@@ -5,13 +5,11 @@ async function dataRequest<T>(table: string, token: string, query: string, init:
   const method = (init.method || 'GET').toUpperCase();
   const headers = new Headers(init.headers); headers.set('content-type', 'application/json'); headers.set('authorization', 'Bearer ' + token);
   const requestUrl = dataApiUrl + '/' + table + query;
-  const response = await fetch(requestUrl, { ...init, headers });
+  const response = await fetch(requestUrl, { ...init, headers, cache: init.cache ?? 'no-store' });
   if (!response.ok) {
-    const bodyText = await response.text().catch(() => '');
-    let detail = '';
-    if (bodyText) { try { const body = JSON.parse(bodyText) as Record<string, unknown>; detail = [body.message,body.details,body.hint,body.code].filter((v): v is string|number => typeof v === 'string' || typeof v === 'number').join(' · '); } catch { detail = bodyText.replace(/\s+/g, ' ').slice(0,240); } }
-    let endpoint = '/' + table; try { endpoint = new URL(requestUrl).origin + '/' + table; } catch { /* Keep path. */ }
-    throw new Error('Neon Data API request failed: ' + method + ' ' + endpoint + ' · HTTP ' + response.status + (detail ? ' · ' + detail : ' · No error details returned.'));
+    let endpoint = '/' + table;
+    try { endpoint = new URL(requestUrl).pathname; } catch { /* Keep the table path. */ }
+    throw new Error('Neon Data API request failed: ' + method + ' ' + endpoint + ' · HTTP ' + response.status);
   }
   const text = await response.text(); return text ? JSON.parse(text) as T : undefined as T;
 }
