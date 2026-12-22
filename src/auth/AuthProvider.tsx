@@ -5,14 +5,14 @@ import { BetterAuthReactAdapter } from '@neon/auth/react/adapters';
 import { publicConfig } from '../lib/public-config';
 import { trackEvent } from '../lib/analytics';
 
-type AuthUser = { id: string; name: string; email: string; image?: string | null };
+type AuthUser = { id: string; name: string; email: string; image?: string | null; emailVerified: boolean | null };
 type AuthSession = { token?: string; expiresAt?: Date };
 type AuthContextValue = {
   user: AuthUser | null;
   session: AuthSession | null;
   loading: boolean;
   signUp: (input: { name: string; email: string; password: string }) => Promise<AuthUser | null>;
-  signIn: (input: { email: string; password: string }) => Promise<void>;
+  signIn: (input: { email: string; password: string }) => Promise<AuthUser | null>;
   signInWithGoogle: (callbackURL?: string) => Promise<void>;
   signOut: () => Promise<void>;
   getAccessToken: () => Promise<string>;
@@ -149,6 +149,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       resetPassword: (input: { token: string; newPassword: string }) => Promise<unknown>;
     };
     unwrapAuthResult(await client.resetPassword({ token, newPassword }));
+  }, []);
+
+  const sendVerificationEmail = useCallback(async (email: string) => {
+    const client = authClient as unknown as {
+      sendVerificationEmail: (input: { email: string; callbackURL: string }) => Promise<unknown>;
+    };
+    unwrapAuthResult(await client.sendVerificationEmail({
+      email: email.trim(),
+      callbackURL: window.location.origin + '/auth/callback'
+    }));
   }, []);
 
   const value = useMemo(() => ({
