@@ -25,7 +25,7 @@ The NDPA applies to processing connected with Nigeria. The NDPC GAID 2025 and th
 | Edge security | Cloudflare Worker CSP, HSTS, nosniff, referrer policy, permissions policy, Durable Object rate limits | Actual deployed rules and origin-secret configuration require dashboard verification |
 | API security | Express validation, request limits, upload checks, bounded caches and generic AI-chat errors | Several AI endpoints remain unauthenticated; in-process rate limits are not a complete account abuse control |
 | Hosting | Cloudflare Workers frontend/edge; Render backend; Neon Auth/database | Data locations, subprocessors, DPAs, backups and transfer safeguards must be confirmed contractually |
-| External services | PubChem; optional AI providers; Google OAuth | Provider-by-provider transfer, retention and training terms must be assessed |
+| External services | PubChem; optional AI providers; Google OAuth; Google Fonts | Provider-by-provider transfer, retention and training terms must be assessed; Google Fonts is loaded by the browser |
 
 ## Data inventory summary
 
