@@ -83,6 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => { void refreshSession().catch(() => undefined); }, [refreshSession]);
 
   const signUp = useCallback(async (input: { name: string; email: string; password: string }) => {
+    if (input.password.length < 12 || input.password.length > 128) throw new Error('Use a password between 12 and 128 characters.');
     const response = await authClient.signUp.email(input);
     const result = unwrapAuthResult<{ user?: any }>(response);
     const currentUser = await refreshSession();
@@ -150,6 +151,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resetPassword = useCallback(async (token: string, newPassword: string) => {
+    if (newPassword.length < 12 || newPassword.length > 128) throw new Error('Use a password between 12 and 128 characters.');
     const client = authClient as unknown as {
       resetPassword: (input: { token: string; newPassword: string }) => Promise<unknown>;
     };
