@@ -35,9 +35,8 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
     try {
       if (mode === 'signup') {
         const createdUser = await signUp({ name: name.trim(), email: email.trim(), password });
-        if (!createdUser?.id) {
-          await sendVerificationEmail(email.trim());
-          setNotice('If this address is eligible for registration, a verification message has been sent. Check your inbox and spam folder before signing in.');
+        if (!createdUser?.id || createdUser.emailVerified !== true) {
+          setNotice('If this address is eligible for registration, a verification code has been sent. Verify your email before signing in.');
           return;
         }
         const token = await getAccessToken();
@@ -46,18 +45,10 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
           discovery_source: discoverySource, occupation, education_level: education, country,
           marketing_consent: marketingConsent
         });
-        if (createdUser.emailVerified === false) {
-          await sendVerificationEmail(createdUser.email || email.trim());
-          await signOut();
-          setNotice('Your account has been created. Verify your email using the message we sent before signing in.');
-          return;
-        }
       } else {
         const signedInUser = await signIn({ email: email.trim(), password });
         if (signedInUser?.emailVerified === false) {
-          await sendVerificationEmail(signedInUser.email || email.trim());
-          await signOut();
-          setNotice('Your email address is not verified. We sent a verification message; verify it before signing in.');
+          setNotice('Your email address is not verified. Check your inbox for the verification code before signing in.');
           return;
         }
       }
