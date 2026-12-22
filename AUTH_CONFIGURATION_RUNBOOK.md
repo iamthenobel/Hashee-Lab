@@ -28,11 +28,11 @@ This setting change is live in Neon Auth, independently of the application code 
 
 ## Application changes
 
-- Added password-reset request and token-reset routes using Better Auth client methods.
+- Added OTP-based password-reset request and reset screens using Managed Better Auth email OTP methods.
 - Added a 12-character minimum in the application forms.
-- Added resend-verification support and an application gate for explicitly unverified sessions.
+- Added email-verification OTP entry/resend support and an application gate for explicitly unverified sessions.
 - Password reset UI uses a generic account-existence response.
-- Reset flow depends on the Neon Auth email provider delivering the reset link.
+- Reset and verification flows depend on the Neon Auth email provider delivering one-time codes.
 
 ## Important limitations
 
@@ -47,7 +47,7 @@ The shared Neon sender is used. Configure a verified custom SMTP sender on the p
 - [ ] Confirm unverified user cannot sign in.
 - [ ] Confirm verified user can sign in.
 - [ ] Confirm password-reset request returns a generic response for unknown addresses.
-- [ ] Confirm reset link is single-use/expiring and successfully changes password.
+- [ ] Confirm reset OTP is single-use/expiring and successfully changes password.
 - [ ] Confirm all other sessions are revoked after reset.
 - [ ] Confirm OAuth account email verification behaviour.
 - [ ] Confirm the shared sender or custom SMTP provider meets deliverability and processor requirements.
