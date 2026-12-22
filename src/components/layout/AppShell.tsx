@@ -53,7 +53,7 @@ export function AppShell() {
         catch { setVerificationMessage('The verification message could not be sent. Check the authentication email configuration or contact the platform operator.'); }
         finally { setVerificationBusy(false); }
       }}>{verificationBusy ? 'Sending…' : 'Resend verification email'}</button>
-      <p className="auth-privacy"><Link to={'/verify-email?email=' + encodeURIComponent(user.email)}>Enter verification code</Link></p>
+      <p className="auth-privacy"><Link to="/verify-email" state={{ email: user.email }}>Enter verification code</Link></p>
       <button className="auth-text-button" type="button" onClick={() => void signOut()}>Sign out</button>
       <p className="auth-privacy"><Link to="/privacy">Privacy Policy</Link> · <Link to="/contact-legal">Contact / Legal Notice</Link></p>
     </section>
