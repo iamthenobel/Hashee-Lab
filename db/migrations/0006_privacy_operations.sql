@@ -66,3 +66,82 @@ COMMENT ON TABLE public.privacy_requests IS
   'Authenticated data-subject rights requests. Submission records a request; it does not itself delete an account or complete the request.';
 COMMENT ON TABLE public.privacy_consent_events IS
   'Append-only consent evidence for authenticated analytics and marketing choices. A withdrawn choice is a new event, not an overwrite.';
+
+
+-- Admin-only review functions. Every function re-checks the verified admin identity in SQL.
+CREATE OR REPLACE FUNCTION public.admin_privacy_request_directory()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, neon_auth, auth
+AS $function$
+DECLARE
+  result jsonb;
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM neon_auth."user" AS admin_user
+    WHERE admin_user.id = auth.uid()
+      AND lower(admin_user.email) = 'iamtheboss357286@gmail.com'
+      AND admin_user."emailVerified" IS TRUE
+  ) THEN
+    RAISE EXCEPTION 'Administrator access required.' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT jsonb_build_object(
+    'generatedAt', now(),
+    'requests', coalesce(jsonb_agg(jsonb_build_object(
+      'id', request.id,
+      'userId', request.user_id,
+      'email', account.email,
+      'requestType', request.request_type,
+      'details', request.details,
+      'status', request.status,
+      'createdAt', request.created_at,
+      'updatedAt', request.updated_at,
+      'closedAt', request.closed_at
+    ) ORDER BY request.created_at DESC), '[]'::jsonb)
+  )
+  INTO result
+  FROM public.privacy_requests AS request
+  LEFT JOIN neon_auth."user" AS account ON account.id = request.user_id;
+
+  RETURN result;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.admin_update_privacy_request(p_request_id uuid, p_status text)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, neon_auth, auth
+AS $function$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM neon_auth."user" AS admin_user
+    WHERE admin_user.id = auth.uid()
+      AND lower(admin_user.email) = 'iamtheboss357286@gmail.com'
+      AND admin_user."emailVerified" IS TRUE
+  ) THEN
+    RAISE EXCEPTION 'Administrator access required.' USING ERRCODE = '42501';
+  END IF;
+
+  IF p_status NOT IN ('in_review', 'completed', 'partially_completed', 'rejected') THEN
+    RAISE EXCEPTION 'Invalid privacy request status.' USING ERRCODE = '22023';
+  END IF;
+
+  UPDATE public.privacy_requests
+  SET status = p_status,
+      updated_at = now(),
+      closed_at = CASE WHEN p_status IN ('completed', 'partially_completed', 'rejected') THEN now() ELSE NULL END
+  WHERE id = p_request_id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Privacy request not found.' USING ERRCODE = 'P0002';
+  END IF;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.admin_privacy_request_directory() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.admin_update_privacy_request(uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.admin_privacy_request_directory() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_update_privacy_request(uuid, text) TO authenticated;
