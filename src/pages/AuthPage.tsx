@@ -20,7 +20,8 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const [marketingConsent, setMarketingConsent] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');\n  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const requestedNext = new URLSearchParams(location.search).get('next') || '/ai-chat';
   const next = requestedNext.startsWith('/') && !requestedNext.startsWith('//') ? requestedNext : '/ai-chat';
   const finishLogin = async () => {
@@ -88,7 +89,8 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
           <div className="auth-form-row"><label>Occupation<input value={occupation} onChange={e=>setOccupation(e.target.value)} placeholder="Optional"/></label><label>Education level<select value={education} onChange={e=>setEducation(e.target.value)}><option value="">Prefer not to say</option><option>Secondary school</option><option>Undergraduate</option><option>Graduate</option><option>Postgraduate</option><option>Professional</option></select></label></div>
           <label className="auth-consent"><input type="checkbox" checked={marketingConsent} onChange={e=>setMarketingConsent(e.target.checked)}/> I agree to receive occasional product updates and research-related announcements. (Optional)</label>
         </div>}
-        {error && <p className="auth-error" role="alert">{error}</p>}\n        {notice && <p className="account-feedback is-success" role="status">{notice}</p>}
+        {error && <p className="auth-error" role="alert">{error}</p>}
+        {notice && <p className="account-feedback is-success" role="status">{notice}</p>}
         <button className="auth-submit" type="submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'} <span>→</span></button>
       </form>
       <p className="auth-switch">{mode === 'signup' ? 'Already have an account?' : 'New to Hashee Lab?'} <Link to={mode === 'signup' ? '/login' : '/signup'}>{mode === 'signup' ? 'Sign in' : 'Create an account'}</Link></p>
