@@ -52,3 +52,8 @@ The shared Neon sender is used. Configure a verified custom SMTP sender on the p
 - [ ] Confirm all other sessions are revoked after reset.
 - [ ] Confirm OAuth account email verification behaviour.
 - [ ] Confirm the shared sender or custom SMTP provider meets deliverability and processor requirements.
+
+
+## Edge-proxy secret status
+
+Render environment inventory confirmed the backend service. REQUIRE_EDGE_PROXY_AUTH is currently false. EDGE_PROXY_SHARED_SECRET has no verified matching Cloudflare Worker secret. Direct origin access remains possible until a strong secret is set in both secret stores and both services are deployed together. Do not turn the guard on prematurely, or all proxied API requests will fail.
