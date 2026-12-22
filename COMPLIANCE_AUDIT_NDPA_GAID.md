@@ -84,3 +84,23 @@ GAID Article 28 identifies circumstances requiring DPIAs, including educational 
 - Neon schema inspection confirmed the application tables and core auth user/session columns; no production migration was applied as part of this audit.
 - Cloudflare/Render dashboard configuration, backup retention, vendor contracts, data residency and email delivery settings were not independently verified.
 - No claim of NDPC registration, certification, audit completion or legal compliance is made.
+
+
+## Legal source register (authoritative / primary sources checked)
+
+- Nigeria Data Protection Act 2023, Act No. 37 — NDPC-hosted Federal Gazette: https://ndpc.gov.ng/wp-content/uploads/2024/03/Nigeria_Data_Protection_Act_2023.pdf
+- NDPC General Application and Implementation Directive (GAID) 2025 — NDPC publication: https://ndpc.gov.ng/wp-content/uploads/2025/07/NDP-ACT-GAID-2025-MARCH-20TH.pdf
+- NDPC Guidance Notice on Registration of Data Controllers and Data Processors of Major Importance — NDPC publication: https://ndpc.gov.ng/wp-content/uploads/2026/01/NDP-ACT-GAID-2025-MARCH-20-1.pdf
+- Cybercrimes (Prohibition, Prevention, etc.) Act 2015, as amended 2024 — amendment text and consolidated-source status should be checked by counsel: https://www.wipo.int/wipolex/en/legislation/details/22699
+- Copyright Act 2022 — Nigerian Copyright Commission / Official Gazette: https://www.copyright.gov.ng/CopyrightAct/CopyrightAct2023FinalPublication1.pdf
+- Federal Competition and Consumer Protection Act 2018 — Federal Competition and Consumer Protection Commission: https://fccpc.gov.ng/wp-content/uploads/2022/07/FCCPA-2018.pdf
+- Child Rights Act 2003 — state judiciary-hosted copy of the Act: https://edojudiciary.gov.ng/wp-content/uploads/2022/03/Childs-Right-Act-2003.pdf
+
+## Legal interpretation caveats
+
+- NDPA section 31 requires parental/legal-guardian consent where consent is the basis for processing a child's personal data, subject to statutory exceptions; it also directs age/consent verification and contemplates electronic services requested by children aged 13+ subject to Commission regulation. The product's current 13+ age field is not itself a verified parental-consent mechanism. State-level Child Rights legislation and applicable jurisdiction should also be checked.
+- GAID Article 19 says cookies and similar tracking tools generally require consent, with an exception for necessary cookies as defined there. The platform's localStorage/sessionStorage analytics identifiers are treated as tracking tools in the consent design.
+- NDPA section 40 sets the 72-hour NDPC notification requirement for breaches likely to risk rights/freedoms and immediate communication to affected data subjects where high risk is likely.
+- NDPA sections 41–43 require a lawful basis/safeguards for international transfers and documentation of the transfer basis. Provider region names alone do not establish adequacy.
+- GAID Article 28 lists DPIA triggers including educational services involving student/pupil records and cross-border transfers. Whether the platform's current dataset meets those criteria is a fact-specific DPO/legal assessment.
+- The Cybercrimes Act, Copyright Act and FCCPA are relevant to security, content/IP and consumer-facing terms respectively; applicability to individual clauses and enforcement procedures requires Nigerian counsel review.
