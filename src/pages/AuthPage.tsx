@@ -86,7 +86,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
         <button className="auth-submit" type="submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'} <span>→</span></button>
       </form>
       <p className="auth-switch">{mode === 'signup' ? 'Already have an account?' : 'New to Hashee Lab?'} <Link to={mode === 'signup' ? '/login' : '/signup'}>{mode === 'signup' ? 'Sign in' : 'Create an account'}</Link></p>
-      <p className="auth-privacy">By continuing, you agree to the <Link to="/terms">Terms and Conditions</Link> and acknowledge the <Link to="/privacy">Privacy Policy</Link>.</p><p className="auth-privacy">Guest access remains available. Creating an account is only required to save chat history.</p>
+      <p className="auth-privacy">By continuing, you agree to the <Link to="/terms">Terms and Conditions</Link> and acknowledge the <Link to="/privacy">Privacy Policy</Link> and <Link to="/cookies">Cookie Policy</Link>.</p><p className="auth-privacy">Guest access remains available. Creating an account is only required to save chat history.</p>
     </div>
   </main>;
 }
