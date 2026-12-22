@@ -35,7 +35,16 @@ export function Settings() {
     })();
     return () => { active = false; };
   }, [user, getAccessToken]);
-  const updateAnalyticsConsent = async (granted: boolean) => {\n    setAnalyticsConsent(granted);\n    setAnalyticsConsentState(granted);\n    setError('');\n    if (user) {\n      try { const token = await getAccessToken(); await recordPrivacyConsent(token, user.id, 'analytics', granted); }\n      catch (e) { setError(e instanceof Error ? e.message : 'The consent choice could not be recorded.'); }\n    }\n  };\n  const change = async (patch: Partial<UserSettings>) => {
+  const updateAnalyticsConsent = async (granted: boolean) => {
+    setAnalyticsConsent(granted);
+    setAnalyticsConsentState(granted);
+    setError('');
+    if (user) {
+      try { const token = await getAccessToken(); await recordPrivacyConsent(token, user.id, 'analytics', granted); }
+      catch (e) { setError(e instanceof Error ? e.message : 'The consent choice could not be recorded.'); }
+    }
+  };
+  const change = async (patch: Partial<UserSettings>) => {
     const next = { ...settings, ...patch };
     setSettings(next); setError(''); applyLocalSettings(next);
     if (!user) { setSyncStatus('Saved on this device.'); return; }
@@ -71,7 +80,9 @@ export function Settings() {
         <div className="settings-category-heading"><span><ShieldCheck size={16}/></span><div><h2>Privacy and legal</h2><p>Review how account data is used and managed.</p></div></div>
         <Link className="settings-link-row" to="/privacy"><span><strong>Privacy policy</strong><small>Information collected, processing, storage and your choices.</small></span><b><FileText size={14}/> Read policy →</b></Link>
         <Link className="settings-link-row" to="/terms"><span><strong>Terms and conditions</strong><small>Rules and conditions for using Hashee Lab.</small></span><b><Scale size={14}/> Read terms →</b></Link>
-        <Link className="settings-link-row" to="/profile"><span><strong>Communication consent</strong><small>Review your optional product updates preference.</small></span><b>Manage →</b></Link>\n        <Link className="settings-link-row" to="/cookies"><span><strong>Cookie and storage policy</strong><small>Review necessary storage and optional analytics choices.</small></span><b>Read policy →</b></Link>\n        <Link className="settings-link-row" to="/privacy-requests"><span><strong>Data protection requests</strong><small>Download your data or request correction, restriction or deletion.</small></span><b>Manage requests →</b></Link>
+        <Link className="settings-link-row" to="/profile"><span><strong>Communication consent</strong><small>Review your optional product updates preference.</small></span><b>Manage →</b></Link>
+        <Link className="settings-link-row" to="/cookies"><span><strong>Cookie and storage policy</strong><small>Review necessary storage and optional analytics choices.</small></span><b>Read policy →</b></Link>
+        <Link className="settings-link-row" to="/privacy-requests"><span><strong>Data protection requests</strong><small>Download your data or request correction, restriction or deletion.</small></span><b>Manage requests →</b></Link>
       </section>
       <div className="settings-sync-line"><span className={user ? 'sync-indicator is-account' : 'sync-indicator'}/><span>{loading ? 'Loading…' : syncStatus}</span></div>
       {error && <p className="account-feedback is-error" role="alert">{error}</p>}
