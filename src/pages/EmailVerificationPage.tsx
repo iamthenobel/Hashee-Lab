@@ -6,7 +6,7 @@ export function EmailVerificationPage() {
   const { sendVerificationEmail, verifyEmailOtp } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const initialEmail = new URLSearchParams(location.search).get('email') || '';
+  const initialEmail = (location.state as { email?: string } | null)?.email || '';
   const [email, setEmail] = useState(initialEmail);
   const [otp, setOtp] = useState('');
   const [busy, setBusy] = useState(false);
