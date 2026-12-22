@@ -76,11 +76,13 @@ async function readAllRows<T>(table: string, token: string, select: string, orde
 }
 
 export async function exportAccountData(token: string, account: { id: string; name: string; email: string }) {
-  const [profiles, settings, conversations, messages] = await Promise.all([
+  const [profiles, settings, conversations, messages, privacyRequests, consentEvents] = await Promise.all([
     dataRequest<UserProfile[]>('user_profiles', token, '?select=*&limit=1'),
     dataRequest<UserSettings[]>('user_settings', token, '?select=*&limit=1'),
     readAllRows<SavedConversation>('chat_conversations', token, 'id,title,created_at,updated_at', 'created_at.asc'),
-    readAllRows<SavedMessage & { id: string; conversation_id: string }>('chat_messages', token, 'id,conversation_id,role,content,created_at', 'created_at.asc')
+    readAllRows<SavedMessage & { id: string; conversation_id: string }>('chat_messages', token, 'id,conversation_id,role,content,created_at', 'created_at.asc'),
+    readAllRows<PrivacyRequest>('privacy_requests', token, 'id,request_type,details,status,created_at,updated_at,closed_at', 'created_at.asc'),
+    readAllRows<PrivacyConsentEvent>('privacy_consent_events', token, 'id,consent_type,granted,notice_version,recorded_at', 'recorded_at.asc')
   ]);
   return {
     exportVersion: 1,
@@ -90,6 +92,8 @@ export async function exportAccountData(token: string, account: { id: string; na
     workspaceSettings: settings[0] ?? null,
     conversations,
     messages,
+    privacyRequests,
+    consentHistory: consentEvents,
     excluded: ['Passwords and password hashes', 'Session tokens and authentication secrets', 'Server security logs and provider-internal records']
   };
 }
