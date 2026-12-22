@@ -61,3 +61,8 @@ FORCE RLS was also enabled directly on the four existing production user-owned t
 - The privacy migration is additive. Do not drop privacy tables or policies during rollback; preserve submitted requests and consent evidence.
 - If frontend deployment is rolled back, new tables and functions may remain safely unused.
 - Keep the production email-verification configuration unless a controlled incident response determines that rollback is necessary. Reverting it can allow unverified accounts to obtain sessions.
+
+
+## Additional infrastructure blocker discovered during implementation
+
+Render currently has REQUIRE_EDGE_PROXY_AUTH=false. A matching EDGE_PROXY_SHARED_SECRET was not provisioned on the Cloudflare Worker, so the backend remains directly reachable and its Cloudflare edge rate limits can be bypassed by direct requests. Do not set REQUIRE_EDGE_PROXY_AUTH=true until the same strong random secret has been securely set in both Render and Cloudflare Worker secret storage and both changes are deployed. The application code already supports this shared-secret check. This deployment task requires a safe secret-entry workflow and coordinated release.
