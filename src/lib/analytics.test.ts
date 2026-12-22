@@ -27,6 +27,13 @@ describe('first-party analytics consent', () => {
     expect(hasAnalyticsConsent()).toBe(false);
   });
 
+  it('does not treat a legacy analytics flag as consent to the new notice', () => {
+    localStorage.setItem('hashee.analytics.consent', 'granted');
+    trackEvent('page_view', '/periodic-table');
+    expect(fetch).not.toHaveBeenCalled();
+    expect(hasAnalyticsConsent()).toBe(false);
+  });
+
   it('sends only the allowlisted pseudonymous event payload after opt-in', () => {
     setAnalyticsConsent(true);
     trackEvent('tool_open', '/periodic-table');
