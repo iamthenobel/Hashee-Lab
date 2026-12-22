@@ -12,7 +12,8 @@
 - Revoke all sessions after password reset: was disabled at audit start.
 - Email provider: Neon's shared sender (auth@mail.myneon.app).
 - Google OAuth configured.
-- Production trusted origins include https://lab.hashee.space.
+- Production trusted origins include https://lab.hashee.space, plus older Netlify, workers.dev, Render and localhost origins.
+- allow_localhost was true at audit time; removal of stale origins/localhost was attempted but the Neon management call returned HTTP 401, so no change was made.
 - The database contained 4 users at inspection time; 0 were unverified.
 
 ## Configuration change applied
