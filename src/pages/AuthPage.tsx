@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Atom, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
-import { getUserProfile, saveUserProfile } from '../lib/neon-data';
+import { getUserProfile, saveUserProfile, recordPrivacyConsent } from '../lib/neon-data';
 
 export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const navigate = useNavigate();
@@ -45,6 +45,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
           discovery_source: discoverySource, occupation, education_level: education, country,
           marketing_consent: marketingConsent
         });
+        if (marketingConsent) await recordPrivacyConsent(token, createdUser.id, 'marketing', true);
       } else {
         const signedInUser = await signIn({ email: email.trim(), password });
         if (signedInUser?.emailVerified === false) {
