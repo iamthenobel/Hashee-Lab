@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Download, ShieldCheck, Trash2 } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 import { PageHeader } from '../components/layout/AppShell';
-import { exportAccountData, listPrivacyRequests, recordPrivacyConsent, submitPrivacyRequest, type PrivacyRequest, type PrivacyRequestType } from '../lib/neon-data';
+import { exportAccountData, listPrivacyConsentEvents, listPrivacyRequests, recordPrivacyConsent, submitPrivacyRequest, type PrivacyConsentEvent, type PrivacyRequest, type PrivacyRequestType } from '../lib/neon-data';
 import { setAnalyticsConsent } from '../lib/analytics';
 
 const requestLabels: Record<PrivacyRequestType, string> = {
@@ -20,6 +20,7 @@ const requestLabels: Record<PrivacyRequestType, string> = {
 export function PrivacyRequestsPage() {
   const { user, getAccessToken } = useAuth();
   const [requests, setRequests] = useState<PrivacyRequest[]>([]);
+  const [consentEvents, setConsentEvents] = useState<PrivacyConsentEvent[]>([]);
   const [requestType, setRequestType] = useState<PrivacyRequestType>('erasure');
   const [details, setDetails] = useState('');
   const [loading, setLoading] = useState(true);
@@ -32,7 +33,9 @@ export function PrivacyRequestsPage() {
     if (!user) { setLoading(false); return; }
     try {
       const token = await getAccessToken();
-      setRequests(await listPrivacyRequests(token));
+      const [nextRequests, nextConsentEvents] = await Promise.all([listPrivacyRequests(token), listPrivacyConsentEvents(token)]);
+      setRequests(nextRequests);
+      setConsentEvents(nextConsentEvents);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to load privacy requests.');
     } finally { setLoading(false); }
@@ -115,6 +118,11 @@ export function PrivacyRequestsPage() {
           <button className="account-primary-button" type="submit" disabled={busy}>{busy ? 'Submitting…' : requestType === 'erasure' ? 'Submit deletion request' : 'Submit privacy request'}</button>
         </form>
         <p className="settings-note">A deletion request is not an immediate account deletion. The operator must verify the request, assess legal retention exceptions, delete or anonymise application records, revoke sessions, and use supported Neon Auth/provider deletion procedures. You will be notified of the outcome through the verified privacy contact channel once the operator's contact details are published.</p>
+      </section>
+
+      <section className="settings-category">
+        <div className="settings-category-heading"><span><ShieldCheck size={16}/></span><div><h2>Consent history</h2><p>Review the recorded analytics and marketing choices associated with this account.</p></div></div>
+        {consentEvents.length === 0 ? <p className="settings-note">No account-linked consent changes have been recorded yet. Anonymous browser choices are stored locally and are not linked to your account.</p> : <div className="privacy-request-list">{consentEvents.map(event => <div className="settings-link-row" key={event.id}><span><strong>{event.consent_type === 'analytics' ? 'Optional analytics' : 'Product marketing'} · {event.granted ? 'Granted' : 'Withdrawn'}</strong><small>{new Date(event.recorded_at).toLocaleString()} · Notice {event.notice_version}</small></span><b>{event.granted ? 'Opted in' : 'Opted out'}</b></div>)}</div>}
       </section>
 
       <section className="settings-category">
