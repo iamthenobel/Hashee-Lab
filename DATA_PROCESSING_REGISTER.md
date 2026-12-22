@@ -25,7 +25,7 @@ This is a working Article 7 / accountability register based on inspected source 
 - **Cloudflare:** Worker static hosting, edge proxy, rate limiting, security headers and request processing; global edge processing may involve international access/transfer. Confirm account settings and contractual terms.
 - **Render:** Express backend hosting and deployment; confirm region, log/backup retention and subprocessors.
 - **AI providers:** repository configuration permits a managed Manus runtime and optional OpenAI, Gemini, Groq and OpenRouter fallbacks. The provider actually selected per request depends on deployment configuration; obtain provider-specific DPA, retention, training, subprocessors and transfer details. Do not state that all providers receive data.
-- **Google:** OAuth identity provider where a user chooses Google sign-in.
+- **Google:** OAuth identity provider where a user chooses Google sign-in; Google Fonts is also requested by browsers for the site's Inter and IBM Plex Mono fonts and may process IP/browser request metadata.
 - **PubChem/NCBI:** compound lookup service. Compound queries are sent to PubChem; avoid describing query terms as personal data without context.
 
 ## Data subject groups and vulnerability
