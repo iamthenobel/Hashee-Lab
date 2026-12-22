@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 
 export function AuthRecoveryPage({ mode }: { mode: 'request' | 'reset' }) {
   const { requestPasswordReset, resetPassword, signOut } = useAuth();
   const location = useLocation();
-  const navigate = useNavigate();
   const token = new URLSearchParams(location.search).get('token') || '';
   const invalidToken = new URLSearchParams(location.search).get('error') === 'INVALID_TOKEN';
   const [email, setEmail] = useState('');
