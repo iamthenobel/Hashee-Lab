@@ -104,3 +104,8 @@ GAID Article 28 identifies circumstances requiring DPIAs, including educational 
 - NDPA sections 41–43 require a lawful basis/safeguards for international transfers and documentation of the transfer basis. Provider region names alone do not establish adequacy.
 - GAID Article 28 lists DPIA triggers including educational services involving student/pupil records and cross-border transfers. Whether the platform's current dataset meets those criteria is a fact-specific DPO/legal assessment.
 - The Cybercrimes Act, Copyright Act and FCCPA are relevant to security, content/IP and consumer-facing terms respectively; applicability to individual clauses and enforcement procedures requires Nigerian counsel review.
+
+
+## Additional infrastructure finding
+
+The Render backend has an optional edge-proxy shared-secret middleware. Production environment inventory showed REQUIRE_EDGE_PROXY_AUTH and EDGE_PROXY_SHARED_SECRET were initially absent. A temporary configuration update was staged and then reverted to REQUIRE_EDGE_PROXY_AUTH=false because a matching Worker secret could not be safely provisioned through the connected Cloudflare management path. Therefore, direct requests to the Render origin may bypass Cloudflare Worker rate limits. This is a high-priority infrastructure remediation; do not enable the backend guard until the same secret is configured in both services and a coordinated deploy is performed.
