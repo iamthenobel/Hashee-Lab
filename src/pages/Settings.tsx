@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Moon, Sun, UserRound, ShieldCheck, SlidersHorizontal, FileText, Scale } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 import { PageHeader } from '../components/layout/AppShell';
-import { getUserSettings, saveUserSettings, type UserSettings } from '../lib/neon-data';
+import { getUserSettings, saveUserSettings, recordPrivacyConsent, type UserSettings } from '../lib/neon-data';
 import { hasAnalyticsConsent, setAnalyticsConsent } from '../lib/analytics';
 
 const readPref = (key: string, fallback: boolean) => { try { const value = localStorage.getItem(key); return value === null ? fallback : value === 'true'; } catch { return fallback; } };
@@ -35,7 +35,7 @@ export function Settings() {
     })();
     return () => { active = false; };
   }, [user, getAccessToken]);
-  const change = async (patch: Partial<UserSettings>) => {
+  const updateAnalyticsConsent = async (granted: boolean) => {\n    setAnalyticsConsent(granted);\n    setAnalyticsConsentState(granted);\n    setError('');\n    if (user) {\n      try { const token = await getAccessToken(); await recordPrivacyConsent(token, user.id, 'analytics', granted); }\n      catch (e) { setError(e instanceof Error ? e.message : 'The consent choice could not be recorded.'); }\n    }\n  };\n  const change = async (patch: Partial<UserSettings>) => {
     const next = { ...settings, ...patch };
     setSettings(next); setError(''); applyLocalSettings(next);
     if (!user) { setSyncStatus('Saved on this device.'); return; }
@@ -64,14 +64,14 @@ export function Settings() {
       </section>
       <section className="settings-category">
         <div className="settings-category-heading"><span><ShieldCheck size={16}/></span><div><h2>Product analytics</h2><p>Optional, privacy-conscious usage measurement.</p></div></div>
-        <div className="settings-option-row"><div><strong>Share anonymous usage events</strong><small>When enabled, Hashee Lab records page and tool usage counts using a pseudonymous identifier. Scientific inputs, documents, prompts, account details and credentials are not collected.</small></div><button className={'toggle ' + (analyticsConsent ? 'on' : '')} onClick={() => { const next = !analyticsConsent; setAnalyticsConsent(next); setAnalyticsConsentState(next); }} aria-label="Toggle anonymous product analytics" aria-pressed={analyticsConsent}/></div>
+        <div className="settings-option-row"><div><strong>Share anonymous usage events</strong><small>When enabled, Hashee Lab records page and tool usage counts using a pseudonymous identifier. Scientific inputs, documents, prompts, account details and credentials are not collected.</small></div><button className={'toggle ' + (analyticsConsent ? 'on' : '')} onClick={() => { const next = !analyticsConsent; void updateAnalyticsConsent(next); }} aria-label="Toggle anonymous product analytics" aria-pressed={analyticsConsent}/></div>
         <p className="settings-note">Analytics is off until you enable it. You can withdraw consent here at any time. Previously aggregated totals cannot be linked back to you.</p>
       </section>
       <section className="settings-category">
         <div className="settings-category-heading"><span><ShieldCheck size={16}/></span><div><h2>Privacy and legal</h2><p>Review how account data is used and managed.</p></div></div>
         <Link className="settings-link-row" to="/privacy"><span><strong>Privacy policy</strong><small>Information collected, processing, storage and your choices.</small></span><b><FileText size={14}/> Read policy →</b></Link>
         <Link className="settings-link-row" to="/terms"><span><strong>Terms and conditions</strong><small>Rules and conditions for using Hashee Lab.</small></span><b><Scale size={14}/> Read terms →</b></Link>
-        <Link className="settings-link-row" to="/profile"><span><strong>Communication consent</strong><small>Review your optional product updates preference.</small></span><b>Manage →</b></Link>
+        <Link className="settings-link-row" to="/profile"><span><strong>Communication consent</strong><small>Review your optional product updates preference.</small></span><b>Manage →</b></Link>\n        <Link className="settings-link-row" to="/cookies"><span><strong>Cookie and storage policy</strong><small>Review necessary storage and optional analytics choices.</small></span><b>Read policy →</b></Link>\n        <Link className="settings-link-row" to="/privacy-requests"><span><strong>Data protection requests</strong><small>Download your data or request correction, restriction or deletion.</small></span><b>Manage requests →</b></Link>
       </section>
       <div className="settings-sync-line"><span className={user ? 'sync-indicator is-account' : 'sync-indicator'}/><span>{loading ? 'Loading…' : syncStatus}</span></div>
       {error && <p className="account-feedback is-error" role="alert">{error}</p>}
