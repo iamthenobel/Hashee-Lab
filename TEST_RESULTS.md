@@ -22,16 +22,16 @@
 | Registration / login / OTP delivery | Not yet end-to-end tested | Production configuration changed; test email delivery should be verified using disposable account on staging |
 | Password reset / session revocation | Not yet end-to-end tested | UI and Managed Auth settings implemented; requires OTP email delivery and multi-session test |
 | Privacy export / request flow | Not yet browser-tested | Frontend code and staging schema exist; requires authenticated browser session |
-| Cookie consent | Not yet browser-tested | Code implements accept/reject/manage; verify no analytics event reaches the API before opt-in |
+| Cookie consent | Unit-tested consent gating; browser not yet tested | Added tests proving no event is sent before opt-in, a legacy grant cannot bypass the new notice, payloads exclude account/prompt fields, and withdrawal stops future collection |
 | Account deletion | Not implemented end-to-end | Intake queue exists; Managed Auth deletion and downstream erasure remain manual |
-| Cloudflare Worker build | Pending latest CI run | CI workflow includes Wrangler dry-run |
-| TypeScript, unit tests, Vite build, dependency audit | Pending latest CI run | See PR checks |
+| Cloudflare Worker build | Passed at commit 619ca096; rerun pending after final consent changes | CI workflow includes Wrangler dry-run |
+| TypeScript, unit tests, Vite build, dependency audit | Passed at commit 619ca096; rerun pending after final consent changes | See PR checks |
 
 ## Production changes already made
 
 1. Neon Managed Better Auth: email verification required; OTP sent on signup/sign-in; auto sign-in after verification; session revocation on password reset.
 2. Existing user-owned tables: FORCE ROW LEVEL SECURITY enabled for profiles, settings, conversations and messages.
-3. No production migration 0006 has been applied. No user profile, chat, account or password data was deleted or modified.
+3. No production migration 0006 has been applied. Render edge-proxy enforcement remains disabled: REQUIRE_EDGE_PROXY_AUTH=false because the matching Worker secret could not be safely provisioned through the connected Cloudflare API. Direct calls to Render therefore remain possible until the secret is set in both environments and a coordinated deploy is performed. No user profile, chat, account or password data was deleted or modified.
 
 ## Required tests before production application deployment
 
