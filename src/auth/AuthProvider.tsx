@@ -134,6 +134,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return token;
   }, []);
 
+  const requestPasswordReset = useCallback(async (email: string) => {
+    const client = authClient as unknown as {
+      requestPasswordReset: (input: { email: string; redirectTo: string }) => Promise<unknown>;
+    };
+    unwrapAuthResult(await client.requestPasswordReset({
+      email: email.trim(),
+      redirectTo: window.location.origin + '/reset-password'
+    }));
+  }, []);
+
+  const resetPassword = useCallback(async (token: string, newPassword: string) => {
+    const client = authClient as unknown as {
+      resetPassword: (input: { token: string; newPassword: string }) => Promise<unknown>;
+    };
+    unwrapAuthResult(await client.resetPassword({ token, newPassword }));
+  }, []);
+
   const value = useMemo(() => ({
     user, session, loading, signUp, signIn, signInWithGoogle,
     signOut, getAccessToken, refreshSession
