@@ -17,7 +17,8 @@ type AuthContextValue = {
   signOut: () => Promise<void>;
   getAccessToken: () => Promise<string>;
   requestPasswordReset: (email: string) => Promise<void>;
-  resetPassword: (token: string, newPassword: string) => Promise<void>;
+  resetPassword: (email: string, otp: string, newPassword: string) => Promise<void>;
+  verifyEmailOtp: (email: string, otp: string) => Promise<AuthUser | null>;
   sendVerificationEmail: (email: string) => Promise<void>;
   refreshSession: () => Promise<AuthUser | null>;
 };
@@ -142,36 +143,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const requestPasswordReset = useCallback(async (email: string) => {
     const client = authClient as unknown as {
-      requestPasswordReset: (input: { email: string; redirectTo: string }) => Promise<unknown>;
+      emailOtp: { requestPasswordReset: (input: { email: string }) => Promise<unknown> };
     };
-    unwrapAuthResult(await client.requestPasswordReset({
-      email: email.trim(),
-      redirectTo: window.location.origin + '/reset-password'
-    }));
+    unwrapAuthResult(await client.emailOtp.requestPasswordReset({ email: email.trim() }));
   }, []);
 
-  const resetPassword = useCallback(async (token: string, newPassword: string) => {
+  const resetPassword = useCallback(async (email: string, otp: string, newPassword: string) => {
     if (newPassword.length < 12 || newPassword.length > 128) throw new Error('Use a password between 12 and 128 characters.');
     const client = authClient as unknown as {
-      resetPassword: (input: { token: string; newPassword: string }) => Promise<unknown>;
+      emailOtp: { resetPassword: (input: { email: string; otp: string; password: string }) => Promise<unknown> };
     };
-    unwrapAuthResult(await client.resetPassword({ token, newPassword }));
+    unwrapAuthResult(await client.emailOtp.resetPassword({ email: email.trim(), otp: otp.trim(), password: newPassword }));
   }, []);
 
   const sendVerificationEmail = useCallback(async (email: string) => {
     const client = authClient as unknown as {
-      sendVerificationEmail: (input: { email: string; callbackURL: string }) => Promise<unknown>;
+      emailOtp: { sendVerificationOtp: (input: { email: string; type: 'email-verification' }) => Promise<unknown> };
     };
-    unwrapAuthResult(await client.sendVerificationEmail({
-      email: email.trim(),
-      callbackURL: window.location.origin + '/auth/callback'
-    }));
+    unwrapAuthResult(await client.emailOtp.sendVerificationOtp({ email: email.trim(), type: 'email-verification' }));
   }, []);
+
+  const verifyEmailOtp = useCallback(async (email: string, otp: string) => {
+    const client = authClient as unknown as {
+      emailOtp: { verifyEmail: (input: { email: string; otp: string }) => Promise<unknown> };
+    };
+    unwrapAuthResult(await client.emailOtp.verifyEmail({ email: email.trim(), otp: otp.trim() }));
+    return refreshSession();
+  }, [refreshSession]);
 
   const value = useMemo(() => ({
     user, session, loading, signUp, signIn, signInWithGoogle,
-    signOut, getAccessToken, requestPasswordReset, resetPassword, sendVerificationEmail, refreshSession
-  }), [user, session, loading, signUp, signIn, signInWithGoogle, signOut, getAccessToken, requestPasswordReset, resetPassword, sendVerificationEmail, refreshSession]);
+    signOut, getAccessToken, requestPasswordReset, resetPassword, sendVerificationEmail, verifyEmailOtp, refreshSession
+  }), [user, session, loading, signUp, signIn, signInWithGoogle, signOut, getAccessToken, requestPasswordReset, resetPassword, sendVerificationEmail, verifyEmailOtp, refreshSession]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
