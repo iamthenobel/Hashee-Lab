@@ -33,8 +33,8 @@ export function EmailVerificationPage() {
         setNotice('Your email has been verified. Sign in to continue.');
         navigate('/login', { replace: true, state: { verified: true } });
       }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The verification code is invalid or expired.');
+    } catch {
+      setError('The verification code is invalid or expired. Request a new code and retry.');
     } finally { setBusy(false); }
   }
 
