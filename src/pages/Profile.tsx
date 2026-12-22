@@ -44,6 +44,10 @@ export function Profile() {
     try {
       const token = await getAccessToken();
       await saveUserProfile(token, { ...profile, user_id: user.id, full_name: profile.full_name.trim() || user.name });
+      if (profile.marketing_consent !== initialMarketingConsent) {
+        await recordPrivacyConsent(token, user.id, 'marketing', profile.marketing_consent);
+        setInitialMarketingConsent(profile.marketing_consent);
+      }
       setNotice('Profile changes saved.');
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not save your profile.'); }
     finally { setSaving(false); }
