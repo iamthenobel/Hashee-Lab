@@ -16,8 +16,10 @@ const utilityItems = [{ to: '/feedback', label: 'Beta Feedback', icon: MessageCi
 
 export function AppShell() {
   const [collapsed, setCollapsed] = useState(false);
+  const [verificationBusy, setVerificationBusy] = useState(false);
+  const [verificationMessage, setVerificationMessage] = useState('');
   const [betaFeedbackEnabled, setBetaFeedbackEnabled] = useState(false);
-  const { user, signOut } = useAuth();
+  const { user, signOut, sendVerificationEmail } = useAuth();
   const [dark, setDark] = useState(() => { try { return localStorage.getItem('hashee.theme') !== 'light'; } catch { return true; } });
   const location = useLocation();
   const pageLabel = [...navItems, ...utilityItems.filter((item) => item.to !== '/feedback' || betaFeedbackEnabled), { to: '/privacy', label: 'Privacy Policy' }, { to: '/terms', label: 'Terms and Conditions' }].find((item) => item.to === location.pathname)?.label ?? 'Workbench';
@@ -40,6 +42,21 @@ export function AppShell() {
       try { document.documentElement.dataset[key] = localStorage.getItem('hashee.' + key) === 'false' ? 'off' : localStorage.getItem('hashee.' + key) === 'true' ? 'on' : (key === 'provenance' ? 'on' : 'off'); } catch { /* Keep the default. */ }
     }
   }, [dark]);
+  if (user?.emailVerified === false) return <main className="auth-page">
+    <section className="auth-card">
+      <div className="auth-heading"><span>ACCOUNT SECURITY</span><h1>Verify your email address</h1>
+        <p>Hashee Lab requires a verified email for registered-account features. Check your inbox and spam folder for the verification message.</p></div>
+      {verificationMessage && <p className="account-feedback is-success" role="status">{verificationMessage}</p>}
+      <button className="auth-submit" type="button" disabled={verificationBusy} onClick={async () => {
+        setVerificationBusy(true); setVerificationMessage('');
+        try { await sendVerificationEmail(user.email); setVerificationMessage('A verification message has been sent if the address can receive it.'); }
+        catch { setVerificationMessage('The verification message could not be sent. Check the authentication email configuration or contact the platform operator.'); }
+        finally { setVerificationBusy(false); }
+      }}>{verificationBusy ? 'Sending…' : 'Resend verification email'}</button>
+      <button className="auth-text-button" type="button" onClick={() => void signOut()}>Sign out</button>
+      <p className="auth-privacy"><Link to="/privacy">Privacy Policy</Link> · <Link to="/contact-legal">Contact / Legal Notice</Link></p>
+    </section>
+  </main>;
   return <div className={'app-shell ' + (collapsed ? 'is-collapsed' : '')}>
     {collapsed && <button className="mobile-nav-backdrop" onClick={() => setCollapsed(false)} aria-label="Close navigation" tabIndex={-1} />}
     <aside className="sidebar" id="primary-sidebar" aria-label="Main sidebar navigation">
