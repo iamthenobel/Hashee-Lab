@@ -4,7 +4,6 @@ import { hasAnalyticsConsent, setAnalyticsConsent } from '../lib/analytics';
 import { recordPrivacyConsent } from '../lib/neon-data';
 
 const CONSENT_KEY = 'hashee.cookie.notice.2026-12-22';
-const CONSENT_VERSION = '2026-12-22-v1';
 
 export function CookieConsent() {
   const { user, getAccessToken } = useAuth();
