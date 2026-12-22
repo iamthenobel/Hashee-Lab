@@ -34,7 +34,7 @@ CREATE POLICY privacy_requests_insert_own ON public.privacy_requests
     AND status = 'pending'
     AND closed_at IS NULL
   );
-REVOKE ALL ON public.privacy_requests FROM PUBLIC, anon;
+REVOKE ALL ON public.privacy_requests FROM PUBLIC, anonymous;
 GRANT SELECT, INSERT ON public.privacy_requests TO authenticated;
 
 CREATE TABLE IF NOT EXISTS public.privacy_consent_events (
@@ -59,7 +59,7 @@ DROP POLICY IF EXISTS privacy_consent_events_insert_own ON public.privacy_consen
 CREATE POLICY privacy_consent_events_insert_own ON public.privacy_consent_events
   FOR INSERT TO authenticated
   WITH CHECK (auth.uid() = user_id);
-REVOKE ALL ON public.privacy_consent_events FROM PUBLIC, anon;
+REVOKE ALL ON public.privacy_consent_events FROM PUBLIC, anonymous;
 GRANT SELECT, INSERT ON public.privacy_consent_events TO authenticated;
 
 COMMENT ON TABLE public.privacy_requests IS
