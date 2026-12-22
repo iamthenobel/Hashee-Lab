@@ -72,7 +72,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
         {mode === 'signup' && <label>Full name<input value={name} onChange={e=>setName(e.target.value)} autoComplete="name" required maxLength={120} placeholder="Your name"/></label>}
         <label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" required maxLength={254} placeholder="you@example.com"/></label>
         <label>Password<div className="auth-password-field"><input type={showPassword?'text':'password'} value={password} onChange={e=>setPassword(e.target.value)} autoComplete={mode==='signup'?'new-password':'current-password'} minLength={12} maxLength={128} required placeholder="At least 12 characters"/><button type="button" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?'Hide password':'Show password'}>{showPassword?<EyeOff size={16}/>:<Eye size={16}/>}</button></div></label>
-        {mode === 'login' && <p className="auth-privacy"><Link to="/forgot-password">Forgot your password?</Link></p>}
+        {mode === 'login' && <p className="auth-privacy"><Link to="/forgot-password">Forgot your password?</Link> · <Link to={'/verify-email?email=' + encodeURIComponent(email.trim())}>Verify email</Link></p>}
         {mode === 'signup' && <div className="auth-lead-fields">
           <div className="auth-form-row"><label>Age<input type="number" min="13" max="120" value={age} onChange={e=>setAge(e.target.value)} required/></label><label>Country<input value={country} onChange={e=>setCountry(e.target.value)} autoComplete="country-name" placeholder="Optional"/></label></div>
           <label>What will you mainly use Hashee Lab for?<select value={primaryUse} onChange={e=>setPrimaryUse(e.target.value)}><option>Learning and study</option><option>Academic research</option><option>Teaching and education</option><option>Laboratory and professional work</option><option>Programming and data analysis</option><option>Personal curiosity</option><option>Other</option></select></label>
@@ -81,7 +81,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
           <label className="auth-consent"><input type="checkbox" checked={marketingConsent} onChange={e=>setMarketingConsent(e.target.checked)}/> I agree to receive occasional product updates and research-related announcements. (Optional)</label>
         </div>}
         {error && <p className="auth-error" role="alert">{error}</p>}
-        {notice && <p className="account-feedback is-success" role="status">{notice}</p>}
+        {notice && <p className="account-feedback is-success" role="status">{notice} <Link to={'/verify-email?email=' + encodeURIComponent(email.trim())}>Enter verification code</Link></p>}
         <button className="auth-submit" type="submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'} <span>→</span></button>
       </form>
       <p className="auth-switch">{mode === 'signup' ? 'Already have an account?' : 'New to Hashee Lab?'} <Link to={mode === 'signup' ? '/login' : '/signup'}>{mode === 'signup' ? 'Sign in' : 'Create an account'}</Link></p>
