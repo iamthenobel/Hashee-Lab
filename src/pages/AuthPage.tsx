@@ -7,7 +7,7 @@ import { getUserProfile, saveUserProfile } from '../lib/neon-data';
 export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, signUp, signIn, signInWithGoogle, getAccessToken, sendVerificationEmail, signOut } = useAuth();
+  const { user, signUp, signIn, signInWithGoogle, getAccessToken } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
