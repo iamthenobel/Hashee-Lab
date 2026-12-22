@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { PageHeader } from '../components/layout/AppShell';
-import { getUserProfile, saveUserProfile, type UserProfile } from '../lib/neon-data';
+import { getUserProfile, saveUserProfile, recordPrivacyConsent, type UserProfile } from '../lib/neon-data';
 
 const emptyProfile = (userId: string, name: string): UserProfile => ({
   user_id: userId, full_name: name, age: null, primary_use: 'Learning and study',
@@ -11,7 +11,7 @@ const emptyProfile = (userId: string, name: string): UserProfile => ({
 
 export function Profile() {
   const { user, getAccessToken } = useAuth();
-  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);\n  const [initialMarketingConsent, setInitialMarketingConsent] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -24,7 +24,7 @@ export function Profile() {
       try {
         const token = await getAccessToken();
         const saved = await getUserProfile(token);
-        if (active) setProfile(saved ?? emptyProfile(user.id, user.name));
+        if (active) { setProfile(saved ?? emptyProfile(user.id, user.name)); setInitialMarketingConsent(saved?.marketing_consent ?? false); }
       } catch (e) {
         if (active) setError(e instanceof Error ? e.message : 'Could not load your profile.');
       } finally { if (active) setLoading(false); }
