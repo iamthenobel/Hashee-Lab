@@ -65,6 +65,16 @@ export function AppShell() {
         </div>
       </header>
       <div className="page-content"><Outlet /></div>
+      <footer className="legal-footer" aria-label="Legal and privacy links">
+        <Link to="/privacy">Privacy Policy</Link>
+        <Link to="/terms">Terms of Service</Link>
+        <Link to="/cookies">Cookie Policy</Link>
+        <Link to="/scientific-disclaimer">Scientific Disclaimer</Link>
+        <Link to="/copyright">Copyright Policy</Link>
+        <Link to="/privacy-requests">Data Protection / Privacy Requests</Link>
+        <Link to="/contact-legal">Contact / Legal Notice</Link>
+      </footer>
+      <style>{`.legal-footer{display:flex;flex-wrap:wrap;gap:10px 18px;padding:20px 28px 28px;border-top:1px solid var(--border);margin-top:28px}.legal-footer a{font-size:11px;color:var(--muted);text-decoration:none}.legal-footer a:hover{color:var(--text);text-decoration:underline}@media(max-width:720px){.legal-footer{padding:18px 16px;gap:12px}}`}</style>
     </main>
   </div>;
 }
