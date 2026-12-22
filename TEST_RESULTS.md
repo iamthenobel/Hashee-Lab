@@ -18,7 +18,7 @@
 | Staging two-account isolation | Passed for read paths | Created two synthetic staging users and rows; authenticated A saw only A's profile, settings, conversations, messages and privacy requests; authenticated B saw only B's corresponding rows |
 | Staging privacy request / consent insert | Passed for own rows | Authenticated test account inserted its own request and analytics consent event under RLS |
 | Staging admin RPC permissions | Verified | SECURITY DEFINER; authenticated EXECUTE allowed; anonymous EXECUTE denied |
-| Real JWT/browser RLS isolation | Not yet tested | SQL session-claim tests passed with two synthetic staging users; actual Neon-issued JWTs and browser Data API calls still need testing |
+| Real JWT/browser RLS isolation | Not yet tested | SQL session-claim tests passed with two synthetic staging users; actual Neon-issued JWTs and browser Data API calls still need testing. Synthetic staging users and test rows were deleted after the test. |
 | Registration / login / OTP delivery | Not yet end-to-end tested | Production configuration changed; test email delivery should be verified using disposable account on staging |
 | Password reset / session revocation | Not yet end-to-end tested | UI and Managed Auth settings implemented; requires OTP email delivery and multi-session test |
 | Privacy export / request flow | Not yet browser-tested | Frontend code and staging schema exist; requires authenticated browser session |
