@@ -11,7 +11,8 @@ const emptyProfile = (userId: string, name: string): UserProfile => ({
 
 export function Profile() {
   const { user, getAccessToken } = useAuth();
-  const [profile, setProfile] = useState<UserProfile | null>(null);\n  const [initialMarketingConsent, setInitialMarketingConsent] = useState(false);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [initialMarketingConsent, setInitialMarketingConsent] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
