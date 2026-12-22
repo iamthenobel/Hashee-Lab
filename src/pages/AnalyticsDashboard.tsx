@@ -219,7 +219,7 @@ export function AnalyticsDashboard() {
         {directory && <p className="input-hint">Updated {new Date(directory.generatedAt).toLocaleString()} · {directory.leads.length} registered accounts.</p>}
       </section>
       <section className="card card-pad analytics-route-table">
-        <div className="card-title-row"><div><h2 className="card-title">Data protection requests</h2><p className="input-hint">Review and record the outcome of authenticated data-subject requests.</p></div><button className="btn btn-secondary" onClick={() => void loadPrivacyRequests()} disabled={busy}>Refresh requests</button></div>
+        <div className="card-title-row"><div><h2 className="card-title">Data protection requests</h2><p className="input-hint">Review authenticated data-subject requests. Status changes are administrative records only; they do not execute account deletion or processor erasure.</p></div><button className="btn btn-secondary" onClick={() => void loadPrivacyRequests()} disabled={busy}>Refresh requests</button></div>
         {privacyError && <p className="account-feedback is-error" role="alert">{privacyError}</p>}
         {!privacyRequests.length && !privacyError && <p className="empty-state">No privacy requests are currently recorded.</p>}
         <div className="privacy-request-admin-list">
