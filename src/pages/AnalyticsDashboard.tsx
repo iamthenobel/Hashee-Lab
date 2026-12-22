@@ -56,7 +56,7 @@ export function AnalyticsDashboard() {
     if (!user) return;
     try {
       const token = await getAccessToken();
-      const response = await fetch(publicConfig.neonDataApiUrl.replace(/\\/$/, '') + '/rpc/admin_privacy_request_directory', {
+      const response = await fetch(publicConfig.neonDataApiUrl.replace(/\/$/, '') + '/rpc/admin_privacy_request_directory', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' },
         body: '{}',
@@ -76,7 +76,7 @@ export function AnalyticsDashboard() {
     setPrivacyError('');
     try {
       const token = await getAccessToken();
-      const response = await fetch(publicConfig.neonDataApiUrl.replace(/\\/$/, '') + '/rpc/admin_update_privacy_request', {
+      const response = await fetch(publicConfig.neonDataApiUrl.replace(/\/$/, '') + '/rpc/admin_update_privacy_request', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ p_request_id: requestId, p_status: status }),
