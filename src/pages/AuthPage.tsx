@@ -53,13 +53,13 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
         }
       }
       await finishLogin();
-    } catch (e) { setError(e instanceof Error ? e.message : 'Unable to complete authentication.'); }
+    } catch (e) { setError(mode === 'login' ? 'Unable to sign in. Check your credentials or verify your email address.' : (e instanceof Error ? e.message : 'Unable to complete registration.')); }
     finally { setBusy(false); }
   };
   const google = async () => {
     setBusy(true); setError('');
     try { await signInWithGoogle(window.location.origin + '/auth/callback'); }
-    catch (e) { setError(e instanceof Error ? e.message : 'Google sign-in failed.'); setBusy(false); }
+    catch { setError('Google sign-in could not be completed. Please retry.'); setBusy(false); }
   };
   return <main className="auth-page">
     <div className="auth-card">
@@ -71,7 +71,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
       <form className="auth-form" onSubmit={submit}>
         {mode === 'signup' && <label>Full name<input value={name} onChange={e=>setName(e.target.value)} autoComplete="name" required maxLength={120} placeholder="Your name"/></label>}
         <label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" required maxLength={254} placeholder="you@example.com"/></label>
-        <label>Password<div className="auth-password-field"><input type={showPassword?'text':'password'} value={password} onChange={e=>setPassword(e.target.value)} autoComplete={mode==='signup'?'new-password':'current-password'} minLength={12} maxLength={128} required placeholder="At least 12 characters"/><button type="button" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?'Hide password':'Show password'}>{showPassword?<EyeOff size={16}/>:<Eye size={16}/>}</button></div></label>
+        <label>Password<div className="auth-password-field"><input type={showPassword?'text':'password'} value={password} onChange={e=>setPassword(e.target.value)} autoComplete={mode==='signup'?'new-password':'current-password'} minLength={mode === 'signup' ? 12 : undefined} maxLength={128} required placeholder={mode === 'signup' ? 'At least 12 characters' : 'Your password'}/><button type="button" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?'Hide password':'Show password'}>{showPassword?<EyeOff size={16}/>:<Eye size={16}/>}</button></div></label>
         {mode === 'login' && <p className="auth-privacy"><Link to="/forgot-password">Forgot your password?</Link> · <Link to={'/verify-email?email=' + encodeURIComponent(email.trim())}>Verify email</Link></p>}
         {mode === 'signup' && <div className="auth-lead-fields">
           <div className="auth-form-row"><label>Age<input type="number" min="13" max="120" value={age} onChange={e=>setAge(e.target.value)} required/></label><label>Country<input value={country} onChange={e=>setCountry(e.target.value)} autoComplete="country-name" placeholder="Optional"/></label></div>
