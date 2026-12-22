@@ -44,3 +44,14 @@ The audience includes university students and science enthusiasts. The signup fo
 8. Whether the production beta feedback feature is enabled.
 9. Whether analytics has been enabled by any users and whether historic identifiers/events remain in process memory.
 10. Whether any formal records must be retained for legal, tax, security or dispute purposes.
+
+
+## Additional privacy operations introduced by this implementation
+
+| Activity | Data categories | Purpose | Access / retention |
+|---|---|---|---|
+| Privacy request intake | Authenticated user ID, request type, user-entered details, status and timestamps | Record and handle access, correction, erasure, restriction, objection, portability and consent-withdrawal requests | RLS restricts read/insert to the owning authenticated account; admin-only verified-email RPC provides review. Retention requires controller approval. |
+| Consent evidence | User ID, analytics/marketing choice, granted/withdrawn boolean, notice version and timestamp | Evidence of consent changes for authenticated users | Append-only for the user; no public/anonymous read. Proposed schedule in DATA_RETENTION_SCHEDULE.md. |
+| Account data export | Account ID/email/name, profile, settings, conversations and messages | Deliver a user-requested machine-readable copy | Generated in the browser from RLS-protected Data API records; file is downloaded locally and not uploaded by this feature. |
+
+The privacy request queue records intake and status only. It does not automatically delete Managed Better Auth accounts, processor records or backups. Do not represent the queue as a complete erasure operation.
