@@ -93,3 +93,16 @@ export async function exportAccountData(token: string, account: { id: string; na
     excluded: ['Passwords and password hashes', 'Session tokens and authentication secrets', 'Server security logs and provider-internal records']
   };
 }
+
+export type PrivacyConsentEvent = {
+  id: string;
+  consent_type: 'analytics' | 'marketing';
+  granted: boolean;
+  notice_version: string;
+  recorded_at: string;
+};
+
+export async function listPrivacyConsentEvents(token: string): Promise<PrivacyConsentEvent[]> {
+  return dataRequest<PrivacyConsentEvent[]>('privacy_consent_events', token,
+    '?select=id,consent_type,granted,notice_version,recorded_at&order=recorded_at.desc&limit=100');
+}
