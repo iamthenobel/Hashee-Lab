@@ -14,6 +14,7 @@
 | OpenRouter (optional fallback) | AI routing/provider aggregator | Prompt/context and included files/images when selected; potentially downstream model provider | Confirm whether enabled, data-use controls, downstream routing, retention, region, subprocessors |
 | Google OAuth | Authentication identity provider | Email, profile name, profile image and OAuth identifiers | OAuth configuration, privacy terms, transfer and data minimisation review |
 | PubChem / NCBI | External scientific data service | Compound lookup terms and request metadata | Terms/API usage, logging, region and retention; do not send account identifiers |
+| Google Fonts | External font delivery service referenced by index.html | Visitor IP address, browser/network metadata and font request metadata | Consider self-hosting to reduce third-party network disclosure; confirm applicable Google terms and transfer disclosures |
 
 ## Mandatory processor checklist
 
