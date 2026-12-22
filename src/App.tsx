@@ -14,6 +14,7 @@ const BetaFeedbackPage = lazy(() => import('./pages/BetaFeedbackPage').then((mod
 
 const AuthPage = lazy(() => import('./pages/AuthPage').then((module) => ({ default: module.AuthPage })));
 const AuthRecoveryPage = lazy(() => import('./pages/AuthRecoveryPage').then((module) => ({ default: module.AuthRecoveryPage })));
+const EmailVerificationPage = lazy(() => import('./pages/EmailVerificationPage').then((module) => ({ default: module.EmailVerificationPage })));
 const OnboardingPage = lazy(() => import('./pages/OnboardingPage').then((module) => ({ default: module.OnboardingPage })));
 const AuthCallbackPage = lazy(() => import('./pages/AuthCallbackPage').then((module) => ({ default: module.AuthCallbackPage })));
 const Dashboard = lazy(() => import('./pages/Dashboard').then((module) => ({ default: module.Dashboard })));
@@ -54,6 +55,7 @@ export function App() {
               <Route path="/signup" element={<AuthPage mode="signup" />} />
               <Route path="/forgot-password" element={<AuthRecoveryPage mode="request" />} />
               <Route path="/reset-password" element={<AuthRecoveryPage mode="reset" />} />
+              <Route path="/verify-email" element={<EmailVerificationPage />} />
               <Route path="/onboarding" element={<OnboardingPage />} />
               <Route path="/auth/callback" element={<AuthCallbackPage />} />
               <Route element={<AppShell />}>
