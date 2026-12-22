@@ -5,6 +5,7 @@ import { AuthProvider } from './auth/AuthProvider';
 import { SeoManager } from './components/SeoManager';
 import { AppShell } from './components/layout/AppShell';
 import { AnalyticsTracker } from './components/AnalyticsTracker';
+import { CookieConsent } from './components/CookieConsent';
 import { PageLoadingSkeleton } from './components/shared/Loading';
 const LearningCenter = lazy(() => import('./pages/LearningCenter').then((module) => ({ default: module.LearningCenter })));
 const LearningArticle = lazy(() => import('./pages/LearningCenter').then((module) => ({ default: module.LearningArticle })));
@@ -25,6 +26,11 @@ const Settings = lazy(() => import('./pages/Settings').then((module) => ({ defau
 const Profile = lazy(() => import('./pages/Profile').then((module) => ({ default: module.Profile })));
 const PrivacyPolicy = lazy(() => import('./pages/LegalPages').then((module) => ({ default: module.PrivacyPolicy })));
 const TermsAndConditions = lazy(() => import('./pages/LegalPages').then((module) => ({ default: module.TermsAndConditions })));
+const ScientificDisclaimer = lazy(() => import('./pages/LegalPages').then((module) => ({ default: module.ScientificDisclaimer })));
+const CookiePolicy = lazy(() => import('./pages/LegalPages').then((module) => ({ default: module.CookiePolicy })));
+const CopyrightPolicy = lazy(() => import('./pages/LegalPages').then((module) => ({ default: module.CopyrightPolicy })));
+const ContactLegalNotice = lazy(() => import('./pages/LegalPages').then((module) => ({ default: module.ContactLegalNotice })));
+const PrivacyRequestsPage = lazy(() => import('./pages/PrivacyRequestsPage').then((module) => ({ default: module.PrivacyRequestsPage })));
 const AnalyticalCalculator = lazy(() => import('./pages/AnalyticalCalculator').then((module) => ({ default: module.AnalyticalCalculator })));
 const SymmetryCalculator = lazy(() => import('./pages/SymmetryCalculator').then((module) => ({ default: module.SymmetryCalculator })));
 const SpectroscopyStudio = lazy(() => import('./pages/SpectroscopyStudio').then((module) => ({ default: module.SpectroscopyStudio })));
@@ -38,6 +44,7 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <BrowserRouter>
+          <CookieConsent />
           <SeoManager />
           <AnalyticsTracker />
           <Suspense fallback={<PageLoadingSkeleton />}>
@@ -67,6 +74,11 @@ export function App() {
                 <Route path="/learn/:slug" element={<LearningArticle />} />
                 <Route path="/privacy" element={<PrivacyPolicy />} />
                 <Route path="/terms" element={<TermsAndConditions />} />
+                <Route path="/scientific-disclaimer" element={<ScientificDisclaimer />} />
+                <Route path="/cookies" element={<CookiePolicy />} />
+                <Route path="/copyright" element={<CopyrightPolicy />} />
+                <Route path="/contact-legal" element={<ContactLegalNotice />} />
+                <Route path="/privacy-requests" element={<PrivacyRequestsPage />} />
               </Route>
             </Routes>
           </Suspense>
