@@ -3,7 +3,6 @@ import express from 'express';
 const router = express.Router();
 const dataApi = (process.env.VITE_NEON_DATA_API_URL || '').replace(/\/$/, '');
 const serviceToken = process.env.CHEMISTRY_DATA_API_TOKEN || '';
-const adminToken = process.env.CHEMISTRY_ADMIN_TOKEN || '';
 
 type Row = Record<string, any>;
 async function db<T = Row[]>(table: string, query = '', init: RequestInit = {}, token = serviceToken): Promise<T> {
@@ -250,17 +249,20 @@ router.get('/compounds/:cid', async (req, res) => {
   } catch { res.status(503).json({message:'PubChem lookup is temporarily unavailable.'}); }
 });
 
+async function isAdminRequest(req: express.Request) {
+  const token = userToken(req);
+  if (!token) return false;
+  try { const result = await db('rpc/is_chemistry_learning_admin', '', { method: 'POST', body: '{}' }, token); return result === true; }
+  catch { return false; }
+}
 router.post('/admin/import', async (req, res) => {
-  const supplied = (req.header('authorization') || '').replace(/^Bearer\s+/i,'');
-  if (!adminToken || supplied.length !== adminToken.length || !Buffer.from(supplied).equals(Buffer.from(adminToken))) return res.status(401).json({ message: 'Administrator access required.' });
+  if (!await isAdminRequest(req)) return res.status(403).json({ message: 'Verified administrator access required.' });
   try { res.status(202).json(await runChemistryImport()); }
   catch (error) { res.status(503).json({ message: error instanceof Error ? error.message : 'Import could not be started.' }); }
 });
 router.get('/admin/imports', async (req, res) => {
-  const supplied = (req.header('authorization') || '').replace(/^Bearer\s+/i,'');
-  if (!adminToken || supplied.length !== adminToken.length || !Buffer.from(supplied).equals(Buffer.from(adminToken))) return res.status(401).json({ message: 'Administrator access required.' });
+  if (!await isAdminRequest(req)) return res.status(403).json({ message: 'Verified administrator access required.' });
   try { res.json(await db('chemistry_import_jobs','?select=*&order=created_at.desc&limit=50')); }
   catch { res.status(503).json({ message: 'Import history is unavailable.' }); }
 });
-
 export const chemistryLearningRouter = router;
