@@ -25,6 +25,8 @@ function markdownFromHtml(html: string) {
   return html
     .replace(/<(script|style|nav|header|footer|aside|form)[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<(h[1-6])[^>]*>([\s\S]*?)<\/\1>/gi, (_, tag, text) => '\n\n' + '#'.repeat(Number(tag[1])) + ' ' + text.replace(/<[^>]+>/g, ' ').trim() + '\n\n')
+    .replace(/<sub[^>]*>([\\s\\S]*?)<\\/sub>/gi, (_m, value) => value.replace(/0/g,'₀').replace(/1/g,'₁').replace(/2/g,'₂').replace(/3/g,'₃').replace(/4/g,'₄').replace(/5/g,'₅').replace(/6/g,'₆').replace(/7/g,'₇').replace(/8/g,'₈').replace(/9/g,'₉'))
+    .replace(/<sup[^>]*>([\\s\\S]*?)<\\/sup>/gi, (_m, value) => value.replace(/0/g,'⁰').replace(/1/g,'¹').replace(/2/g,'²').replace(/3/g,'³').replace(/4/g,'⁴').replace(/5/g,'⁵').replace(/6/g,'⁶').replace(/7/g,'⁷').replace(/8/g,'⁸').replace(/9/g,'⁹').replace(/\\+/g,'⁺').replace(/-/g,'⁻'))
     .replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, '\n- $1\n')
     .replace(/<p[^>]*>([\s\S]*?)<\/p>/gi, '\n\n$1\n\n')
     .replace(/<br\s*\/?\s*>/gi, '\n')
