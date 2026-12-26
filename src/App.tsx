@@ -5,6 +5,7 @@ import { AuthProvider } from './auth/AuthProvider';
 import { SeoManager } from './components/SeoManager';
 import { AppShell } from './components/layout/AppShell';
 import { AnalyticsTracker } from './components/AnalyticsTracker';
+import { CookieConsent } from './components/CookieConsent';
 import { PageLoadingSkeleton } from './components/shared/Loading';
 const LearningCenter = lazy(() => import('./pages/LearningCenter').then((module) => ({ default: module.LearningCenter })));
 const LearningArticle = lazy(() => import('./pages/LearningCenter').then((module) => ({ default: module.LearningArticle })));
@@ -12,6 +13,8 @@ const AnalyticsDashboard = lazy(() => import('./pages/AnalyticsDashboard').then(
 const BetaFeedbackPage = lazy(() => import('./pages/BetaFeedbackPage').then((module) => ({ default: module.BetaFeedbackPage })));
 
 const AuthPage = lazy(() => import('./pages/AuthPage').then((module) => ({ default: module.AuthPage })));
+const AuthRecoveryPage = lazy(() => import('./pages/AuthRecoveryPage').then((module) => ({ default: module.AuthRecoveryPage })));
+const EmailVerificationPage = lazy(() => import('./pages/EmailVerificationPage').then((module) => ({ default: module.EmailVerificationPage })));
 const OnboardingPage = lazy(() => import('./pages/OnboardingPage').then((module) => ({ default: module.OnboardingPage })));
 const AuthCallbackPage = lazy(() => import('./pages/AuthCallbackPage').then((module) => ({ default: module.AuthCallbackPage })));
 const Dashboard = lazy(() => import('./pages/Dashboard').then((module) => ({ default: module.Dashboard })));
@@ -25,6 +28,11 @@ const Settings = lazy(() => import('./pages/Settings').then((module) => ({ defau
 const Profile = lazy(() => import('./pages/Profile').then((module) => ({ default: module.Profile })));
 const PrivacyPolicy = lazy(() => import('./pages/LegalPages').then((module) => ({ default: module.PrivacyPolicy })));
 const TermsAndConditions = lazy(() => import('./pages/LegalPages').then((module) => ({ default: module.TermsAndConditions })));
+const ScientificDisclaimer = lazy(() => import('./pages/LegalPages').then((module) => ({ default: module.ScientificDisclaimer })));
+const CookiePolicy = lazy(() => import('./pages/LegalPages').then((module) => ({ default: module.CookiePolicy })));
+const CopyrightPolicy = lazy(() => import('./pages/LegalPages').then((module) => ({ default: module.CopyrightPolicy })));
+const ContactLegalNotice = lazy(() => import('./pages/LegalPages').then((module) => ({ default: module.ContactLegalNotice })));
+const PrivacyRequestsPage = lazy(() => import('./pages/PrivacyRequestsPage').then((module) => ({ default: module.PrivacyRequestsPage })));
 const AnalyticalCalculator = lazy(() => import('./pages/AnalyticalCalculator').then((module) => ({ default: module.AnalyticalCalculator })));
 const SymmetryCalculator = lazy(() => import('./pages/SymmetryCalculator').then((module) => ({ default: module.SymmetryCalculator })));
 const SpectroscopyStudio = lazy(() => import('./pages/SpectroscopyStudio').then((module) => ({ default: module.SpectroscopyStudio })));
@@ -38,12 +46,16 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <BrowserRouter>
+          <CookieConsent />
           <SeoManager />
           <AnalyticsTracker />
           <Suspense fallback={<PageLoadingSkeleton />}>
             <Routes>
               <Route path="/login" element={<AuthPage mode="login" />} />
               <Route path="/signup" element={<AuthPage mode="signup" />} />
+              <Route path="/forgot-password" element={<AuthRecoveryPage mode="request" />} />
+              <Route path="/reset-password" element={<AuthRecoveryPage mode="reset" />} />
+              <Route path="/verify-email" element={<EmailVerificationPage />} />
               <Route path="/onboarding" element={<OnboardingPage />} />
               <Route path="/auth/callback" element={<AuthCallbackPage />} />
               <Route element={<AppShell />}>
@@ -67,6 +79,11 @@ export function App() {
                 <Route path="/learn/:slug" element={<LearningArticle />} />
                 <Route path="/privacy" element={<PrivacyPolicy />} />
                 <Route path="/terms" element={<TermsAndConditions />} />
+                <Route path="/scientific-disclaimer" element={<ScientificDisclaimer />} />
+                <Route path="/cookies" element={<CookiePolicy />} />
+                <Route path="/copyright" element={<CopyrightPolicy />} />
+                <Route path="/contact-legal" element={<ContactLegalNotice />} />
+                <Route path="/privacy-requests" element={<PrivacyRequestsPage />} />
               </Route>
             </Routes>
           </Suspense>

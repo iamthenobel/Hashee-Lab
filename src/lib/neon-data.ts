@@ -5,13 +5,11 @@ async function dataRequest<T>(table: string, token: string, query: string, init:
   const method = (init.method || 'GET').toUpperCase();
   const headers = new Headers(init.headers); headers.set('content-type', 'application/json'); headers.set('authorization', 'Bearer ' + token);
   const requestUrl = dataApiUrl + '/' + table + query;
-  const response = await fetch(requestUrl, { ...init, headers });
+  const response = await fetch(requestUrl, { ...init, headers, cache: init.cache ?? 'no-store' });
   if (!response.ok) {
-    const bodyText = await response.text().catch(() => '');
-    let detail = '';
-    if (bodyText) { try { const body = JSON.parse(bodyText) as Record<string, unknown>; detail = [body.message,body.details,body.hint,body.code].filter((v): v is string|number => typeof v === 'string' || typeof v === 'number').join(' · '); } catch { detail = bodyText.replace(/\s+/g, ' ').slice(0,240); } }
-    let endpoint = '/' + table; try { endpoint = new URL(requestUrl).origin + '/' + table; } catch { /* Keep path. */ }
-    throw new Error('Neon Data API request failed: ' + method + ' ' + endpoint + ' · HTTP ' + response.status + (detail ? ' · ' + detail : ' · No error details returned.'));
+    let endpoint = '/' + table;
+    try { endpoint = new URL(requestUrl).pathname; } catch { /* Keep the table path. */ }
+    throw new Error('Neon Data API request failed: ' + method + ' ' + endpoint + ' · HTTP ' + response.status);
   }
   const text = await response.text(); return text ? JSON.parse(text) as T : undefined as T;
 }
@@ -32,4 +30,83 @@ export async function appendSavedMessages(token: string, conversationId: string,
   if(!messages.length) return;
   await dataRequest('chat_messages',token,'',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(messages.map(message=>({conversation_id:conversationId,user_id:userId,role:message.role,content:message.content})))});
   await dataRequest('chat_conversations',token,'?id=eq.'+encodeURIComponent(conversationId),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({updated_at:new Date().toISOString()})});
+}
+
+
+export type PrivacyRequestType = 'access' | 'rectification' | 'erasure' | 'restriction' | 'objection' | 'portability' | 'consent_withdrawal' | 'other';
+export type PrivacyRequest = {
+  id: string;
+  request_type: PrivacyRequestType;
+  details: string;
+  status: 'pending' | 'in_review' | 'completed' | 'partially_completed' | 'rejected';
+  created_at: string;
+  updated_at: string;
+  closed_at: string | null;
+};
+
+export async function listPrivacyRequests(token: string): Promise<PrivacyRequest[]> {
+  return dataRequest<PrivacyRequest[]>('privacy_requests', token,
+    '?select=id,request_type,details,status,created_at,updated_at,closed_at&order=created_at.desc&limit=100');
+}
+
+export async function submitPrivacyRequest(token: string, userId: string, requestType: PrivacyRequestType, details: string): Promise<PrivacyRequest> {
+  const rows = await dataRequest<PrivacyRequest[]>('privacy_requests', token, '',
+    { method: 'POST', headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ user_id: userId, request_type: requestType, details: details.trim().slice(0, 4000) }) });
+  if (!rows[0]) throw new Error('The privacy request was not recorded. Please retry.');
+  return rows[0];
+}
+
+export async function recordPrivacyConsent(token: string, userId: string, consentType: 'analytics' | 'marketing', granted: boolean): Promise<void> {
+  await dataRequest('privacy_consent_events', token, '',
+    { method: 'POST', headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ user_id: userId, consent_type: consentType, granted, notice_version: '2026-12-22-v1' }) });
+}
+
+async function readAllRows<T>(table: string, token: string, select: string, order: string): Promise<T[]> {
+  const pageSize = 1000;
+  const all: T[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const rows = await dataRequest<T[]>(table, token,
+      '?select=' + select + '&order=' + order + '&limit=' + pageSize + '&offset=' + offset);
+    all.push(...rows);
+    if (rows.length < pageSize) return all;
+    if (offset >= 100_000) throw new Error('Export exceeds the safety limit. Contact the privacy team for assisted export.');
+  }
+}
+
+export async function exportAccountData(token: string, account: { id: string; name: string; email: string }) {
+  const [profiles, settings, conversations, messages, privacyRequests, consentEvents] = await Promise.all([
+    dataRequest<UserProfile[]>('user_profiles', token, '?select=*&limit=1'),
+    dataRequest<UserSettings[]>('user_settings', token, '?select=*&limit=1'),
+    readAllRows<SavedConversation>('chat_conversations', token, 'id,title,created_at,updated_at', 'created_at.asc'),
+    readAllRows<SavedMessage & { id: string; conversation_id: string }>('chat_messages', token, 'id,conversation_id,role,content,created_at', 'created_at.asc'),
+    readAllRows<PrivacyRequest>('privacy_requests', token, 'id,request_type,details,status,created_at,updated_at,closed_at', 'created_at.asc'),
+    readAllRows<PrivacyConsentEvent>('privacy_consent_events', token, 'id,consent_type,granted,notice_version,recorded_at', 'recorded_at.asc')
+  ]);
+  return {
+    exportVersion: 1,
+    exportedAt: new Date().toISOString(),
+    account: { id: account.id, name: account.name, email: account.email },
+    profile: profiles[0] ?? null,
+    workspaceSettings: settings[0] ?? null,
+    conversations,
+    messages,
+    privacyRequests,
+    consentHistory: consentEvents,
+    excluded: ['Passwords and password hashes', 'Session tokens and authentication secrets', 'Server security logs and provider-internal records']
+  };
+}
+
+export type PrivacyConsentEvent = {
+  id: string;
+  consent_type: 'analytics' | 'marketing';
+  granted: boolean;
+  notice_version: string;
+  recorded_at: string;
+};
+
+export async function listPrivacyConsentEvents(token: string): Promise<PrivacyConsentEvent[]> {
+  return dataRequest<PrivacyConsentEvent[]>('privacy_consent_events', token,
+    '?select=id,consent_type,granted,notice_version,recorded_at&order=recorded_at.desc&limit=100');
 }

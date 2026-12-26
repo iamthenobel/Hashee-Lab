@@ -23,6 +23,17 @@ type Directory = {
   marketingOptIns: number;
   leads: Lead[];
 };
+type AdminPrivacyRequest = {
+  id: string;
+  userId: string | null;
+  email: string | null;
+  requestType: string;
+  details: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+  closedAt: string | null;
+};
 
 const ADMIN_EMAIL = 'iamtheboss357286@gmail.com';
 
@@ -37,6 +48,48 @@ export function AnalyticsDashboard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const [privacyRequests, setPrivacyRequests] = useState<AdminPrivacyRequest[]>([]);
+  const [privacyError, setPrivacyError] = useState('');
+  const [privacyBusyId, setPrivacyBusyId] = useState('');
+
+  async function loadPrivacyRequests() {
+    if (!user) return;
+    try {
+      const token = await getAccessToken();
+      const response = await fetch(publicConfig.neonDataApiUrl.replace(/\/$/, '') + '/rpc/admin_privacy_request_directory', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: '{}',
+        cache: 'no-store'
+      });
+      if (!response.ok) throw new Error('The privacy request queue could not be loaded. Apply migration 0006 and retry.');
+      const payload = await response.json() as { requests?: AdminPrivacyRequest[] };
+      setPrivacyRequests(payload.requests ?? []);
+      setPrivacyError('');
+    } catch (cause) {
+      setPrivacyError(cause instanceof Error ? cause.message : 'Unable to load privacy requests.');
+    }
+  }
+
+  async function updatePrivacyStatus(requestId: string, status: 'in_review' | 'completed' | 'partially_completed' | 'rejected') {
+    setPrivacyBusyId(requestId);
+    setPrivacyError('');
+    try {
+      const token = await getAccessToken();
+      const response = await fetch(publicConfig.neonDataApiUrl.replace(/\/$/, '') + '/rpc/admin_update_privacy_request', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ p_request_id: requestId, p_status: status }),
+        cache: 'no-store'
+      });
+      if (!response.ok) throw new Error('The privacy request status could not be updated.');
+      await loadPrivacyRequests();
+    } catch (cause) {
+      setPrivacyError(cause instanceof Error ? cause.message : 'Unable to update the privacy request.');
+    } finally {
+      setPrivacyBusyId('');
+    }
+  }
 
   async function loadDirectory() {
     if (!user) return;
@@ -66,6 +119,7 @@ export function AnalyticsDashboard() {
         throw new Error('The lead directory could not be loaded. Check the database migration and try again.');
       }
       setDirectory(await response.json() as Directory);
+      await loadPrivacyRequests();
     } catch (cause) {
       setDirectory(null);
       setError(cause instanceof Error ? cause.message : 'Unable to load the admin dashboard.');
@@ -164,6 +218,24 @@ export function AnalyticsDashboard() {
         {directory && !filteredLeads.length && <p className="empty-state">No registered users match this search.</p>}
         {directory && <p className="input-hint">Updated {new Date(directory.generatedAt).toLocaleString()} · {directory.leads.length} registered accounts.</p>}
       </section>
+      <section className="card card-pad analytics-route-table">
+        <div className="card-title-row"><div><h2 className="card-title">Data protection requests</h2><p className="input-hint">Review authenticated data-subject requests. Status changes are administrative records only; they do not execute account deletion or processor erasure.</p></div><button className="btn btn-secondary" onClick={() => void loadPrivacyRequests()} disabled={busy}>Refresh requests</button></div>
+        {privacyError && <p className="account-feedback is-error" role="alert">{privacyError}</p>}
+        {!privacyRequests.length && !privacyError && <p className="empty-state">No privacy requests are currently recorded.</p>}
+        <div className="privacy-request-admin-list">
+          {privacyRequests.map(request => <article className="privacy-request-admin-item" key={request.id}>
+            <div className="privacy-request-admin-heading"><strong>{request.requestType.replaceAll('_', ' ')}</strong><span>{request.status.replaceAll('_', ' ')}</span></div>
+            <p className="input-hint">{request.email || 'Account identity unavailable'} · {new Date(request.createdAt).toLocaleString()} · {request.id}</p>
+            {request.details && <p className="privacy-request-admin-details">{request.details}</p>}
+            <div className="privacy-request-admin-actions">
+              <button className="btn btn-secondary" disabled={privacyBusyId === request.id || request.status === 'in_review'} onClick={() => void updatePrivacyStatus(request.id, 'in_review')}>Mark in review</button>
+              <button className="btn btn-secondary" disabled={privacyBusyId === request.id || request.status === 'completed'} onClick={() => void updatePrivacyStatus(request.id, 'completed')}>Complete</button>
+              <button className="btn btn-secondary" disabled={privacyBusyId === request.id || request.status === 'partially_completed'} onClick={() => void updatePrivacyStatus(request.id, 'partially_completed')}>Partially complete</button>
+              <button className="btn btn-secondary" disabled={privacyBusyId === request.id || request.status === 'rejected'} onClick={() => void updatePrivacyStatus(request.id, 'rejected')}>Reject</button>
+            </div>
+          </article>)}
+        </div>
+      </section>
     </>}
     {error && <p role="alert" className="account-feedback is-error">{error}</p>}
     <style>{`
@@ -173,6 +245,10 @@ export function AnalyticsDashboard() {
       .analytics-table-wrap{overflow-x:auto}
       .analytics-table-wrap table{min-width:980px}
       .metric-label{display:flex;align-items:center;gap:7px}
+      .privacy-request-admin-item{padding:16px 0;border-top:1px solid var(--border)}
+      .privacy-request-admin-heading{display:flex;justify-content:space-between;gap:12px;text-transform:capitalize}
+      .privacy-request-admin-details{font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+      .privacy-request-admin-actions{display:flex;gap:8px;flex-wrap:wrap}
     `}</style>
   </>;
 }

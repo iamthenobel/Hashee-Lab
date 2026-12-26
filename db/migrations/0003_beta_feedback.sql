@@ -19,9 +19,9 @@ CREATE INDEX IF NOT EXISTS beta_feedback_category_idx ON public.beta_feedback(ca
 ALTER TABLE public.beta_feedback ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.beta_feedback FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS beta_feedback_anon_insert ON public.beta_feedback;
-CREATE POLICY beta_feedback_anon_insert ON public.beta_feedback FOR INSERT TO anon
+CREATE POLICY beta_feedback_anon_insert ON public.beta_feedback FOR INSERT TO anonymous
   WITH CHECK (status = 'new' AND assigned_to IS NULL AND resolution_notes IS NULL AND resolved_at IS NULL);
-REVOKE ALL ON public.beta_feedback FROM PUBLIC, anon, authenticated;
-GRANT USAGE ON SCHEMA public TO anon;
-GRANT INSERT ON public.beta_feedback TO anon;
+REVOKE ALL ON public.beta_feedback FROM PUBLIC, anonymous, authenticated;
+GRANT USAGE ON SCHEMA public TO anonymous;
+GRANT INSERT ON public.beta_feedback TO anonymous;
 -- No anonymous/authenticated SELECT, UPDATE, or DELETE. Maintainers triage in Neon SQL Editor.

@@ -3,6 +3,7 @@ export type AnalyticsEventName =
   | 'user_registered' | 'returning_user' | 'document_export' | 'feature_engagement';
 
 const CONSENT_KEY = 'hashee.analytics.consent';
+const CONSENT_NOTICE_KEY = 'hashee.cookie.notice.2026-12-22';
 const CLIENT_ID_KEY = 'hashee.analytics.id';
 const SESSION_KEY = 'hashee.analytics.session';
 const LAST_SEEN_KEY = 'hashee.analytics.last_seen';
@@ -24,9 +25,12 @@ function pseudonymousId(): string {
   }
   return id;
 }
-export function hasAnalyticsConsent(): boolean { return storageGet(CONSENT_KEY) === 'granted'; }
+export function hasAnalyticsConsent(): boolean {
+  return storageGet(CONSENT_KEY) === 'granted' && storageGet(CONSENT_NOTICE_KEY) === 'saved';
+}
 export function setAnalyticsConsent(granted: boolean) {
   storageSet(CONSENT_KEY, granted ? 'granted' : 'denied');
+  storageSet(CONSENT_NOTICE_KEY, 'saved');
   if (!granted) {
     try { localStorage.removeItem(CLIENT_ID_KEY); localStorage.removeItem(LAST_SEEN_KEY); sessionStorage.removeItem(SESSION_KEY); } catch { /* Ignore unavailable storage. */ }
     return;

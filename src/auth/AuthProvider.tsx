@@ -5,17 +5,21 @@ import { BetterAuthReactAdapter } from '@neon/auth/react/adapters';
 import { publicConfig } from '../lib/public-config';
 import { trackEvent } from '../lib/analytics';
 
-type AuthUser = { id: string; name: string; email: string; image?: string | null };
+type AuthUser = { id: string; name: string; email: string; image?: string | null; emailVerified: boolean | null };
 type AuthSession = { token?: string; expiresAt?: Date };
 type AuthContextValue = {
   user: AuthUser | null;
   session: AuthSession | null;
   loading: boolean;
   signUp: (input: { name: string; email: string; password: string }) => Promise<AuthUser | null>;
-  signIn: (input: { email: string; password: string }) => Promise<void>;
+  signIn: (input: { email: string; password: string }) => Promise<AuthUser | null>;
   signInWithGoogle: (callbackURL?: string) => Promise<void>;
   signOut: () => Promise<void>;
   getAccessToken: () => Promise<string>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  resetPassword: (email: string, otp: string, newPassword: string) => Promise<void>;
+  verifyEmailOtp: (email: string, otp: string) => Promise<AuthUser | null>;
+  sendVerificationEmail: (email: string) => Promise<void>;
   refreshSession: () => Promise<AuthUser | null>;
 };
 
@@ -57,7 +61,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             id: result.user.id,
             name: result.user.name || '',
             email: result.user.email || '',
-            image: result.user.image
+            image: result.user.image,
+            emailVerified: typeof result.user.emailVerified === 'boolean' ? result.user.emailVerified : null
           }
         : null;
 
@@ -79,6 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => { void refreshSession().catch(() => undefined); }, [refreshSession]);
 
   const signUp = useCallback(async (input: { name: string; email: string; password: string }) => {
+    if (input.password.length < 12 || input.password.length > 128) throw new Error('Use a password between 12 and 128 characters.');
     const response = await authClient.signUp.email(input);
     const result = unwrapAuthResult<{ user?: any }>(response);
     const currentUser = await refreshSession();
@@ -87,13 +93,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       id: result.user.id,
       name: result.user.name || input.name,
       email: result.user.email || input.email,
-      image: result.user.image
+      image: result.user.image,
+      emailVerified: typeof result.user.emailVerified === 'boolean' ? result.user.emailVerified : null
     } : null);
   }, [refreshSession]);
 
   const signIn = useCallback(async (input: { email: string; password: string }) => {
     unwrapAuthResult(await authClient.signIn.email(input));
-    await refreshSession();
+    return refreshSession();
   }, [refreshSession]);
 
   const signInWithGoogle = useCallback(async (callbackURL = window.location.origin + '/auth/callback') => {
@@ -134,10 +141,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return token;
   }, []);
 
+  const requestPasswordReset = useCallback(async (email: string) => {
+    const client = authClient as unknown as {
+      emailOtp: { requestPasswordReset: (input: { email: string }) => Promise<unknown> };
+    };
+    unwrapAuthResult(await client.emailOtp.requestPasswordReset({ email: email.trim() }));
+  }, []);
+
+  const resetPassword = useCallback(async (email: string, otp: string, newPassword: string) => {
+    if (newPassword.length < 12 || newPassword.length > 128) throw new Error('Use a password between 12 and 128 characters.');
+    const client = authClient as unknown as {
+      emailOtp: { resetPassword: (input: { email: string; otp: string; password: string }) => Promise<unknown> };
+    };
+    unwrapAuthResult(await client.emailOtp.resetPassword({ email: email.trim(), otp: otp.trim(), password: newPassword }));
+  }, []);
+
+  const sendVerificationEmail = useCallback(async (email: string) => {
+    const client = authClient as unknown as {
+      emailOtp: { sendVerificationOtp: (input: { email: string; type: 'email-verification' }) => Promise<unknown> };
+    };
+    unwrapAuthResult(await client.emailOtp.sendVerificationOtp({ email: email.trim(), type: 'email-verification' }));
+  }, []);
+
+  const verifyEmailOtp = useCallback(async (email: string, otp: string) => {
+    const client = authClient as unknown as {
+      emailOtp: { verifyEmail: (input: { email: string; otp: string }) => Promise<unknown> };
+    };
+    unwrapAuthResult(await client.emailOtp.verifyEmail({ email: email.trim(), otp: otp.trim() }));
+    return refreshSession();
+  }, [refreshSession]);
+
   const value = useMemo(() => ({
     user, session, loading, signUp, signIn, signInWithGoogle,
-    signOut, getAccessToken, refreshSession
-  }), [user, session, loading, signUp, signIn, signInWithGoogle, signOut, getAccessToken, refreshSession]);
+    signOut, getAccessToken, requestPasswordReset, resetPassword, sendVerificationEmail, verifyEmailOtp, refreshSession
+  }), [user, session, loading, signUp, signIn, signInWithGoogle, signOut, getAccessToken, requestPasswordReset, resetPassword, sendVerificationEmail, verifyEmailOtp, refreshSession]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
