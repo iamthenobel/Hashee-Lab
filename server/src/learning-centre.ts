@@ -2,16 +2,18 @@ import express from 'express';
 import learningContent from '../../content/learning-content.json';
 
 const router = express.Router();
-const dataApi = (process.env.VITE_NEON_DATA_API_URL || '').replace(/\/$/, '');
-const serviceToken = process.env.CHEMISTRY_DATA_API_TOKEN || '';
+function dataApiUrl() { return (process.env.VITE_NEON_DATA_API_URL || '').replace(/\/$/, ''); }
+function serviceToken() { return process.env.CHEMISTRY_DATA_API_TOKEN || ''; }
 const compoundLookupWindows = new Map<string,{count:number;expiresAt:number}>();
 
 type Row = Record<string, any>;
-async function db<T = Row[]>(table: string, query = '', init: RequestInit = {}, token = serviceToken): Promise<T> {
-  if (!dataApi || !token) throw new Error('Chemistry Learning Centre database access is not configured. Set the server-only CHEMISTRY_DATA_API_TOKEN and VITE_NEON_DATA_API_URL.');
-  const response = await fetch(dataApi + '/' + table + query, {
+async function db<T = Row[]>(table: string, query = '', init: RequestInit = {}, token?: string): Promise<T> {
+  const endpoint = dataApiUrl();
+  const bearer = token || serviceToken();
+  if (!endpoint || !bearer) throw new Error('Chemistry Learning Centre database access is not configured. Set the server-only CHEMISTRY_DATA_API_TOKEN and VITE_NEON_DATA_API_URL.');
+  const response = await fetch(endpoint + '/' + table + query, {
     ...init, cache: 'no-store',
-    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token, ...(init.headers || {}) },
+    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + bearer, ...(init.headers || {}) },
     signal: AbortSignal.timeout(12000)
   });
   if (!response.ok) throw new Error('Neon Data API returned HTTP ' + response.status + ' for ' + table + '.');
