@@ -3,7 +3,7 @@ import { PageHeader } from '../components/layout/AppShell';
 
 function LegalDraftNotice() {
   return <div className="account-feedback is-error" role="note">
-    Publication status: draft pending verification of the legal operator's identity, business address and privacy contact. No legal identity or registration number has been assumed. The operator must complete these details and obtain Nigerian legal review before treating this notice as final.
+    These notices remain subject to Nigerian legal review.
   </div>;
 }
 
@@ -14,7 +14,7 @@ export function PrivacyPolicy() {
       <LegalDraftNotice/>
       <p className="legal-updated">Draft date: 22 December 2026 · Proposed governing framework: Nigeria Data Protection Act 2023 and NDPC GAID 2025.</p>
       <h2>1. Who is responsible</h2>
-      <p>Hashee Lab is operated by a legal person or individual whose full legal name, service address and privacy contact have not yet been verified in the project records. These particulars must be completed before this policy is published as a final notice. Hashee Lab is intended to act as the data controller for personal information processed to operate its own platform. A provider may act as a separate controller for its own services or as a processor under its agreement.</p>
+      <p>Hashee Lab is operated by Agada Emmanuel Nathaniel, an individual trading as Hashee Digital, Ikorodu, Lagos State, Nigeria. The operator is the data controller for personal information processed to operate the platform. A provider may act as a separate controller for its own services or as a processor under its agreement.</p>
       <h2>2. Information processed</h2>
       <p>Depending on the features you use, the platform may process: account name, email address, authentication identifiers and session metadata; profile information such as age, country, occupation, education level, primary use and discovery source; optional product-marketing preference; workspace settings; saved conversation titles, messages and timestamps; prompts and content you choose to send to AI features, including images and extracted text from supported documents; and limited operational information such as request identifiers, route, method, status and response duration.</p>
       <p>Optional first-party analytics, when enabled, records allowlisted page/tool events, event time and random pseudonymous browser/session identifiers. The application is designed not to send prompts, formulas, chemical search terms, uploaded file contents, email addresses, account IDs, passwords or API keys to this analytics collector. Hosting and security providers may separately process network metadata such as IP addresses.</p>
@@ -41,9 +41,9 @@ export function PrivacyPolicy() {
       <h2>8. Your rights</h2>
       <p>Subject to the NDPA and applicable exceptions, you may request access, correction, erasure, restriction, objection, portability, information about processing and withdrawal of consent where consent is the basis. You may use the authenticated <Link to="/privacy-requests">privacy request centre</Link>, update your <Link to="/profile">profile</Link>, or change your <Link to="/settings">privacy preferences</Link>. A request is assessed and verified; submission does not automatically delete records that must lawfully be retained.</p>
       <h2>9. Children</h2>
-      <p>The current registration interface accepts ages from 13. This means children may attempt to use the service. The platform has not yet implemented a verified parental-authorisation process. The controller must obtain Nigerian legal advice on section 31 of the NDPA, GAID Article 18, age thresholds and any applicable child-protection legislation, and either implement a compliant child-user process or restrict registration until the issue is resolved. Do not submit another person's student records or sensitive information without authority.</p>
+      <p>Hashee Lab is intended for users aged 18 or older. Do not use the service if you are under 18. Do not submit another person's student records or sensitive information without authority.</p>
       <h2>10. Complaints and contact</h2>
-      <p>First raise a privacy concern through the platform's privacy request process. The operator's verified legal name, postal address, privacy email and DPO contact must be inserted here before publication. You may also lodge a complaint directly with the Nigeria Data Protection Commission (NDPC): No. 12 Clement Isong Street, Asokoro, Abuja; email <a href="mailto:info@ndpc.gov.ng">info@ndpc.gov.ng</a>; telephone +234 916 061 5551; website <a href="https://ndpc.gov.ng/" target="_blank" rel="noreferrer">ndpc.gov.ng</a>; online services <a href="https://services.ndpc.gov.ng/" target="_blank" rel="noreferrer">NDPC Information Management Portal</a>. The NDPC also provides a <a href="https://forms.ndpc.gov.ng/dsar-request/" target="_blank" rel="noreferrer">data-subject access request form</a>. A complaint to the Commission does not depend on using the platform's internal process first.</p>
+      <p>First raise a privacy concern through the platform's privacy request process. Contact Agada Emmanuel Nathaniel at support@hashee.space for privacy requests and complaints, or by correspondence at Ikorodu, Lagos State, Nigeria. You may also lodge a complaint directly with the Nigeria Data Protection Commission (NDPC): No. 12 Clement Isong Street, Asokoro, Abuja; email <a href="mailto:info@ndpc.gov.ng">info@ndpc.gov.ng</a>; telephone +234 916 061 5551; website <a href="https://ndpc.gov.ng/" target="_blank" rel="noreferrer">ndpc.gov.ng</a>; online services <a href="https://services.ndpc.gov.ng/" target="_blank" rel="noreferrer">NDPC Information Management Portal</a>. The NDPC also provides a <a href="https://forms.ndpc.gov.ng/dsar-request/" target="_blank" rel="noreferrer">data-subject access request form</a>. A complaint to the Commission does not depend on using the platform's internal process first.</p>
       <h2>11. Changes</h2>
       <p>Material changes will be reflected in an updated notice with an effective date. Where required, the platform will seek fresh consent rather than treating continued use or silence as consent.</p>
       <p className="legal-related">Related: <Link to="/cookies">Cookie Policy</Link> · <Link to="/terms">Terms of Service</Link> · <Link to="/privacy-requests">Privacy Requests</Link>.</p>
@@ -58,7 +58,7 @@ export function TermsAndConditions() {
       <LegalDraftNotice/>
       <p className="legal-updated">Draft date: 22 December 2026. These terms require review by Nigerian counsel and completion of the operator details.</p>
       <h2>1. Agreement and eligibility</h2>
-      <p>These terms govern guest and registered access to Hashee Lab. By using the service, you agree to them and the <Link to="/privacy">Privacy Policy</Link>. The service's current registration interface accepts users aged 13 or older, but its child-consent arrangements are not yet verified. The operator must resolve this eligibility issue before final publication. Do not create an account if you are not legally able to accept these terms or lack required parent/guardian authority.</p>
+      <p>These terms govern guest and registered access to Hashee Lab. By using the service, you agree to them and the <Link to="/privacy">Privacy Policy</Link>. You must be at least 18 years old to use the service.</p>
       <h2>2. The service</h2>
       <p>Hashee Lab provides educational chemistry tools, calculators, reference information, AI-assisted explanations and document/image workflows. Features may change, be suspended or become unavailable. The service is free at present; no paid service level or service-level guarantee is created by these terms.</p>
       <h2>3. Accounts and security</h2>
@@ -76,9 +76,9 @@ export function TermsAndConditions() {
       <h2>9. Warranties and liability</h2>
       <p>The service is provided on an “as available” basis. To the extent permitted by applicable law, the operator does not warrant uninterrupted availability or error-free scientific output. Nothing in these terms excludes or limits liability, consumer rights, remedies or statutory duties that cannot lawfully be excluded or limited under Nigerian law. Any limitation is subject to mandatory provisions of the Federal Competition and Consumer Protection Act 2018 and other applicable law.</p>
       <h2>10. Governing law and disputes</h2>
-      <p>These terms are subject to applicable laws of the Federal Republic of Nigeria, including mandatory consumer and data-protection law. Nothing excludes the jurisdiction of Nigerian courts or the NDPC's statutory authority. The operator's verified address and appropriate dispute-resolution contact must be added before final publication.</p>
+      <p>These terms are subject to applicable laws of the Federal Republic of Nigeria, including mandatory consumer and data-protection law. Nothing excludes the jurisdiction of Nigerian courts or the NDPC's statutory authority. Contact support@hashee.space for legal correspondence.</p>
       <h2>11. Contact and updates</h2>
-      <p>The operator's full legal identity and contact details have not yet been verified in the repository. They must be completed before these terms are treated as final. Updated terms will show a revised effective date.</p>
+      <p>The operator is Agada Emmanuel Nathaniel, trading as Hashee Digital, Ikorodu, Lagos State, Nigeria. Contact hello@hashee.space for general support. Updated terms will show a revised effective date.</p>
       <p className="legal-related"><Link to="/privacy">Privacy Policy</Link> · <Link to="/copyright">Copyright Policy</Link> · <Link to="/contact-legal">Contact / Legal Notice</Link>.</p>
     </article>
   </>;
@@ -132,7 +132,7 @@ export function CopyrightPolicy() {
       <h2>3. Review and response</h2>
       <p>The operator will review sufficiently detailed notices, may temporarily restrict access to disputed material where appropriate, and may request further information from the notifier or user. Counter-notices and restoration decisions must be handled consistently with applicable law and procedural fairness. Repeat or deliberate infringement may lead to account restrictions.</p>
       <h2>4. Contact</h2>
-      <p>The operator's verified copyright-notice email and legal address have not yet been supplied. They must be published here before the policy is final. Do not treat the platform's generic privacy request form as a substitute for a complete statutory notice where law requires a specific form or service method.</p>
+      <p>Send copyright notices to support@hashee.space. Operator: Agada Emmanuel Nathaniel trading as Hashee Digital, Ikorodu, Lagos State, Nigeria. Do not treat the platform's generic privacy request form as a substitute for a complete statutory notice where law requires a specific form or service method.</p>
       <p className="legal-related">See <Link to="/terms">Terms of Service</Link>.</p>
     </article>
   </>;
@@ -146,9 +146,9 @@ export function ContactLegalNotice() {
       <h2>Platform</h2>
       <p>Hashee Lab — educational chemistry platform at <a href="https://lab.hashee.space">lab.hashee.space</a>.</p>
       <h2>Legal operator</h2>
-      <p>The legal name of the individual or entity operating Hashee Lab, registration details (if any), jurisdiction and physical service address have not been independently verified from the repository or public site. No company name, registration number or address is invented here. The operator must supply and verify these particulars before publication.</p>
+      <p>Agada Emmanuel Nathaniel, an individual trading as Hashee Digital, operates Hashee Lab. Location: Ikorodu, Lagos State, Nigeria. General support: hello@hashee.space.</p>
       <h2>Privacy and data protection contact</h2>
-      <p>A dedicated privacy email and DPO contact have not yet been supplied. The authenticated <Link to="/privacy-requests">privacy request centre</Link> is available for signed-in users, but it does not replace publication of the controller's required contact details.</p>
+      <p>For privacy requests and complaints, email support@hashee.space. The authenticated <Link to="/privacy-requests">privacy request centre</Link> is available for signed-in users, but it does not replace publication of the controller's required contact details.</p>
       <h2>Regulatory information</h2>
       <p>Hashee Lab does not claim to be registered, certified or approved by the Nigeria Data Protection Commission. Any applicable registration or audit obligations must be assessed against the operator's actual activities and NDPC designation.</p>
     </article>
