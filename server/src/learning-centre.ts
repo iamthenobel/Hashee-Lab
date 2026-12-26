@@ -5,6 +5,7 @@ const router = express.Router();
 function dataApiUrl() { return (process.env.VITE_NEON_DATA_API_URL || '').replace(/\/$/, ''); }
 function serviceToken() { return process.env.CHEMISTRY_DATA_API_TOKEN || ''; }
 const compoundLookupWindows = new Map<string,{count:number;expiresAt:number}>();
+let importRunning = false;
 
 type Row = Record<string, any>;
 async function db<T = Row[]>(table: string, query = '', init: RequestInit = {}, token?: string): Promise<T> {
@@ -85,6 +86,8 @@ async function upsertTopic(categoryId: string, title: string) {
 }
 
 export async function runChemistryImport() {
+  if (importRunning) throw new Error('A chemistry content import is already running.');
+  importRunning = true;
   const job = (await db<Row[]>('chemistry_import_jobs', '', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ source_name: 'OpenStax + Europe PMC + LibreTexts', status: 'running', started_at: new Date().toISOString() }) }))[0];
   if (!job?.id) throw new Error('Could not create an import job.');
   let discovered = 0, imported = 0, skipped = 0, errors = 0;
@@ -212,7 +215,7 @@ export async function runChemistryImport() {
   } catch (error) {
     await db('chemistry_import_jobs', '?id=eq.' + job.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'failed', discovered_count: discovered, imported_count: imported, skipped_count: skipped, error_count: errors + 1, finished_at: new Date().toISOString() }) }).catch(() => undefined);
     throw error;
-  }
+  } finally { importRunning = false; }
 }
 
 router.get('/categories', async (_req, res) => {
@@ -318,6 +321,7 @@ async function isAdminRequest(req: express.Request) {
 }
 router.post('/admin/import', async (req, res) => {
   if (!await isAdminRequest(req)) return res.status(403).json({ message: 'Verified administrator access required.' });
+  if (importRunning) return res.status(409).json({ message: 'A chemistry content import is already running.' });
   res.status(202).json({ accepted: true, message: 'Import job accepted. Check import history for completion.' });
   void runChemistryImport().catch(error => console.error(JSON.stringify({ level: 'error', event: 'chemistry_import_failed', reason: error instanceof Error ? error.message : 'unknown' })));
 });
