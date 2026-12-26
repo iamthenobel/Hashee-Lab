@@ -28,6 +28,22 @@ function userToken(req: express.Request) {
   const value = req.header('authorization') || '';
   return value.startsWith('Bearer ') ? value.slice(7) : '';
 }
+async function fetchWithRetry(url: string, init: RequestInit = {}, attempts = 3) {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      const response = await fetch(url, { ...init, signal: AbortSignal.timeout(12000) });
+      if (response.ok || (response.status < 500 && response.status !== 429) || attempt === attempts - 1) return response;
+      const retryAfter = Number(response.headers.get('retry-after') || 0);
+      await new Promise(resolve => setTimeout(resolve, Math.min(5000, retryAfter > 0 ? retryAfter * 1000 : 500 * (2 ** attempt))));
+    } catch (error) {
+      lastError = error;
+      if (attempt === attempts - 1) throw error;
+      await new Promise(resolve => setTimeout(resolve, 500 * (2 ** attempt)));
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('Source request failed after retries.');
+}
 function safeSlug(value: string) { return value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 100); }
 function markdownFromHtml(html: string) {
   return html
@@ -156,7 +172,7 @@ export async function runChemistryImport() {
         const topicId = await upsertTopic(categoryIds[category], title);
         const url = 'https://openstax.org/books/chemistry-2e/pages/' + page;
         const existing = await db<Row[]>('chemistry_lessons', '?source_key=eq.' + encodeURIComponent(sourceKey) + '&select=id,content_hash&limit=1');
-        const response = await fetch(url, { headers: { 'user-agent': 'HasheeLab-LearningCentre/1.0 (educational index; contact support@hashee.space)' }, signal: AbortSignal.timeout(12000) });
+        const response = await fetchWithRetry(url, { headers: { 'user-agent': 'HasheeLab-LearningCentre/1.0 (educational index; contact support@hashee.space)' } });
         if (!response.ok) { skipped++; await writeLog(job.id, 'warning', 'OpenStax page not available (HTTP ' + response.status + '); external reference retained.', sourceKey); continue; }
         const html = await response.text();
         const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
@@ -179,7 +195,7 @@ export async function runChemistryImport() {
     // only when the API explicitly reports CC BY or CC0; otherwise only metadata and a link are stored.
     const epmcUrl = 'https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=' + encodeURIComponent('(CHEMISTRY OR BIOCHEMISTRY) AND OPEN_ACCESS:Y AND FIRST_PDATE:[2015-01-01 TO 2035-12-31]') + '&format=json&pageSize=25&resultType=core';
     try {
-      const response = await fetch(epmcUrl, { signal: AbortSignal.timeout(12000) });
+      const response = await fetchWithRetry(epmcUrl);
       if (!response.ok) throw new Error('Europe PMC search returned HTTP ' + response.status);
       const payload = await response.json() as { resultList?: { result?: Array<Record<string, any>> } };
       for (const item of payload.resultList?.result || []) {
