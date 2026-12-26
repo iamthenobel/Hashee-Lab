@@ -27,13 +27,13 @@ export function AuthCallbackPage() {
         if (active) setMessage('Loading your profile…');
         try {
           const profile = await getUserProfile(token);
-          if (active) navigate(profile ? '/ai-chat' : '/onboarding', { replace: true });
+          if (active) navigate(profile && profile.age !== null && profile.age >= 18 ? '/ai-chat' : '/onboarding', { replace: true });
         } catch {
           // Authentication has succeeded. A profile/data API outage must not
           // be presented as a failed Google sign-in or discard the session.
           if (active) {
-            setSignedIn(true);
-            setMessage('You are signed in, but your profile could not be loaded. You can continue to Hashee Lab and retry later.');
+            setSignedIn(false);
+            setMessage('You are signed in, but your profile could not be loaded. Please retry sign-in to complete eligibility checks.');
           }
         }
       } catch (error) {
