@@ -91,6 +91,18 @@ export async function runChemistryImport() {
       categoryIds[slug] = row.id;
     }
 
+    const starterTopics: Array<[string,string]> = [
+      ['organic-chemistry','Hydrocarbons'],['organic-chemistry','Functional Groups'],['organic-chemistry','Reaction Mechanisms'],
+      ['inorganic-chemistry','Coordination Chemistry'],['inorganic-chemistry','Transition-Metal Chemistry'],
+      ['analytical-chemistry','Quantitative Analysis'],['analytical-chemistry','Spectroscopic Methods'],
+      ['biochemistry','Proteins and Enzymes'],['biochemistry','Metabolism'],
+      ['environmental-chemistry','Atmospheric Chemistry'],['environmental-chemistry','Aquatic Chemistry'],
+      ['industrial-chemistry','Chemical Process Engineering'],['industrial-chemistry','Industrial Catalysis'],
+      ['nuclear-chemistry','Radioactivity and Nuclear Decay'],['nuclear-chemistry','Nuclear Reactions'],
+      ['computational-chemistry','Molecular Modelling'],['computational-chemistry','Quantum Chemistry']
+    ];
+    for (const [categorySlug, topicTitle] of starterTopics) await upsertTopic(categoryIds[categorySlug], topicTitle);
+
     for (const [page, title, category] of chapters) {
       const sourceKey = 'openstax:chemistry-2e:' + page;
       discovered++;
@@ -257,8 +269,8 @@ async function isAdminRequest(req: express.Request) {
 }
 router.post('/admin/import', async (req, res) => {
   if (!await isAdminRequest(req)) return res.status(403).json({ message: 'Verified administrator access required.' });
-  try { res.status(202).json(await runChemistryImport()); }
-  catch (error) { res.status(503).json({ message: error instanceof Error ? error.message : 'Import could not be started.' }); }
+  res.status(202).json({ accepted: true, message: 'Import job accepted. Check import history for completion.' });
+  void runChemistryImport().catch(error => console.error(JSON.stringify({ level: 'error', event: 'chemistry_import_failed', reason: error instanceof Error ? error.message : 'unknown' })));
 });
 router.get('/admin/imports', async (req, res) => {
   if (!await isAdminRequest(req)) return res.status(403).json({ message: 'Verified administrator access required.' });
