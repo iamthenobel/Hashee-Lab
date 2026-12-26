@@ -4,6 +4,7 @@ import learningContent from '../../content/learning-content.json';
 const router = express.Router();
 const dataApi = (process.env.VITE_NEON_DATA_API_URL || '').replace(/\/$/, '');
 const serviceToken = process.env.CHEMISTRY_DATA_API_TOKEN || '';
+const compoundLookupWindows = new Map<string,{count:number;expiresAt:number}>();
 
 type Row = Record<string, any>;
 async function db<T = Row[]>(table: string, query = '', init: RequestInit = {}, token = serviceToken): Promise<T> {
@@ -126,7 +127,8 @@ export async function runChemistryImport() {
           if (section.mistakes?.length) parts.push('Common mistakes:\n'+section.mistakes.map((x:string)=>'- '+x).join('\n'));
         }
         const markdown = parts.join('\n\n').slice(0,90000);
-        const lesson = { topic_id:topicId, slug:'editorial-'+safeSlug(article.slug), title:article.title, summary:article.summary, content_markdown:markdown, author:article.author || 'Hashee Lab Editorial Team', reading_minutes:Math.max(1,Number.parseInt(article.readTime,10)||5), status:'published', source_key:sourceKey, source_url:article.references?.[0]?.url || null, license:'Hashee Lab editorial content; third-party references are linked, not republished.', attribution:'Hashee Lab Editorial Team. Consult the cited primary sources for original material.', content_hash:article.slug+'-'+article.updated, updated_at:new Date().toISOString() };
+        const editorialHash = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(markdown)).then(bytes=>[...new Uint8Array(bytes)].map(b=>b.toString(16).padStart(2,'0')).join(''));
+        const lesson = { topic_id:topicId, slug:'editorial-'+safeSlug(article.slug), title:article.title, summary:article.summary, content_markdown:markdown, author:article.author || 'Hashee Lab Editorial Team', reading_minutes:Math.max(1,Number.parseInt(article.readTime,10)||5), status:'published', source_key:sourceKey, source_url:article.references?.[0]?.url || null, license:'Hashee Lab editorial content; third-party references are linked, not republished.', attribution:'Hashee Lab Editorial Team. Consult the cited primary sources for original material.', content_hash:editorialHash, updated_at:new Date().toISOString() };
         if (existing[0]) await db('chemistry_lessons','?id=eq.'+existing[0].id,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(lesson)});
         else await db('chemistry_lessons','',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(lesson)});
         for (let i=0;i<(article.references||[]).length;i++) {
@@ -286,14 +288,21 @@ router.post('/me/progress/:lessonId', async (req, res) => {
 router.get('/compounds/:cid', async (req, res) => {
   const cid = Number(req.params.cid);
   if (!Number.isSafeInteger(cid) || cid < 1) return res.status(400).json({ message: 'Invalid PubChem CID.' });
+  const key = req.ip || req.socket.remoteAddress || 'unknown';
+  const now = Date.now();
+  const window = compoundLookupWindows.get(key);
+  if (window && window.expiresAt > now && window.count >= 40) { res.set('Retry-After','60'); return res.status(429).json({ message: 'Compound lookup limit reached. Try again shortly.' }); }
+  if (!window || window.expiresAt <= now) compoundLookupWindows.set(key,{count:1,expiresAt:now+60000}); else window.count++;
+  if (compoundLookupWindows.size > 10000) for (const [ip,item] of compoundLookupWindows) if(item.expiresAt<=now) compoundLookupWindows.delete(ip);
   try {
-    const rows = await db<Row[]>('chemistry_compounds','?cid=eq.' + cid + '&select=*&limit=1');
+    let rows: Row[] = [];
+    try { rows = await db<Row[]>('chemistry_compounds','?cid=eq.' + cid + '&select=*&limit=1'); } catch { /* PubChem remains available when the persistent cache is offline. */ }
     if (rows[0] && Date.now() - new Date(rows[0].fetched_at).getTime() < 30 * 86400000) return res.json(rows[0]);
     const response = await fetch('https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/' + cid + '/property/IUPACName,MolecularFormula,MolecularWeight,ConnectivitySMILES,InChI,InChIKey/JSON',{signal:AbortSignal.timeout(9000)});
-    if (!response.ok) return res.status(response.status === 404 ? 404 : 503).json({message:'PubChem compound properties are unavailable.'});
+    if (!response.ok) { if(response.status===429)res.set('Retry-After',response.headers.get('retry-after')||'5'); return res.status(response.status===404?404:503).json({message:'PubChem compound properties are unavailable.'}); }
     const payload = await response.json() as any;
     const p = payload?.PropertyTable?.Properties?.[0]; if (!p) return res.status(404).json({message:'PubChem returned no compound record.'});
-    const record = { cid, preferred_name: String(p.IUPACName || ''), molecular_formula: String(p.MolecularFormula || ''), molecular_weight: Number(p.MolecularWeight || 0) || null, iupac_name: String(p.IUPACName || ''), canonical_smiles: String(p.ConnectivitySMILES || ''), inchi: String(p.InChI || ''), inchikey: String(p.InChIKey || ''), fetched_at: new Date().toISOString(), raw_properties: p };
+    const record = { cid, preferred_name:String(p.IUPACName||''), molecular_formula:String(p.MolecularFormula||''), molecular_weight:Number(p.MolecularWeight||0)||null, iupac_name:String(p.IUPACName||''), canonical_smiles:String(p.ConnectivitySMILES||''), inchi:String(p.InChI||''), inchikey:String(p.InChIKey||''), fetched_at:new Date().toISOString(), raw_properties:p };
     await db('chemistry_compounds','?on_conflict=cid',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(record)}).catch(()=>undefined);
     res.set('Cache-Control','public, max-age=3600').json(record);
   } catch { res.status(503).json({message:'PubChem lookup is temporarily unavailable.'}); }
