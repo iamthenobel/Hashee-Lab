@@ -88,10 +88,11 @@ async function upsertTopic(categoryId: string, title: string) {
 export async function runChemistryImport() {
   if (importRunning) throw new Error('A chemistry content import is already running.');
   importRunning = true;
-  const job = (await db<Row[]>('chemistry_import_jobs', '', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ source_name: 'OpenStax + Europe PMC + LibreTexts', status: 'running', started_at: new Date().toISOString() }) }))[0];
-  if (!job?.id) throw new Error('Could not create an import job.');
+  let job: Row | undefined;
   let discovered = 0, imported = 0, skipped = 0, errors = 0;
   try {
+    job = (await db<Row[]>('chemistry_import_jobs', '', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ source_name: 'OpenStax + Europe PMC + LibreTexts', status: 'running', started_at: new Date().toISOString() }) }))[0];
+    if (!job?.id) throw new Error('Could not create an import job.');
     const categoryIds: Record<string, string> = {};
     for (const [slug, name, description] of categories) {
       const existing = await db<Row[]>('chemistry_categories', '?slug=eq.' + slug + '&select=id&limit=1');
@@ -213,7 +214,7 @@ export async function runChemistryImport() {
     await db('chemistry_import_jobs', '?id=eq.' + job.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status, discovered_count: discovered, imported_count: imported, skipped_count: skipped, error_count: errors, finished_at: new Date().toISOString() }) });
     return { jobId: job.id, status, discovered, imported, skipped, errors };
   } catch (error) {
-    await db('chemistry_import_jobs', '?id=eq.' + job.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'failed', discovered_count: discovered, imported_count: imported, skipped_count: skipped, error_count: errors + 1, finished_at: new Date().toISOString() }) }).catch(() => undefined);
+    if (job?.id) await db('chemistry_import_jobs', '?id=eq.' + job.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'failed', discovered_count: discovered, imported_count: imported, skipped_count: skipped, error_count: errors + 1, finished_at: new Date().toISOString() }) }).catch(() => undefined);
     throw error;
   } finally { importRunning = false; }
 }
