@@ -212,7 +212,7 @@ router.get('/lessons/:slug', async (req, res) => {
     const lesson = rows[0];
     const [sections, resources, compounds, topics] = await Promise.all([
       db('chemistry_lesson_sections','?lesson_id=eq.' + lesson.id + '&select=*&order=sort_order.asc'),
-      db('chemistry_learning_resources','?lesson_id=eq.' + lesson.id + '&select=*'),
+      db('chemistry_learning_resources','?or=(lesson_id.eq.' + lesson.id + ',topic_id.eq.' + lesson.topic_id + ')&select=*'),
       db('chemistry_lesson_compounds','?lesson_id=eq.' + lesson.id + '&select=cid,chemistry_compounds(*)'),
       db<Row[]>('chemistry_topics','?id=eq.' + lesson.topic_id + '&select=id,title,slug,category_id&limit=1')
     ]);
