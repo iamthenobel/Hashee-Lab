@@ -321,7 +321,7 @@ router.get('/compounds/:cid', async (req, res) => {
 async function isAdminRequest(req: express.Request) {
   const token = userToken(req);
   if (!token) return false;
-  try { const result = await db('rpc/is_chemistry_learning_admin', '', { method: 'POST', body: '{}' }, token); return result === true; }
+  try { const result = await db<boolean>('rpc/is_chemistry_learning_admin', '', { method: 'POST', body: '{}' }, token); return result === true; }
   catch { return false; }
 }
 router.get('/admin/lessons', async (req, res) => {
