@@ -1,4 +1,5 @@
 import express from 'express';
+import learningContent from '../../content/learning-content.json';
 
 const router = express.Router();
 const dataApi = (process.env.VITE_NEON_DATA_API_URL || '').replace(/\/$/, '');
@@ -104,6 +105,37 @@ export async function runChemistryImport() {
       ['computational-chemistry','Molecular Modelling'],['computational-chemistry','Quantum Chemistry']
     ];
     for (const [categorySlug, topicTitle] of starterTopics) await upsertTopic(categoryIds[categorySlug], topicTitle);
+
+    // Preserve the project's existing reviewed editorial lessons as first-party catalogue entries.
+    const editorialCategory: Record<string,string> = { thermodynamics: 'physical-chemistry', 'chemical-kinetics': 'physical-chemistry', spectroscopy: 'analytical-chemistry', 'molecular-chemistry': 'general-chemistry' };
+    for (const article of (learningContent as any).articles as Array<any>) {
+      discovered++;
+      try {
+        const categorySlug = editorialCategory[article.category] || article.category;
+        if (!categoryIds[categorySlug]) { skipped++; continue; }
+        const topicId = await upsertTopic(categoryIds[categorySlug], article.category.replace(/-/g,' ').replace(/\b\w/g,(c:string)=>c.toUpperCase()));
+        const sourceKey = 'hashee-editorial:' + article.slug;
+        const existing = await db<Row[]>('chemistry_lessons','?source_key=eq.'+encodeURIComponent(sourceKey)+'&select=id&limit=1');
+        const parts: string[] = [];
+        for (const section of article.sections || []) {
+          parts.push('## ' + section.heading);
+          for (const paragraph of section.paragraphs || []) parts.push(paragraph);
+          if (section.equation) parts.push('$' + section.equation + '$');
+          if (section.steps?.length) parts.push(section.steps.map((step:string,index:number)=>(index+1)+'. '+step).join('\n'));
+          if (section.example) parts.push('**Worked example**\n\nGiven: '+section.example.given+'\n\nResult: '+section.example.result+'\n\n'+section.example.explanation);
+          if (section.mistakes?.length) parts.push('Common mistakes:\n'+section.mistakes.map((x:string)=>'- '+x).join('\n'));
+        }
+        const markdown = parts.join('\n\n').slice(0,90000);
+        const lesson = { topic_id:topicId, slug:'editorial-'+safeSlug(article.slug), title:article.title, summary:article.summary, content_markdown:markdown, author:article.author || 'Hashee Lab Editorial Team', reading_minutes:Math.max(1,Number.parseInt(article.readTime,10)||5), status:'published', source_key:sourceKey, source_url:article.references?.[0]?.url || null, license:'Hashee Lab editorial content; third-party references are linked, not republished.', attribution:'Hashee Lab Editorial Team. Consult the cited primary sources for original material.', content_hash:article.slug+'-'+article.updated, updated_at:new Date().toISOString() };
+        if (existing[0]) await db('chemistry_lessons','?id=eq.'+existing[0].id,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(lesson)});
+        else await db('chemistry_lessons','',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(lesson)});
+        for (let i=0;i<(article.references||[]).length;i++) {
+          const ref = article.references[i];
+          await db('chemistry_learning_resources','?on_conflict=source_name,source_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({topic_id:topicId,source_name:ref.publisher,source_id:sourceKey+':'+i,title:ref.title,url:ref.url,license:'See publisher terms',attribution:ref.publisher,reuse_allowed:false})});
+        }
+        imported++;
+      } catch(error) { errors++; await writeLog(job.id,'error',error instanceof Error?error.message:'Editorial lesson import failed.','hashee-editorial:'+String(article.slug)); }
+    }
 
     for (const [page, title, category] of chapters) {
       const sourceKey = 'openstax:chemistry-2e:' + page;
