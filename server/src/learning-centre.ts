@@ -324,6 +324,37 @@ async function isAdminRequest(req: express.Request) {
   try { const result = await db('rpc/is_chemistry_learning_admin', '', { method: 'POST', body: '{}' }, token); return result === true; }
   catch { return false; }
 }
+router.get('/admin/lessons', async (req, res) => {
+  if (!await isAdminRequest(req)) return res.status(403).json({ message: 'Verified administrator access required.' });
+  try { res.json(await db('chemistry_lessons','?select=id,slug,title,summary,status,license,attribution,topic_id,updated_at&order=updated_at.desc&limit=100')); }
+  catch { res.status(503).json({ message: 'Lesson review queue is unavailable.' }); }
+});
+router.patch('/admin/lessons/:id', async (req, res) => {
+  if (!await isAdminRequest(req)) return res.status(403).json({ message: 'Verified administrator access required.' });
+  const body = req.body;
+  const allowed = ['title','summary','content_markdown','status','license','attribution','topic_id','reading_minutes'];
+  if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some(key => !allowed.includes(key))) return res.status(400).json({ message: 'Lesson update schema rejected.' });
+  const update: Row = {};
+  for (const key of ['title','summary','content_markdown','license','attribution','topic_id']) if (body[key] !== undefined) {
+    if (typeof body[key] !== 'string' || body[key].length > (key === 'content_markdown' ? 90000 : 4000)) return res.status(400).json({ message: 'Invalid lesson field: ' + key });
+    update[key] = body[key];
+  }
+  if (body.status !== undefined) {
+    if (!['draft','review','published','archived'].includes(body.status)) return res.status(400).json({ message: 'Invalid publication status.' });
+    update.status = body.status;
+  }
+  if (body.reading_minutes !== undefined) {
+    if (!Number.isInteger(body.reading_minutes) || body.reading_minutes < 1 || body.reading_minutes > 240) return res.status(400).json({ message: 'Reading time must be between 1 and 240 minutes.' });
+    update.reading_minutes = body.reading_minutes;
+  }
+  if (!Object.keys(update).length) return res.status(400).json({ message: 'No editable fields supplied.' });
+  update.updated_at = new Date().toISOString();
+  try {
+    const rows = await db<Row[]>('chemistry_lessons','?id=eq.' + encodeURIComponent(req.params.id) + '&select=id,slug,title,summary,status,license,attribution,topic_id,updated_at',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(update)});
+    if (!rows[0]) return res.status(404).json({ message: 'Lesson not found.' });
+    res.json(rows[0]);
+  } catch { res.status(400).json({ message: 'Lesson update failed. Check the topic and field values.' }); }
+});
 router.post('/admin/import', async (req, res) => {
   if (!await isAdminRequest(req)) return res.status(403).json({ message: 'Verified administrator access required.' });
   if (importRunning) return res.status(409).json({ message: 'A chemistry content import is already running.' });
