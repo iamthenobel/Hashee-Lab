@@ -622,7 +622,7 @@ app.get('/api/compounds/search', async (req, res) => {
 });
 
 app.use('/api/learning', chemistryLearningRouter);
-app.use('/api/elements/search', (req, res) => res.json(elements.filter((element) => elementMatches(element, String(req.query.q ?? '')))));
+app.get('/api/elements/search', (req, res) => res.json(elements.filter((element) => elementMatches(element, String(req.query.q ?? '')))));
 
 
 app.use((error: unknown, req: express.Request, res: express.Response, _next: express.NextFunction) => {
