@@ -15,6 +15,7 @@ import { generateImage } from './image-generate';
 import { generateDocument } from './document-generate';
 import { classifyCompoundQuery, localCompoundReference } from './compound-search';
 import { validateBetaFeedback } from './beta-feedback';
+import { chemistryLearningRouter } from './learning-centre';
 import { constantTimeStringEqual, hasOnlyKeys, isPlainRecord } from './security';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -620,7 +621,8 @@ app.get('/api/compounds/search', async (req, res) => {
   }
 });
 
-app.get('/api/elements/search', (req, res) => res.json(elements.filter((element) => elementMatches(element, String(req.query.q ?? '')))));
+app.use('/api/learning', chemistryLearningRouter);
+app.use('/api/elements/search', (req, res) => res.json(elements.filter((element) => elementMatches(element, String(req.query.q ?? '')))));
 
 
 app.use((error: unknown, req: express.Request, res: express.Response, _next: express.NextFunction) => {
