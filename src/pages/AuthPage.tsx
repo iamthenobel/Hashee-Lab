@@ -11,7 +11,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [age, setAge] = useState('18');
+  const [age, setAge] = useState('');
   const [primaryUse, setPrimaryUse] = useState('Learning and study');
   const [discoverySource, setDiscoverySource] = useState('');
   const [occupation, setOccupation] = useState('');
@@ -34,6 +34,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
     setBusy(true); setError(''); setNotice('');
     try {
       if (mode === 'signup') {
+        if (!Number.isInteger(Number(age)) || Number(age) < 18 || Number(age) > 120) { setError('You must be at least 18 to register.'); return; }
         const createdUser = await signUp({ name: name.trim(), email: email.trim(), password });
         if (!createdUser?.id || createdUser.emailVerified !== true) {
           setNotice('If this address is eligible for registration, a verification code has been sent. Verify your email before signing in.');
@@ -75,7 +76,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
         <label>Password<div className="auth-password-field"><input type={showPassword?'text':'password'} value={password} onChange={e=>setPassword(e.target.value)} autoComplete={mode==='signup'?'new-password':'current-password'} minLength={mode === 'signup' ? 12 : undefined} maxLength={128} required placeholder={mode === 'signup' ? 'At least 12 characters' : 'Your password'}/><button type="button" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?'Hide password':'Show password'}>{showPassword?<EyeOff size={16}/>:<Eye size={16}/>}</button></div></label>
         {mode === 'login' && <p className="auth-privacy"><Link to="/forgot-password">Forgot your password?</Link> · <Link to="/verify-email">Verify email</Link></p>}
         {mode === 'signup' && <div className="auth-lead-fields">
-          <div className="auth-form-row"><label>Age<input type="number" min="13" max="120" value={age} onChange={e=>setAge(e.target.value)} required/></label><label>Country<input value={country} onChange={e=>setCountry(e.target.value)} autoComplete="country-name" placeholder="Optional"/></label></div>
+          <div className="auth-form-row"><label>Age<input type="number" min="18" max="120" value={age} onChange={e=>setAge(e.target.value)} required/></label><label>Country<input value={country} onChange={e=>setCountry(e.target.value)} autoComplete="country-name" placeholder="Optional"/></label></div>
           <label>What will you mainly use Hashee Lab for?<select value={primaryUse} onChange={e=>setPrimaryUse(e.target.value)}><option>Learning and study</option><option>Academic research</option><option>Teaching and education</option><option>Laboratory and professional work</option><option>Programming and data analysis</option><option>Personal curiosity</option><option>Other</option></select></label>
           <label>How did you hear about us?<select value={discoverySource} onChange={e=>setDiscoverySource(e.target.value)} required><option value="">Select one</option><option>Google search</option><option>Social media</option><option>Friend or colleague</option><option>School or university</option><option>Online community or forum</option><option>Blog, article or newsletter</option><option>Other</option></select></label>
           <div className="auth-form-row"><label>Occupation<input value={occupation} onChange={e=>setOccupation(e.target.value)} placeholder="Optional"/></label><label>Education level<select value={education} onChange={e=>setEducation(e.target.value)}><option value="">Prefer not to say</option><option>Secondary school</option><option>Undergraduate</option><option>Graduate</option><option>Postgraduate</option><option>Professional</option></select></label></div>
