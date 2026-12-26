@@ -1,7 +1,10 @@
 import express from 'express';
-import learningContent from '../../content/learning-content.json';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const router = express.Router();
+const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 function dataApiUrl() { return (process.env.VITE_NEON_DATA_API_URL || '').replace(/\/$/, ''); }
 function serviceToken() { return process.env.CHEMISTRY_DATA_API_TOKEN || ''; }
 const compoundLookupWindows = new Map<string,{count:number;expiresAt:number}>();
@@ -114,8 +117,9 @@ export async function runChemistryImport() {
     for (const [categorySlug, topicTitle] of starterTopics) await upsertTopic(categoryIds[categorySlug], topicTitle);
 
     // Preserve the project's existing reviewed editorial lessons as first-party catalogue entries.
+    const learningContent = JSON.parse(await fs.readFile(path.join(projectRoot, 'content/learning-content.json'), 'utf8')) as any;
     const editorialCategory: Record<string,string> = { thermodynamics: 'physical-chemistry', 'chemical-kinetics': 'physical-chemistry', spectroscopy: 'analytical-chemistry', 'molecular-chemistry': 'general-chemistry' };
-    for (const article of (learningContent as any).articles as Array<any>) {
+    for (const article of learningContent.articles as Array<any>) {
       discovered++;
       try {
         const categorySlug = editorialCategory[article.category] || article.category;
