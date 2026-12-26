@@ -81,6 +81,10 @@ The `/ai-chat` workspace provides a natural-language chemistry assistant for con
 The `/ai-chat` workspace accepts up to three PDF, DOCX, TXT, Markdown, CSV, TSV, JSON or XML files per message (5 MB each, 8 MB combined). Text is extracted server-side and retained as bounded context for follow-up questions in the active conversation. Scanned/image-only PDFs are not OCR-processed; image attachments are not supported yet. Uploaded files are processed in memory for the AI request and are not persisted as a file library.
 
 
+## Chemistry Learning Centre
+
+The database-backed Chemistry Learning Centre at `/learn` uses Neon for the hierarchical lesson catalogue, full-text search, source attribution, bookmarks and reading progress. Its protected source importer supports OpenStax chapter extraction, external-only Chemistry LibreTexts indexing, Europe PMC open-access metadata and cached PubChem compound properties. See [CHEMISTRY_LEARNING_CENTRE.md](./CHEMISTRY_LEARNING_CENTRE.md) for migration, server configuration, licensing rules and current limitations.
+
 ## Accounts and saved AI conversations
 
 Hashee Lab supports guest chat and registered accounts. Guest conversations stay in memory for the current visit and are not written to browser storage or Neon. Registered users can sign in with email/password or Google and have their text conversation history saved in Neon.
