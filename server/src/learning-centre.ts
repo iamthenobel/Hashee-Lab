@@ -1,0 +1,266 @@
+import express from 'express';
+
+const router = express.Router();
+const dataApi = (process.env.VITE_NEON_DATA_API_URL || '').replace(/\/$/, '');
+const serviceToken = process.env.CHEMISTRY_DATA_API_TOKEN || '';
+const adminToken = process.env.CHEMISTRY_ADMIN_TOKEN || '';
+
+type Row = Record<string, any>;
+async function db<T = Row[]>(table: string, query = '', init: RequestInit = {}, token = serviceToken): Promise<T> {
+  if (!dataApi || !token) throw new Error('Chemistry Learning Centre database access is not configured. Set the server-only CHEMISTRY_DATA_API_TOKEN and VITE_NEON_DATA_API_URL.');
+  const response = await fetch(dataApi + '/' + table + query, {
+    ...init, cache: 'no-store',
+    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token, ...(init.headers || {}) },
+    signal: AbortSignal.timeout(12000)
+  });
+  if (!response.ok) throw new Error('Neon Data API returned HTTP ' + response.status + ' for ' + table + '.');
+  const body = await response.text();
+  return (body ? JSON.parse(body) : undefined) as T;
+}
+function userToken(req: express.Request) {
+  const value = req.header('authorization') || '';
+  return value.startsWith('Bearer ') ? value.slice(7) : '';
+}
+function safeSlug(value: string) { return value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 100); }
+function markdownFromHtml(html: string) {
+  return html
+    .replace(/<(script|style|nav|header|footer|aside|form)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<(h[1-6])[^>]*>([\s\S]*?)<\/\1>/gi, (_, tag, text) => '\n\n' + '#'.repeat(Number(tag[1])) + ' ' + text.replace(/<[^>]+>/g, ' ').trim() + '\n\n')
+    .replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, '\n- $1\n')
+    .replace(/<p[^>]*>([\s\S]*?)<\/p>/gi, '\n\n$1\n\n')
+    .replace(/<br\s*\/?\s*>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/&#(\d+);/g, (_m, n) => String.fromCodePoint(Number(n)))
+    .replace(/[ \t]+/g, ' ').replace(/\n[ \t]+/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+const categories = [
+  ['general-chemistry','General Chemistry','Core principles, atomic structure, bonding, stoichiometry and reactions.'],
+  ['organic-chemistry','Organic Chemistry','Carbon compounds, functional groups, mechanisms and synthesis.'],
+  ['inorganic-chemistry','Inorganic Chemistry','Main-group, transition-metal, coordination and solid-state chemistry.'],
+  ['physical-chemistry','Physical Chemistry','Thermodynamics, kinetics, equilibrium, quantum and molecular behaviour.'],
+  ['analytical-chemistry','Analytical Chemistry','Measurement, calibration, separation and quantitative analysis.'],
+  ['biochemistry','Biochemistry','Biomolecules, enzymes, metabolism and molecular biology.'],
+  ['environmental-chemistry','Environmental Chemistry','Atmospheric, aquatic, soil and pollution chemistry.'],
+  ['industrial-chemistry','Industrial Chemistry','Chemical processes, catalysis, materials and process chemistry.'],
+  ['nuclear-chemistry','Nuclear Chemistry','Radioactivity, nuclear reactions, isotopes and applications.'],
+  ['computational-chemistry','Computational Chemistry','Molecular modelling, quantum calculations and chemical informatics.']
+] as const;
+const chapters = [
+  ['1-1-chemistry-in-context','Chemistry in Context','general-chemistry'],
+  ['1-2-phases-and-classification-of-matter','Phases and Classification of Matter','general-chemistry'],
+  ['1-3-properties-of-matter','Properties of Matter','general-chemistry'],
+  ['1-4-measurements','Measurements','analytical-chemistry'],
+  ['1-5-measurement-uncertainty-accuracy-and-precision','Measurement Uncertainty, Accuracy and Precision','analytical-chemistry'],
+  ['2-1-electrons-and-the-structure-of-atoms','Electrons and the Structure of Atoms','general-chemistry'],
+  ['2-2-evolution-of-atomic-theory','Evolution of Atomic Theory','general-chemistry'],
+  ['2-3-atomic-structure-and-symbolism','Atomic Structure and Symbolism','general-chemistry'],
+  ['3-1-periodic-variations-in-element-properties','Periodic Variations in Element Properties','inorganic-chemistry'],
+  ['4-1-writing-and-balancing-chemical-equations','Writing and Balancing Chemical Equations','general-chemistry'],
+  ['4-2-classifying-chemical-reactions','Classifying Chemical Reactions','general-chemistry'],
+  ['4-3-reaction-stoichiometry','Reaction Stoichiometry','general-chemistry'],
+  ['5-1-energy-basics','Energy Basics','physical-chemistry'],
+  ['5-2-calorimetry','Calorimetry','physical-chemistry'],
+  ['6-1-molarity','Molarity','analytical-chemistry'],
+  ['7-1-chemical-equilibrium','Chemical Equilibrium','physical-chemistry'],
+  ['8-1-acid-base-equilibria','Acid-Base Equilibria','general-chemistry'],
+  ['10-1-gas-properties','Gas Properties','physical-chemistry']
+] as const;
+
+async function writeLog(jobId: string, level: string, message: string, sourceKey?: string) {
+  await db('chemistry_import_logs', '', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ job_id: jobId, level, message, source_key: sourceKey || null }) });
+}
+async function upsertTopic(categoryId: string, title: string) {
+  const slug = safeSlug(title);
+  const rows = await db<Row[]>('chemistry_topics', '?slug=eq.' + encodeURIComponent(slug) + '&select=id&limit=1');
+  if (rows[0]) return rows[0].id as string;
+  const inserted = await db<Row[]>('chemistry_topics', '', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ category_id: categoryId, slug, title, description: 'Imported learning topic.' }) });
+  if (!inserted[0]) throw new Error('Topic insert did not return an identifier.');
+  return inserted[0].id as string;
+}
+
+export async function runChemistryImport() {
+  const job = (await db<Row[]>('chemistry_import_jobs', '', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ source_name: 'OpenStax + Europe PMC + LibreTexts', status: 'running', started_at: new Date().toISOString() }) }))[0];
+  if (!job?.id) throw new Error('Could not create an import job.');
+  let discovered = 0, imported = 0, skipped = 0, errors = 0;
+  try {
+    const categoryIds: Record<string, string> = {};
+    for (const [slug, name, description] of categories) {
+      const existing = await db<Row[]>('chemistry_categories', '?slug=eq.' + slug + '&select=id&limit=1');
+      const row = existing[0] || (await db<Row[]>('chemistry_categories', '', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ slug, name, description }) }))[0];
+      if (!row?.id) throw new Error('Could not seed category ' + name);
+      categoryIds[slug] = row.id;
+    }
+
+    for (const [page, title, category] of chapters) {
+      const sourceKey = 'openstax:chemistry-2e:' + page;
+      discovered++;
+      try {
+        const topicId = await upsertTopic(categoryIds[category], title);
+        const url = 'https://openstax.org/books/chemistry-2e/pages/' + page;
+        const existing = await db<Row[]>('chemistry_lessons', '?source_key=eq.' + encodeURIComponent(sourceKey) + '&select=id,content_hash&limit=1');
+        const response = await fetch(url, { headers: { 'user-agent': 'HasheeLab-LearningCentre/1.0 (educational index; contact support@hashee.space)' }, signal: AbortSignal.timeout(12000) });
+        if (!response.ok) { skipped++; await writeLog(job.id, 'warning', 'OpenStax page not available (HTTP ' + response.status + '); external reference retained.', sourceKey); continue; }
+        const html = await response.text();
+        const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+        const pageTitle = titleMatch ? titleMatch[1].replace(/\s*\|\s*OpenStax.*$/i, '').replace(/<[^>]+>/g, '').trim() : title;
+        const mainMatch = html.match(/<main[^>]*>([\s\S]*?)<\/main>/i) || html.match(/<article[^>]*>([\s\S]*?)<\/article>/i);
+        const markdown = mainMatch ? markdownFromHtml(mainMatch[1]) : '';
+        const license = 'CC BY 4.0';
+        if (markdown.length < 1200) { skipped++; await writeLog(job.id, 'warning', 'No sufficiently complete chapter body was exposed; saved external reading link only.', sourceKey); await db('chemistry_learning_resources', '?on_conflict=source_name,source_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ topic_id: topicId, source_name: 'OpenStax', source_id: sourceKey, title: pageTitle, url, license, attribution: 'OpenStax Chemistry 2e, Rice University. Licensed CC BY 4.0.', reuse_allowed: true }) }); continue; }
+        const contentHash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(markdown)).then(bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2,'0')).join(''));
+        if (existing[0]?.content_hash === contentHash) { skipped++; continue; }
+        const lesson = { topic_id: topicId, slug: 'openstax-' + page, title: pageTitle || title, summary: 'OpenStax Chemistry 2e chapter. Open the source citation for the original chapter and complete illustrations.', content_markdown: markdown.slice(0, 90000), author: 'OpenStax authors', reading_minutes: Math.max(5, Math.ceil(markdown.split(/\s+/).length / 220)), status: 'published', source_key: sourceKey, source_url: url, license, attribution: 'Adapted from OpenStax Chemistry 2e, Rice University. Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0).', content_hash: contentHash, source_updated_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+        if (existing[0]) await db('chemistry_lessons', '?id=eq.' + existing[0].id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(lesson) });
+        else await db('chemistry_lessons', '', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(lesson) });
+        await db('chemistry_learning_resources', '?on_conflict=source_name,source_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ topic_id: topicId, source_name: 'OpenStax', source_id: sourceKey, title: pageTitle || title, url, license, attribution: lesson.attribution, reuse_allowed: true }) });
+        imported++;
+      } catch (error) { errors++; await writeLog(job.id, 'error', error instanceof Error ? error.message.slice(0, 500) : 'OpenStax import failed.', sourceKey); }
+    }
+
+    // Europe PMC is queried for open-access chemistry education/review papers. Full text is reused
+    // only when the API explicitly reports CC BY or CC0; otherwise only metadata and a link are stored.
+    const epmcUrl = 'https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=' + encodeURIComponent('(CHEMISTRY OR BIOCHEMISTRY) AND OPEN_ACCESS:Y AND FIRST_PDATE:[2015-01-01 TO 2035-12-31]') + '&format=json&pageSize=25&resultType=core';
+    try {
+      const response = await fetch(epmcUrl, { signal: AbortSignal.timeout(12000) });
+      if (!response.ok) throw new Error('Europe PMC search returned HTTP ' + response.status);
+      const payload = await response.json() as { resultList?: { result?: Array<Record<string, any>> } };
+      for (const item of payload.resultList?.result || []) {
+        discovered++;
+        const sourceKey = 'europepmc:' + String(item.id || item.pmid || item.pmcid || '');
+        if (sourceKey === 'europepmc:') continue;
+        const title = String(item.title || 'Chemistry research article').slice(0, 500);
+        const license = String(item.license || '').toUpperCase();
+        const reusable = license.includes('CC BY') || license.includes('CC0');
+        const url = item.pmcid ? 'https://europepmc.org/articles/' + item.pmcid : 'https://europepmc.org/article/MED/' + encodeURIComponent(String(item.pmid || item.id));
+        const topic = await upsertTopic(categoryIds.biochemistry, 'Biochemistry and molecular science');
+        const resource = { topic_id: topic, source_name: 'Europe PMC', source_id: sourceKey, title, url, author: String(item.authorString || ''), license: license || 'Not established', attribution: String(item.authorString || 'Article authors'), reuse_allowed: reusable, metadata: { abstract: String(item.abstractText || '').slice(0, 12000), pmcid: item.pmcid || null, doi: item.doi || null, firstPublicationDate: item.firstPublicationDate || null } };
+        await db('chemistry_learning_resources', '?on_conflict=source_name,source_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(resource) });
+        if (!reusable) skipped++; else imported++;
+      }
+    } catch (error) { errors++; await writeLog(job.id, 'warning', error instanceof Error ? error.message : 'Europe PMC discovery failed.'); }
+
+    // LibreTexts is indexed as an external learning resource only. The importer deliberately does
+    // not republish pages without a machine-verifiable page-level reuse license.
+    for (const [title, url, topicTitle, category] of [
+      ['Chemistry LibreTexts — General Chemistry','https://chem.libretexts.org/Bookshelves/General_Chemistry','General Chemistry resources','general-chemistry'],
+      ['Chemistry LibreTexts — Organic Chemistry','https://chem.libretexts.org/Bookshelves/Organic_Chemistry','Organic Chemistry resources','organic-chemistry'],
+      ['Chemistry LibreTexts — Inorganic Chemistry','https://chem.libretexts.org/Bookshelves/Inorganic_Chemistry','Inorganic Chemistry resources','inorganic-chemistry'],
+      ['Chemistry LibreTexts — Physical Chemistry','https://chem.libretexts.org/Bookshelves/Physical_and_Theoretical_Chemistry_Textbook_Maps','Physical Chemistry resources','physical-chemistry'],
+      ['Chemistry LibreTexts — Analytical Chemistry','https://chem.libretexts.org/Bookshelves/Analytical_Chemistry','Analytical Chemistry resources','analytical-chemistry'],
+      ['Chemistry LibreTexts — Biochemistry','https://chem.libretexts.org/Bookshelves/Biological_Chemistry','Biochemistry resources','biochemistry']
+    ] as const) {
+      discovered++;
+      try {
+        const topic = await upsertTopic(categoryIds[category], topicTitle);
+        await db('chemistry_learning_resources', '?on_conflict=source_name,source_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ topic_id: topic, source_name: 'Chemistry LibreTexts', source_id: url, title, url, license: 'See page-level license', attribution: 'Chemistry LibreTexts; consult the individual page for author and license.', reuse_allowed: false }) });
+        skipped++;
+      } catch (error) { errors++; await writeLog(job.id, 'error', error instanceof Error ? error.message : 'LibreTexts indexing failed.', url); }
+    }
+    const status = errors ? (imported ? 'partial' : 'failed') : 'completed';
+    await db('chemistry_import_jobs', '?id=eq.' + job.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status, discovered_count: discovered, imported_count: imported, skipped_count: skipped, error_count: errors, finished_at: new Date().toISOString() }) });
+    return { jobId: job.id, status, discovered, imported, skipped, errors };
+  } catch (error) {
+    await db('chemistry_import_jobs', '?id=eq.' + job.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'failed', discovered_count: discovered, imported_count: imported, skipped_count: skipped, error_count: errors + 1, finished_at: new Date().toISOString() }) }).catch(() => undefined);
+    throw error;
+  }
+}
+
+router.get('/categories', async (_req, res) => {
+  try { res.set('Cache-Control','public, max-age=120').json(await db('chemistry_categories','?select=id,slug,name,description,parent_id,sort_order&order=sort_order.asc,name.asc')); }
+  catch { res.status(503).json({ message: 'The learning catalogue is temporarily unavailable.' }); }
+});
+router.get('/lessons', async (req, res) => {
+  const q = String(req.query.q || '').trim().slice(0, 120);
+  const category = String(req.query.category || '').trim().slice(0, 100);
+  const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
+  const offset = Math.max(0, Number(req.query.offset) || 0);
+  try {
+    let rows = await db<Row[]>('chemistry_lessons', '?select=id,slug,title,summary,topic_id,reading_minutes,updated_at&status=eq.published&order=updated_at.desc&limit=' + limit + '&offset=' + offset + (q ? '&or=' + encodeURIComponent('(title.ilike.*' + q.replace(/[(),.*]/g,' ') + '*,summary.ilike.*' + q.replace(/[(),.*]/g,' ') + '*)') : ''));
+    if (category) {
+      const cats = await db<Row[]>('chemistry_categories', '?slug=eq.' + encodeURIComponent(category) + '&select=id&limit=1');
+      const topics = cats[0] ? await db<Row[]>('chemistry_topics', '?category_id=eq.' + cats[0].id + '&select=id') : [];
+      const ids = new Set(topics.map(row => row.id));
+      rows = rows.filter(row => ids.has(row.topic_id));
+    }
+    const topics = await db<Row[]>('chemistry_topics','?select=id,title,slug,category_id');
+    const cats = await db<Row[]>('chemistry_categories','?select=id,name,slug');
+    const topicMap = new Map(topics.map(row => [row.id,row]));
+    const catMap = new Map(cats.map(row => [row.id,row]));
+    res.set('Cache-Control','public, max-age=60').json({ items: rows.map(row => ({ ...row, topic: topicMap.get(row.topic_id) || null, category: catMap.get(topicMap.get(row.topic_id)?.category_id) || null })), limit, offset, hasMore: rows.length === limit });
+  } catch { res.status(503).json({ message: 'Lesson search is temporarily unavailable.' }); }
+});
+router.get('/lessons/:slug', async (req, res) => {
+  try {
+    const rows = await db<Row[]>('chemistry_lessons','?slug=eq.' + encodeURIComponent(req.params.slug) + '&status=eq.published&select=*&limit=1');
+    if (!rows[0]) return res.status(404).json({ message: 'Lesson not found.' });
+    const lesson = rows[0];
+    const [sections, resources, compounds, topics] = await Promise.all([
+      db('chemistry_lesson_sections','?lesson_id=eq.' + lesson.id + '&select=*&order=sort_order.asc'),
+      db('chemistry_learning_resources','?lesson_id=eq.' + lesson.id + '&select=*'),
+      db('chemistry_lesson_compounds','?lesson_id=eq.' + lesson.id + '&select=cid,chemistry_compounds(*)'),
+      db<Row[]>('chemistry_topics','?id=eq.' + lesson.topic_id + '&select=id,title,slug,category_id&limit=1')
+    ]);
+    const category = topics[0] ? (await db<Row[]>('chemistry_categories','?id=eq.' + topics[0].category_id + '&select=id,name,slug&limit=1'))[0] : null;
+    res.set('Cache-Control','public, max-age=120').json({ ...lesson, sections, resources, compounds, topic: topics[0] || null, category });
+  } catch { res.status(503).json({ message: 'This lesson is temporarily unavailable.' }); }
+});
+router.get('/me/bookmarks', async (req, res) => {
+  const token = userToken(req); if (!token) return res.status(401).json({ message: 'Sign in to view bookmarks.' });
+  try { res.json(await db('chemistry_bookmarks','?select=lesson_id,created_at,chemistry_lessons(id,slug,title,summary,reading_minutes)&order=created_at.desc',{},token)); }
+  catch { res.status(403).json({ message: 'Bookmarks are unavailable for this account.' }); }
+});
+router.post('/me/bookmarks/:lessonId', async (req, res) => {
+  const token = userToken(req); if (!token) return res.status(401).json({ message: 'Sign in to bookmark lessons.' });
+  try { await db('chemistry_bookmarks','?on_conflict=user_id,lesson_id',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify({lesson_id:req.params.lessonId})},token); res.status(204).end(); }
+  catch { res.status(400).json({ message: 'The bookmark could not be saved.' }); }
+});
+router.delete('/me/bookmarks/:lessonId', async (req, res) => {
+  const token = userToken(req); if (!token) return res.status(401).json({ message: 'Sign in to manage bookmarks.' });
+  try { await db('chemistry_bookmarks','?lesson_id=eq.' + encodeURIComponent(req.params.lessonId),{method:'DELETE'},token); res.status(204).end(); }
+  catch { res.status(400).json({ message: 'The bookmark could not be removed.' }); }
+});
+router.get('/me/progress', async (req, res) => {
+  const token = userToken(req); if (!token) return res.status(401).json({ message: 'Sign in to view reading progress.' });
+  try { res.json(await db('chemistry_reading_progress','?select=lesson_id,progress_percent,completed_at,last_read_at&order=last_read_at.desc&limit=200',{},token)); }
+  catch { res.status(403).json({ message: 'Reading progress is unavailable for this account.' }); }
+});
+router.post('/me/progress/:lessonId', async (req, res) => {
+  const token = userToken(req); if (!token) return res.status(401).json({ message: 'Sign in to save reading progress.' });
+  const percent = Number(req.body?.progressPercent);
+  if (!Number.isInteger(percent) || percent < 0 || percent > 100) return res.status(400).json({ message: 'Progress must be an integer from 0 to 100.' });
+  try {
+    await db('chemistry_reading_progress','?on_conflict=user_id,lesson_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({lesson_id:req.params.lessonId,progress_percent:percent,completed_at:percent === 100 ? new Date().toISOString() : null,last_read_at:new Date().toISOString()})},token);
+    res.status(204).end();
+  } catch { res.status(400).json({ message: 'Reading progress could not be saved.' }); }
+});
+router.get('/compounds/:cid', async (req, res) => {
+  const cid = Number(req.params.cid);
+  if (!Number.isSafeInteger(cid) || cid < 1) return res.status(400).json({ message: 'Invalid PubChem CID.' });
+  try {
+    const rows = await db<Row[]>('chemistry_compounds','?cid=eq.' + cid + '&select=*&limit=1');
+    if (rows[0] && Date.now() - new Date(rows[0].fetched_at).getTime() < 30 * 86400000) return res.json(rows[0]);
+    const response = await fetch('https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/' + cid + '/property/IUPACName,MolecularFormula,MolecularWeight,ConnectivitySMILES,InChI,InChIKey/JSON',{signal:AbortSignal.timeout(9000)});
+    if (!response.ok) return res.status(response.status === 404 ? 404 : 503).json({message:'PubChem compound properties are unavailable.'});
+    const payload = await response.json() as any;
+    const p = payload?.PropertyTable?.Properties?.[0]; if (!p) return res.status(404).json({message:'PubChem returned no compound record.'});
+    const record = { cid, preferred_name: String(p.IUPACName || ''), molecular_formula: String(p.MolecularFormula || ''), molecular_weight: Number(p.MolecularWeight || 0) || null, iupac_name: String(p.IUPACName || ''), canonical_smiles: String(p.ConnectivitySMILES || ''), inchi: String(p.InChI || ''), inchikey: String(p.InChIKey || ''), fetched_at: new Date().toISOString(), raw_properties: p };
+    await db('chemistry_compounds','?on_conflict=cid',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(record)}).catch(()=>undefined);
+    res.set('Cache-Control','public, max-age=3600').json(record);
+  } catch { res.status(503).json({message:'PubChem lookup is temporarily unavailable.'}); }
+});
+
+router.post('/admin/import', async (req, res) => {
+  const supplied = (req.header('authorization') || '').replace(/^Bearer\s+/i,'');
+  if (!adminToken || supplied.length !== adminToken.length || !Buffer.from(supplied).equals(Buffer.from(adminToken))) return res.status(401).json({ message: 'Administrator access required.' });
+  try { res.status(202).json(await runChemistryImport()); }
+  catch (error) { res.status(503).json({ message: error instanceof Error ? error.message : 'Import could not be started.' }); }
+});
+router.get('/admin/imports', async (req, res) => {
+  const supplied = (req.header('authorization') || '').replace(/^Bearer\s+/i,'');
+  if (!adminToken || supplied.length !== adminToken.length || !Buffer.from(supplied).equals(Buffer.from(adminToken))) return res.status(401).json({ message: 'Administrator access required.' });
+  try { res.json(await db('chemistry_import_jobs','?select=*&order=created_at.desc&limit=50')); }
+  catch { res.status(503).json({ message: 'Import history is unavailable.' }); }
+});
+
+export const chemistryLearningRouter = router;
