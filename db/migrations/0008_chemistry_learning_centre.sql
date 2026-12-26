@@ -153,7 +153,7 @@ AS $$
   );
 $$;
 REVOKE ALL ON FUNCTION public.is_chemistry_learning_admin() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.is_chemistry_learning_admin() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_chemistry_learning_admin() TO authenticated, anonymous;
 
 DO $$
 DECLARE t text;
