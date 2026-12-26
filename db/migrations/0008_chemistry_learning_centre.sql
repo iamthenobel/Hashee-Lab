@@ -95,14 +95,14 @@ CREATE TABLE IF NOT EXISTS public.chemistry_lesson_compounds (
 );
 
 CREATE TABLE IF NOT EXISTS public.chemistry_bookmarks (
-  user_id uuid NOT NULL REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL DEFAULT auth.uid() REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
   lesson_id uuid NOT NULL REFERENCES public.chemistry_lessons(id) ON DELETE CASCADE,
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, lesson_id)
 );
 
 CREATE TABLE IF NOT EXISTS public.chemistry_reading_progress (
-  user_id uuid NOT NULL REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL DEFAULT auth.uid() REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
   lesson_id uuid NOT NULL REFERENCES public.chemistry_lessons(id) ON DELETE CASCADE,
   progress_percent integer NOT NULL DEFAULT 0 CHECK (progress_percent BETWEEN 0 AND 100),
   completed_at timestamptz,
