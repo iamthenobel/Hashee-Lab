@@ -182,20 +182,24 @@ router.get('/categories', async (_req, res) => {
   catch { res.status(503).json({ message: 'The learning catalogue is temporarily unavailable.' }); }
 });
 router.get('/lessons', async (req, res) => {
-  const q = String(req.query.q || '').trim().slice(0, 120);
+  const q = String(req.query.q || '').trim().slice(0, 120).replace(/[(),.*]/g, ' ').trim();
   const category = String(req.query.category || '').trim().slice(0, 100);
   const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
   const offset = Math.max(0, Number(req.query.offset) || 0);
   try {
-    let rows = await db<Row[]>('chemistry_lessons', '?select=id,slug,title,summary,topic_id,reading_minutes,updated_at&status=eq.published&order=updated_at.desc&limit=' + limit + '&offset=' + offset + (q ? '&or=' + encodeURIComponent('(title.ilike.*' + q.replace(/[(),.*]/g,' ') + '*,summary.ilike.*' + q.replace(/[(),.*]/g,' ') + '*)') : ''));
+    let topicFilter = '';
     if (category) {
       const cats = await db<Row[]>('chemistry_categories', '?slug=eq.' + encodeURIComponent(category) + '&select=id&limit=1');
       const topics = cats[0] ? await db<Row[]>('chemistry_topics', '?category_id=eq.' + cats[0].id + '&select=id') : [];
-      const ids = new Set(topics.map(row => row.id));
-      rows = rows.filter(row => ids.has(row.topic_id));
+      if (!topics.length) return res.json({ items: [], limit, offset, hasMore: false });
+      topicFilter = '&topic_id=in.(' + topics.map(row => row.id).join(',') + ')';
     }
-    const topics = await db<Row[]>('chemistry_topics','?select=id,title,slug,category_id');
-    const cats = await db<Row[]>('chemistry_categories','?select=id,name,slug');
+    const searchFilter = q ? '&search_document=fts.english.' + encodeURIComponent(q) : '';
+    const rows = await db<Row[]>('chemistry_lessons', '?select=id,slug,title,summary,topic_id,reading_minutes,updated_at&status=eq.published' + topicFilter + searchFilter + '&order=updated_at.desc&limit=' + limit + '&offset=' + offset);
+    const topicIds = [...new Set(rows.map(row => row.topic_id))];
+    const topics = topicIds.length ? await db<Row[]>('chemistry_topics', '?id=in.(' + topicIds.join(',') + ')&select=id,title,slug,category_id') : [];
+    const categoryIds = [...new Set(topics.map(row => row.category_id))];
+    const cats = categoryIds.length ? await db<Row[]>('chemistry_categories', '?id=in.(' + categoryIds.join(',') + ')&select=id,name,slug') : [];
     const topicMap = new Map(topics.map(row => [row.id,row]));
     const catMap = new Map(cats.map(row => [row.id,row]));
     res.set('Cache-Control','public, max-age=60').json({ items: rows.map(row => ({ ...row, topic: topicMap.get(row.topic_id) || null, category: catMap.get(topicMap.get(row.topic_id)?.category_id) || null })), limit, offset, hasMore: rows.length === limit });
