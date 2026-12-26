@@ -326,7 +326,7 @@ async function isAdminRequest(req: express.Request) {
 }
 router.get('/admin/lessons', async (req, res) => {
   if (!await isAdminRequest(req)) return res.status(403).json({ message: 'Verified administrator access required.' });
-  try { res.json(await db('chemistry_lessons','?select=id,slug,title,summary,status,license,attribution,topic_id,updated_at&order=updated_at.desc&limit=100')); }
+  try { res.json(await db('chemistry_lessons','?select=id,slug,title,summary,content_markdown,status,license,attribution,topic_id,updated_at&order=updated_at.desc&limit=30')); }
   catch { res.status(503).json({ message: 'Lesson review queue is unavailable.' }); }
 });
 router.patch('/admin/lessons/:id', async (req, res) => {
