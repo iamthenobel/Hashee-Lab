@@ -13,6 +13,7 @@ function MarkdownContent({markdown}:{markdown:string}){const blocks=markdown.spl
 
 export function LearningCenter(){
  const [categories,setCategories]=useState<Category[]>([]),[items,setItems]=useState<Lesson[]>([]),[query,setQuery]=useState(''),[category,setCategory]=useState('all'),[offset,setOffset]=useState(0),[hasMore,setHasMore]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[importing,setImporting]=useState(false),[importMessage,setImportMessage]=useState('');
+  const [compoundResult,setCompoundResult]=useState<any>(null),[recent,setRecent]=useState<any[]>([]),[adminLessons,setAdminLessons]=useState<any[]>([]),[importJobs,setImportJobs]=useState<any[]>([]),[adminLoading,setAdminLoading]=useState(false);
  const {user,getAccessToken}=useAuth();
  useEffect(()=>{api<Category[]>('/api/learning/categories').then(setCategories).catch(()=>setError('Catalogue unavailable. Apply migration 0008 and configure the server-side Data API token.'));},[]);
  useEffect(()=>{if(!user){setRecent([]);return;}let active=true;getAccessToken().then(token=>api<any[]>('/api/learning/me/progress',{headers:{authorization:'Bearer '+token}})).then(rows=>{if(active)setRecent(rows.filter(row=>row.chemistry_lessons).slice(0,4));}).catch(()=>undefined);return()=>{active=false;};},[user,getAccessToken]);
