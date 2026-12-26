@@ -273,7 +273,7 @@ router.delete('/me/bookmarks/:lessonId', async (req, res) => {
 });
 router.get('/me/progress', async (req, res) => {
   const token = userToken(req); if (!token) return res.status(401).json({ message: 'Sign in to view reading progress.' });
-  try { res.json(await db('chemistry_reading_progress','?select=lesson_id,progress_percent,completed_at,last_read_at&order=last_read_at.desc&limit=200',{},token)); }
+  try { res.json(await db('chemistry_reading_progress','?select=lesson_id,progress_percent,completed_at,last_read_at,chemistry_lessons(id,slug,title,summary,reading_minutes)&order=last_read_at.desc&limit=200',{},token)); }
   catch { res.status(403).json({ message: 'Reading progress is unavailable for this account.' }); }
 });
 router.post('/me/progress/:lessonId', async (req, res) => {
