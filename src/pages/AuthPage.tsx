@@ -27,7 +27,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const finishLogin = async () => {
     const token = await getAccessToken();
     const profile = await getUserProfile(token);
-    navigate(profile ? next : '/onboarding', { replace: true });
+    navigate(profile && profile.age !== null && profile.age >= 18 ? next : '/onboarding', { replace: true });
   };
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
